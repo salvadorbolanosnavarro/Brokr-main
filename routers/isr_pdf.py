@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse
 from core.subscriptions import require_paid_feature_access
 from core.pdf_store import _pdf_store
 from limites import exigir_cupo, exigir_sesion
+from core.marca_documentos import html_documento as _marca_html, rebrand as _marca_texto, correo as _marca_correo, url_app as _marca_url
 
 
 router = APIRouter()
@@ -28,7 +29,7 @@ async def generar_isr_pdf(p: dict, request: Request):
     async with async_playwright() as pw:
         browser = await pw.chromium.launch(args=["--no-sandbox", "--disable-dev-shm-usage"])
         page = await browser.new_page()
-        await page.set_content(html, wait_until="domcontentloaded")
+        await page.set_content(_marca_html(html), wait_until="domcontentloaded")
         await page.wait_for_timeout(300)
         pdf_bytes = await page.pdf(
             format="A4",

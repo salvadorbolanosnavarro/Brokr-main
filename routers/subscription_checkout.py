@@ -17,6 +17,7 @@ from core.stripe import (
     get_or_create_stripe_customer,
     stripe_headers,
 )
+from core.marca_documentos import rebrand as _marca_texto, correo as _marca_correo, url_app as _marca_url
 
 
 router = APIRouter()
@@ -86,7 +87,7 @@ async def subscription_checkout(req: CheckoutRequest, request: Request):
 
     # Return URLs are server-trusted; the browser Origin header is not an
     # authorization input and arbitrary caller-provided domains are rejected.
-    default_base = settings.frontend_url or settings.app_url
+    default_base = _marca_url(settings.frontend_url or settings.app_url)
     success_url = checkout_redirect(
         req.success_url,
         default_base=default_base,

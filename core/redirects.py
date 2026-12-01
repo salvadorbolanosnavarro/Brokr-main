@@ -27,6 +27,7 @@ def trusted_frontend_origins() -> set[tuple[str, str, int | None]]:
         settings.frontend_url,
         settings.legacy_main_frontend_url,
         "https://navarroai.github.io",
+        "https://cecilapp.co",
     }
     return {item for value in values if (item := _origin(value)) is not None}
 

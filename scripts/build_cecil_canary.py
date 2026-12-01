@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # Inmuebles fixes, fixed bottom sheets on phones (cecil/movil-hojas) and the
 # centered floating action (cecil/movil-fab) and the hola@cecilapp.co contact
 # (cecil/correo-cecilapp). Previous: 524b87d, 2a8a51f, 60aa01e, df49373.
-DESIGN_REF = '1147fd288a4a070f85a9b67cc54139d8b3ba8ae0'
+DESIGN_REF = 'f1fbffabdf38dcd6606406ed14ab71e75f888bee'
 BASE_REF = '2a1f4f58f9cfa6df772c8956a1dc09f5ab72c56d'
 EXTENSIONS = {'.html', '.js', '.css', '.svg', '.png', '.jpg', '.jpeg', '.webp', '.ico', '.woff', '.woff2', '.ttf', '.gif', '.mp4', '.webm'}
 FOLDERS = {'brand', 'fonts', 'ui', 'styles', 'vendor', 'videos'}
@@ -36,8 +36,8 @@ def cecil_legal(text, brand):
 
     * Clause 14.1 of the Terms and the Terms' update date come from production
       (ROOT/legal.html), so legal wording is never stale in the pilot.
-    * The Subscription Contract keeps "Broquer" as the counterparty: the
-      presentation rebrand must not rename the contracting party.
+    * On cecilapp.co the whole document, the Subscription Contract included,
+      names the platform Cecil (owner's decision, 2026-12-01).
     """
     prod=(ROOT/'legal.html').read_text(encoding='utf-8')
     clause=re.search(r'<p>14\.1\..*?</p>', prod, re.S)
@@ -46,13 +46,8 @@ def cecil_legal(text, brand):
     if n!=1:raise ValueError('Cecil legal.html lost clause 14.1')
     fecha=re.search(r'<p class="doc-date">[^<]*</p>', prod)
     text=re.sub(r'<p class="doc-date">[^<]*</p>', lambda _m: fecha.group(0), text, count=1)
-    start=text.find('<div id="panel-contrato"')
-    if start<0:raise ValueError('Cecil legal.html lost the Subscription Contract panel')
-    end=text.find('<div id="panel-', start+1)
-    end=len(text) if end<0 else end
-    contrato=re.sub(r'(?<![\w@./-])Cecil IA(?![\w/-])', 'Broq', text[start:end])
-    contrato=re.sub(r'(?<![\w@./-])Cecil(?![\w/-]|\.(?:app|co|com))', 'Broquer', contrato)
-    return text[:start]+contrato+text[end:]
+    if '<div id="panel-contrato"' not in text:raise ValueError('Cecil legal.html lost the Subscription Contract panel')
+    return text
 
 
 def build(output):
@@ -78,6 +73,11 @@ def build(output):
     # production-only delete prompt in guia-agente.html.
     # Approved by the owner (2026-11-28): size ceilings bumped for these changes.
     allowed_changes.update({'core/suscripcion_baja.py','legal.html','guia-agente.html','scripts/architecture_debt.py'})
+    # Backend-only brand by origin (cecilapp.co → Cecil in documents, emails and links).
+    allowed_changes.update({'admin_consola.py','contrato_pdf.py','core/redirects.py','routers/acm.py','routers/correo.py',
+        'routers/cumplimiento.py','routers/facebook_audiences.py','routers/facebook_create_ad.py','routers/facebook_publish_property.py',
+        'routers/firmas.py','routers/isr_pdf.py','routers/organizaciones.py','routers/subscription_checkout.py',
+        'routers/subscription_enterprise.py','routers/whatsapp_time.py','tests/test_marca_origen.py'})
     changed=set(git('diff','--name-only',BASE_REF,'HEAD').decode().splitlines())
     if changed - allowed_changes:
         raise ValueError('Production advanced: integrate it into the design snapshot and update the pinned base before building.')

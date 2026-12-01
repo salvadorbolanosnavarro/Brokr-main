@@ -29,6 +29,7 @@ from core.config import settings
 from core.database import delete_rows, get_rows, patch_rows, post_rows
 from core.organizations import get_org_id_for_user
 from core.subscriptions import has_paid_feature_access
+from core.marca_documentos import rebrand as _marca_texto, correo as _marca_correo, url_app as _marca_url
 
 router = APIRouter()
 log = logging.getLogger("broquer.correo")
@@ -548,7 +549,7 @@ async def correo_enviar(req: EnviarReq, request: Request):
     import html as _html
     cuerpo_html = "<p>" + _html.escape(cuerpo).replace("\n", "<br>") + "</p>"
     payload = {
-        "from": f"{cta['email']} vía Broquer <{CORREO_RELAY_FROM}>",
+        "from": _marca_texto(f"{cta['email']} vía Broquer") + f" <{CORREO_RELAY_FROM}>",
         "to": [d.strip() for d in para.split(",") if d.strip()], "reply_to": cta["email"],
         "subject": asunto, "html": cuerpo_html, "text": cuerpo,
     }

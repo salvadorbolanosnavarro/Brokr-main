@@ -60,6 +60,7 @@ log = logging.getLogger("broquer.pld")
 
 # ── Config ────────────────────────────────────────────────────────────────
 # Environment names and privileged credential policy live only in Core.
+from core.marca_documentos import url_app as _marca_url
 APP_URL = settings.app_url
 
 BUCKET = "pld-expedientes"
@@ -604,7 +605,7 @@ async def crear_liga(request: Request, expediente_id: str):
                    f"Liga de autollenado generada, vigente hasta {expira.date().isoformat()}.",
                    expediente_id=expediente_id, ip=_ip(request))
     return {
-        "url": f"{APP_URL}/expediente.html?t={token}",
+        "url": f"{_marca_url(APP_URL)}/expediente.html?t={token}",
         "expira": expira.isoformat(),
         "dias": LIGA_DIAS_VIGENCIA,
     }

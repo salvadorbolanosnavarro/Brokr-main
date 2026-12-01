@@ -31,6 +31,7 @@
 import html
 import logging
 from typing import List, Dict, Any
+from core.marca_documentos import html_documento as _marca_html, rebrand as _marca_texto, correo as _marca_correo, url_app as _marca_url
 
 log = logging.getLogger("broquer.contrato_pdf")
 
@@ -162,7 +163,7 @@ async def docx_a_pdf(ruta_docx: str, titulo: str = "Documento") -> bytes:
     async with async_playwright() as pw:
         navegador = await pw.chromium.launch(args=["--no-sandbox", "--disable-dev-shm-usage"])
         pagina = await navegador.new_page()
-        await pagina.set_content(contenido, wait_until="domcontentloaded")
+        await pagina.set_content(_marca_html(contenido), wait_until="domcontentloaded")
         await pagina.wait_for_timeout(300)
         pdf = await pagina.pdf(
             format="Letter",

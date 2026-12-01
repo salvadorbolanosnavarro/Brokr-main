@@ -20,6 +20,7 @@ from core.stripe import (
 )
 from core.paises import datos_pais, pais_de_usuario
 from routers.organizaciones import get_org_context
+from core.marca_documentos import rebrand as _marca_texto, correo as _marca_correo, url_app as _marca_url
 
 
 router = APIRouter()
@@ -187,7 +188,7 @@ async def empresa_checkout(req: EmpresaCheckoutRequest, request: Request):
 
     customer_id = await get_or_create_stripe_customer(user_id, email, nombre)
 
-    default_base = settings.frontend_url or settings.app_url
+    default_base = _marca_url(settings.frontend_url or settings.app_url)
     success_url = checkout_redirect(
         req.success_url,
         default_base=default_base,

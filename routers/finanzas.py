@@ -46,6 +46,7 @@ from core.database import delete_rows, get_rows, patch_rows, post_rows
 from core.design import pdf_palette
 from core.storage import create_signed_object_url, delete_object, upload_object
 from core.file_validation import leer_upload
+from core.marca_documentos import html_documento as _marca_html, rebrand as _marca_texto, correo as _marca_correo, url_app as _marca_url
 
 router = APIRouter(prefix="/finanzas", tags=["finanzas"])
 log = logging.getLogger("broquer.finanzas")
@@ -908,7 +909,7 @@ async def generar_reporte(request: Request, body: ReporteIn):
     async with async_playwright() as pw:
         browser = await pw.chromium.launch(args=["--no-sandbox", "--disable-dev-shm-usage"])
         page = await browser.new_page()
-        await page.set_content(html, wait_until="domcontentloaded")
+        await page.set_content(_marca_html(html), wait_until="domcontentloaded")
         await page.wait_for_timeout(300)
         pdf_bytes = await page.pdf(format="A4", print_background=True,
                                    margin={"top": "16mm", "right": "16mm",

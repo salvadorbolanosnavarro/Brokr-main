@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone, timedelta
 from zoneinfo import ZoneInfo
+from core.marca_documentos import rebrand as _marca_texto
 
 
 def now_iso() -> str:
@@ -54,7 +55,7 @@ def construir_ics(fecha: str, hora: str, titulo: str, descripcion: str, zona: st
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     uid = f"{stamp}-{y}{m}{d}{hh}{mi}@broquer.app"
     lines = [
-        "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Broquer//WhatsApp2//ES",
+        "BEGIN:VCALENDAR", "VERSION:2.0", _marca_texto("PRODID:-//Broquer//WhatsApp2//ES"),
         "BEGIN:VEVENT", f"UID:{uid}", f"DTSTAMP:{stamp}",
         f"DTSTART:{inicio.strftime('%Y%m%dT%H%M%SZ')}",
         f"DTEND:{fin.strftime('%Y%m%dT%H%M%SZ')}",
