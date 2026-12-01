@@ -10,7 +10,7 @@
   'use strict';
   if (window.bkSoporte) return;
 
-  var EMAIL = 'hola@broquer.app';
+  var EMAIL = 'hola@cecilapp.co';
   var MAX_IMG = 5 * 1024 * 1024;
   var TIPOS = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/heic', 'image/heif'];
 

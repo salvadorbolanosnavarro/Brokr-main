@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"/>
 <title>Mi sitio · Broquer</title>
 <link rel="manifest" href="manifest.json"/>
-<meta name="theme-color" content="#081C4E"/><!-- AUDIT-EXEMPT-LINE: meta no acepta var(); espejo de --sky-navy -->
+<meta name="theme-color" content="#191C1F"/><!-- AUDIT-EXEMPT-LINE: meta no acepta var(); espejo de --sky-navy -->
 <link rel="stylesheet" href="brokr-theme.css"/>
 <link rel="stylesheet" href="mi-sitio-web.css"/>
 <style>
@@ -86,18 +86,18 @@
    Ejecutiva = corporativa en papel claro con panel navy.
    Sus colores son CONTENIDO (preview de otro producto). ═══ */
 .mock-editorial { background:#FFFFFF; padding:14px 14px 12px; border-radius:inherit; }
-.mock-editorial .m-kicker { width:38%; height:5px; border-radius:99px; background:#0A5DE0; opacity:.85; }
+.mock-editorial .m-kicker { width:38%; height:5px; border-radius:99px; background:#F26A1B; opacity:.85; }
 .mock-editorial .m-nombre { margin-top:10px; font-weight:900; font-size:var(--ui-text-section); letter-spacing:-.05em; line-height:.95; color:#0B0B0F; }
-.mock-editorial .m-nombre::after { content:'.'; color:#0A5DE0; }
+.mock-editorial .m-nombre::after { content:'.'; color:#F26A1B; }
 .mock-editorial .m-cards { display:flex; gap:7px; margin-top:14px; }
 .mock-editorial .m-cards div { flex:1; height:44px; border-radius:9px; border:1px solid rgba(10,11,13,.12); background:linear-gradient(180deg,#EDEFF2 62%,#FFFFFF 62%); }
 
 .mock-ejecutiva { background:linear-gradient(180deg,#F8F9FA,#EFF4FA); padding:14px 14px 12px; }
-.mock-ejecutiva .m-kicker { width:38%; height:5px; border-radius:99px; background:#0A5DE0; }
-.mock-ejecutiva .m-nombre { margin-top:10px; font-weight:900; font-size:var(--ui-text-section); letter-spacing:-.05em; line-height:.95; color:#0A1832; }
-.mock-ejecutiva .m-nombre::after { content:'.'; color:#0A5DE0; }
+.mock-ejecutiva .m-kicker { width:38%; height:5px; border-radius:99px; background:#F26A1B; }
+.mock-ejecutiva .m-nombre { margin-top:10px; font-weight:900; font-size:var(--ui-text-section); letter-spacing:-.05em; line-height:.95; color:#191C1F; }
+.mock-ejecutiva .m-nombre::after { content:'.'; color:#F26A1B; }
 .mock-ejecutiva .m-body { display:flex; gap:8px; margin-top:14px; }
-.mock-ejecutiva .m-side { width:36%; height:44px; border-radius:10px; background:linear-gradient(200deg,#10307E,#081C4E); }
+.mock-ejecutiva .m-side { width:36%; height:44px; border-radius:10px; background:linear-gradient(200deg,#2B3137,#191C1F); }
 .mock-ejecutiva .m-main { flex:1; display:flex; flex-direction:column; gap:6px; }
 .mock-ejecutiva .m-main div { height:19px; border-radius:7px; background:#FFFFFF; border:1px solid rgba(5,32,60,.14); }
 /* ═══ /AUDIT-EXEMPT ═══ */
@@ -218,7 +218,7 @@ async function cargarTodo() {
   }
 }
 
-function urlSitio(slug) { return 'broquer.app/' + (slug || ''); }
+function urlSitio(slug) { return 'cecilapp.co/' + (slug || ''); }
 
 /* ── Render ────────────────────────────────────────────────────── */
 function render() {
@@ -258,7 +258,7 @@ function render() {
         <div class="bk-field full">
           <label class="bk-label">Tu link *</label>
           <div class="ms-slug-wrap">
-            <span>broquer.app/</span>
+            <span>cecilapp.co/</span>
             <input class="bk-input" id="ms-slug" type="text" placeholder="tu-nombre" value="${esc(p.slug || '')}" oninput="onSlugInput()"/>
           </div>
           <div class="ms-hint" id="ms-slug-hint">Solo letras minúsculas, números y guiones.</div>

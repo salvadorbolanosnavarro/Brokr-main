@@ -97,7 +97,7 @@ function renderNoEncontrado() {
       <div class="nf-box">
         <h1>Este sitio no existe</h1>
         <p>El link que buscas no está activo o no existe. Si eres el dueño de este sitio, revisa que esté activado en tu panel de Broquer.</p>
-        <a class="nf-link" href="https://broquer.app">Ir a Broquer →</a>
+        <a class="nf-link" href="https://cecilapp.co">Ir a Broquer →</a>
       </div>
     </div>
   `;
@@ -318,7 +318,7 @@ function render(perfil, testimonios) {
       </div>
       <div class="st-footer__bar">
         <span>© ${new Date().getFullYear()} ${esc(perfil.nombre_publico || '')}</span>
-        <a href="https://broquer.app" class="st-credito">Hecho con Broquer</a>
+        <a href="https://cecilapp.co" class="st-credito">Hecho con Broquer</a>
       </div>
     </footer>
   `;

@@ -67,8 +67,8 @@
   --danger-soft: var(--ui-danger-soft);
   --success:  #0E9F6E;   /* verde canon */
   --success-soft:rgba(14,159,110,0.12);
-  --info:     #0A5DE0;
-  --info-soft:rgba(10,93,224,0.10);
+  --info:     #F26A1B;
+  --info-soft:rgba(242,106,27,0.10);
 
   /* ── Geometry ─────────────────────────────── */
   --r-xs: 8px;     /* micro (check, tag) */
@@ -95,12 +95,12 @@
   --sp-24: 112px;   /* sección vertical desktop */
 
   /* ── Sombras (tinte navy, nunca negro fuerte) ── */
-  --shadow-xs: 0 1px 2px rgba(8,28,78,.05);
-  --shadow-sm: 0 2px 6px rgba(8,28,78,.05), 0 10px 28px rgba(8,28,78,.06);
-  --shadow:    0 4px 12px rgba(8,28,78,.06), 0 18px 44px rgba(8,28,78,.09);
-  --shadow-md: 0 6px 16px rgba(8,28,78,.07), 0 22px 52px rgba(8,28,78,.10);
-  --shadow-lg: 0 10px 24px rgba(8,28,78,.08), 0 32px 88px rgba(8,28,78,.12);
-  --shadow-xl: 0 14px 32px rgba(8,28,78,.10), 0 42px 110px rgba(8,28,78,.16);
+  --shadow-xs: 0 1px 2px rgba(25,28,31,.05);
+  --shadow-sm: 0 2px 6px rgba(25,28,31,.05), 0 10px 28px rgba(25,28,31,.06);
+  --shadow:    0 4px 12px rgba(25,28,31,.06), 0 18px 44px rgba(25,28,31,.09);
+  --shadow-md: 0 6px 16px rgba(25,28,31,.07), 0 22px 52px rgba(25,28,31,.10);
+  --shadow-lg: 0 10px 24px rgba(25,28,31,.08), 0 32px 88px rgba(25,28,31,.12);
+  --shadow-xl: 0 14px 32px rgba(25,28,31,.10), 0 42px 110px rgba(25,28,31,.16);
 
   /* ── Contrato de layout (anchos canónicos) ── */
   --page-max: var(--ui-content);   /* módulos de datos (tablas, cards, dashboards) */
@@ -116,14 +116,14 @@
   --touch-min: 44px;
 
   /* ── Anillo de foco ─────────────────────── */
-  --focus:        0 0 0 4px rgba(10,93,224,0.20);
-  --focus-forest: 0 0 0 4px rgba(10,93,224,0.20);
+  --focus:        0 0 0 4px rgba(242,106,27,0.20);
+  --focus-forest: 0 0 0 4px rgba(242,106,27,0.20);
   --focus-danger: 0 0 0 4px rgba(212,42,98,0.16);
 
   /* ── Vidrio esmerilado (canon) ──────────── */
   --glass-bg:   rgba(255,255,255,0.62);  /* vidrio claro sobre canvas */
   --glass-brd:  rgba(255,255,255,0.55);
-  --glass-navy: rgba(8,28,78,0.55);      /* vidrio azul sobre foto/hero */
+  --glass-navy: rgba(25,28,31,0.55);      /* vidrio azul sobre foto/hero */
   --glass-blur: blur(22px) saturate(170%);
 
   /* ── Z-index (alineado con app-shell.js) ── */
@@ -1000,7 +1000,7 @@ html {
   --sb-glow:    0 8px 24px rgba(4,12,40,0.35);
 
   /* Acento azul claro para texto sobre superficies navy (heros oscuros).
-     El azul de acción #1240A0 no contrasta sobre --sky-navy. */
+     El azul de acción #2B3137 no contrasta sobre --sky-navy. */
   --sky-blue-on-dark: #FFB585;
 
   /* ════════════════════════════════════════════════════════════
@@ -1028,7 +1028,7 @@ html {
      ════════════════════════════════════════════════════════════ */
   --data-1: #F26A1B;   /* naranja Cecil — serie principal */
   --data-2: #12A150;   /* verde */
-  --data-3: #0A5DE0;   /* azul (serie secundaria) */
+  --data-3: #2B3137;   /* tinta media (serie secundaria) */
   --data-4: #ED4C86;   /* rosa */
   --data-5: #7A4DF0;   /* violeta */
   --data-6: #0AA6C8;   /* cian */
@@ -1039,7 +1039,7 @@ html {
      de badge). Mismo indice = mismo color, solo que al 12%. */
   --data-1-soft: rgba(242, 106, 27, 0.13);
   --data-2-soft: rgba(18, 161, 80, 0.13);
-  --data-3-soft: rgba(10, 93, 224, 0.12);
+  --data-3-soft: rgba(43, 49, 55, 0.10);
   --data-4-soft: rgba(237, 76, 134, 0.13);
   --data-5-soft: rgba(122, 77, 240, 0.12);
   --data-6-soft: rgba(10, 166, 200, 0.13);
@@ -1053,13 +1053,13 @@ html {
      que tengas que leer la etiqueta. */
   --etapa-futuro:     #D9A406;
   --etapa-nuevo:      #0AA6C8;
-  --etapa-activo:     #0A5DE0;
+  --etapa-activo:     #F26A1B;
   --etapa-contactado: #7A4DF0;
   --etapa-cerrado:    #12A150;
   --etapa-descartado: #8A93A9;
   --etapa-futuro-soft:     rgba(217, 164, 6, 0.15);
   --etapa-nuevo-soft:      rgba(10, 166, 200, 0.13);
-  --etapa-activo-soft:     rgba(10, 93, 224, 0.12);
+  --etapa-activo-soft:     rgba(242, 106, 27, 0.12);
   --etapa-contactado-soft: rgba(122, 77, 240, 0.12);
   --etapa-cerrado-soft:    rgba(18, 161, 80, 0.13);
   --etapa-descartado-soft: rgba(138, 147, 169, 0.13);
@@ -1809,7 +1809,7 @@ body[data-app="equipo"] .eq-perm { padding: var(--sp-3) 0; }
 
 .bk-ficha-ov {
   position: fixed; inset: 0; z-index: var(--z-modal);
-  background: rgba(8, 28, 78, .45);
+  background: rgba(25, 28, 31, .45);
   backdrop-filter: blur(6px);
   display: none; align-items: stretch; justify-content: center;
 }

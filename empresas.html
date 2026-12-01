@@ -7,7 +7,7 @@
 <meta name="description" content="Broquer Max para cada agente de tu equipo: mismo inventario, permisos que tú decides y tus contactos siempre tuyos. Escríbenos y armamos un plan a la medida."/>
 <link rel="icon" type="image/png" href="isotipo-black.png"/>
 <link rel="apple-touch-icon" href="isotipo-black.png"/>
-<meta name="theme-color" content="#05203C"/><!-- AUDIT-EXEMPT-LINE: meta no acepta var(); espejo de --sky-navy -->
+<meta name="theme-color" content="#191C1F"/><!-- AUDIT-EXEMPT-LINE: meta no acepta var(); espejo de --sky-navy -->
 <link rel="stylesheet" href="brokr-theme.css"/>
 <style>
 /* ════════════════════════════════════════════════════════════
@@ -151,11 +151,11 @@ body { color: var(--ink); font-family: var(--font-sans); letter-spacing: -0.01em
         <div class="em-mail">
           <div>
             <div class="em-mail__lbl">Escríbenos a</div>
-            <a class="em-mail__dir" href="mailto:hola@broquer.app?subject=Broquer%20para%20Empresas">hola@broquer.app</a>
+            <a class="em-mail__dir" href="mailto:hola@cecilapp.co?subject=Cecil%20para%20Empresas">hola@cecilapp.co</a>
           </div>
         </div>
 
-        <a class="em-btn" id="em-cta" href="mailto:hola@broquer.app?subject=Broquer%20para%20Empresas&body=Hola%2C%20me%20interesa%20Broquer%20para%20Empresas.%0A%0ANombre%20de%20mi%20agencia%3A%20%0AN%C3%BAmero%20de%20agentes%3A%20%0ACiudad%3A%20">Escribir a Broquer</a>
+        <a class="em-btn" id="em-cta" href="mailto:hola@cecilapp.co?subject=Cecil%20para%20Empresas&body=Hola%2C%20me%20interesa%20Cecil%20para%20Empresas.%0A%0ANombre%20de%20mi%20agencia%3A%20%0AN%C3%BAmero%20de%20agentes%3A%20%0ACiudad%3A%20">Escribir a Broquer</a>
         <div class="em-nota" id="em-nota">Te contestamos por correo para agendar una llamada y armar tu plan.</div>
         <div id="em-avisos"></div>
       </div>
@@ -177,7 +177,7 @@ body { color: var(--ink); font-family: var(--font-sans); letter-spacing: -0.01em
 
         <dl class="em-faq">
           <dt>¿Cuánto cuesta?</dt>
-          <dd>Depende de tu equipo. Escríbenos a <a href="mailto:hola@broquer.app?subject=Broquer%20para%20Empresas">hola@broquer.app</a>, cuéntanos cuántos agentes son y te mandamos una propuesta a la medida.</dd>
+          <dd>Depende de tu equipo. Escríbenos a <a href="mailto:hola@cecilapp.co?subject=Cecil%20para%20Empresas">hola@cecilapp.co</a>, cuéntanos cuántos agentes son y te mandamos una propuesta a la medida.</dd>
           <dt>¿Puedo agregar usuarios después?</dt>
           <dd>Sí. Los lugares de tu plan se ajustan cuando tu equipo crece o cambia; lo vemos contigo directamente.</dd>
           <dt>¿Cómo entra mi equipo?</dt>
@@ -233,7 +233,7 @@ async function cargarPlan() {
   const card = g('em-cta').closest('.em-card');
   card.insertBefore(estado, card.querySelector('.em-puntos'));
 
-  aviso('ok', 'Tu plan <b>' + esc(plan.nombre || 'de empresa') + '</b> está activo. Para cambiar los lugares de tu equipo escríbenos a <a href="mailto:hola@broquer.app?subject=Cambiar%20lugares%20de%20mi%20plan">hola@broquer.app</a> y lo ajustamos contigo. Invita a tu equipo desde <a href="equipo.html">Equipo</a>.');
+  aviso('ok', 'Tu plan <b>' + esc(plan.nombre || 'de empresa') + '</b> está activo. Para cambiar los lugares de tu equipo escríbenos a <a href="mailto:hola@cecilapp.co?subject=Cambiar%20lugares%20de%20mi%20plan">hola@cecilapp.co</a> y lo ajustamos contigo. Invita a tu equipo desde <a href="equipo.html">Equipo</a>.');
 }
 
 document.addEventListener('DOMContentLoaded', cargarPlan);

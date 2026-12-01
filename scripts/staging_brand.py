@@ -41,6 +41,7 @@ def brand_asset(name, text):
     text = re.sub(r'(?:https?://|mailto:)[^\s\"\'<>`]+|(?<![\w@./-])Broquer(?![\w/-]|\.(?:app|com|png|svg|js))',
                   lambda match: 'Cecil' if match[0] == 'Broquer' else match[0], text)
     text = re.sub(r'(?<![\w@./-])Broq(?![\w/-]|\.(?:app|com|png|svg|js))', 'Cecil IA', text)
+    text = re.sub(r'(?<![\w@./-])BROQUER(?![\w/-]|\.(?:APP|COM|app|com))', 'CECIL', text)
     # Cecil's own contact mailbox (GoDaddy, cecilapp.co). Display text and
     # mailto links only; server-side senders and API hosts are untouched.
     text = text.replace('hola@broquer.app', CONTACT_EMAIL)
@@ -73,9 +74,9 @@ def brand_asset(name, text):
         text = re.sub(r'(?<![\w/-])(?:\.\./|\./|/)?' + re.escape(old) + r'(?![\w.-])', new, text)
     # The assistant header is the monogram (avatar) plus the text "Cecil IA"
     # in the app typography; the lockup image is not repeated there.
-    if name == 'landing.html':
+    if name.endswith('landing.html'):
         # The legacy decorative reel has the previous logo baked into its frames.
-        text = re.sub(r'<video[^>]+poster="animacion-broquer\.png"[^>]*>.*?</video>',
+        text = re.sub(r'<video[^>]+poster="(?:\.\./)?animacion-broquer\.png"[^>]*>.*?</video>',
             f'<img class="cecil-hero-logo" src="{WORDMARK}" alt="Cecil">', text, count=1, flags=re.S)
     if name.endswith('.html'):
         text = re.sub(r'(<link\b[^>]*rel="icon"[^>]*type=")image/png', r'\1image/svg+xml', text)
