@@ -174,6 +174,9 @@ from routers.ficha_pdf import create_router as create_ficha_pdf_router
 from routers.solicitud_arrendamiento import create_router as create_solicitud_arrendamiento_router
 from routers.contact_file_import import create_router as create_contact_file_import_router
 app = FastAPI()
+# Marca por dominio: lo que se genera para cecilapp.co sale como Cecil.
+from core.marca_documentos import MarcaPorOrigen
+app.add_middleware(MarcaPorOrigen)
 app.include_router(create_contact_file_import_router(lambda: {
     "get_user_id_from_token": get_user_id_from_token,
     "HTTPException": HTTPException,

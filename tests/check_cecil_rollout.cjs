@@ -80,9 +80,10 @@ async function tick(p){await p.evaluate(()=>{Object.defineProperty(document,'hid
    await ctx.route(/^https:\/\/broquer\.app\//,r=>{gone.push(r.request().url());r.fulfill({status:200,contentType:'text/html',body:'<!doctype html><title>Broquer</title>'});});
    const root='http://cecilapp.co:'+port;
    state={enabled:true,user_id:'owner'};sessionUser='owner';status=200;valid='token-1';hang=false;
-   await p.goto(root+'/tareas.html?x=1#y');
-   await p.getByRole('button',{name:'Cecil · piloto'}).waitFor();assert.equal(await p.getByRole('button',{name:'Probar el diseño Cecil'}).count(),0,'own domain is Cecil, not Broquer');cases++;
-   await p.getByRole('button',{name:'Cecil · piloto'}).click();await p.getByRole('button',{name:'Volver a Broquer'}).click();await p.waitForURL('https://broquer.app/tareas.html?x=1#y');cases++;
+   await p.goto(root+'/tareas.html?x=1#y');await p.waitForTimeout(600);
+   assert.equal(new URL(p.url()).hostname,'cecilapp.co','eligible person stays on cecilapp.co');
+   assert.equal(await p.locator('#cecil-rollout-controls').count(),0,'own domain shows no pilot badge nor a way back to Broquer');cases++;
+   assert.equal(await p.getByText(/Broquer/).count(),0,'no Broquer text on cecilapp.co');cases++;
    await p.goto(root+'/contratos.html');await reset(p);valid='token-2';await tick(p);assert.equal(new URL(p.url()).hostname,'cecilapp.co','expired token keeps the person on cecilapp.co');cases++;
    status=503;await tick(p);assert.equal(new URL(p.url()).hostname,'cecilapp.co','server error keeps the person on cecilapp.co');cases++;
    status=200;state={enabled:false,user_id:'owner'};await p.goto(root+'/contactos.html');await p.waitForURL('https://broquer.app/contactos.html');cases++;

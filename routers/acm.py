@@ -44,6 +44,7 @@ from core.paises import datos_pais, pais_de_usuario
 from core.subscriptions import require_paid_feature_access
 from limites import exigir_cupo
 from routers import acm_datos as datos
+from core.marca_documentos import html_documento as _marca_html, rebrand as _marca_texto, correo as _marca_correo, url_app as _marca_url
 
 router = APIRouter(prefix="/acm", tags=["acm"])
 log = logging.getLogger("broquer.acm")
@@ -583,7 +584,7 @@ async def pdf(acm_id: str, request: Request):
         browser = await pw.chromium.launch(args=["--no-sandbox", "--disable-dev-shm-usage"])
         try:
             page = await browser.new_page()
-            await page.set_content(html, wait_until="networkidle", timeout=20000)
+            await page.set_content(_marca_html(html), wait_until="networkidle", timeout=20000)
             contenido = await page.pdf(format="A4", print_background=True,
                                        margin={"top": "12mm", "right": "12mm", "bottom": "14mm", "left": "12mm"})
         finally:

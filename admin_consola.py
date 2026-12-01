@@ -45,6 +45,7 @@ router = APIRouter()
 # Environment-variable names and privileged credential policy live only in
 # core.config. Domain integrations remain local to this router.
 STRIPE_SECRET_KEY = settings.stripe_secret_key
+from core.marca_documentos import correo as _marca_correo
 RESEND_API_KEY = settings.resend_api_key
 RESEND_FROM = settings.resend_from
 RESEND_REPLY_TO = settings.resend_reply_to
@@ -581,7 +582,7 @@ async def _enviar_resend(para: List[str], asunto: str, cuerpo_html: str,
         r = await client.post(
             "https://api.resend.com/emails",
             headers={"Authorization": f"Bearer {RESEND_API_KEY}", "Content-Type": "application/json"},
-            json=payload,
+            json=_marca_correo(payload),
         )
     if r.status_code not in (200, 201, 202):
         raise HTTPException(status_code=502, detail=f"Resend rechazó el envío: {r.text[:220]}")

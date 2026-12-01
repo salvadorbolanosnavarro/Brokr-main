@@ -154,6 +154,8 @@
     setInterval(refreshPilot, INTERVAL);
     document.addEventListener('visibilitychange', refreshPilot);
 
+    // Cecil's own domain is Cecil only: no pilot badge or way back to Broquer.
+    if (standalone) return;
     installStyle();
     const bar = document.createElement('aside'); bar.id = 'cecil-rollout-controls';
     bar.setAttribute('aria-label', 'Diseño de la aplicación');

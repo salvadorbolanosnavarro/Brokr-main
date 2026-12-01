@@ -13,6 +13,7 @@ from core.facebook_connection_store import get_facebook_meta_row
 from core.facebook_graph import _fb_exigir_ok, _fb_friendly_error, _fb_paginate, _fb_request
 from core.facebook_persistence import reserve_facebook_creation, update_facebook_entity
 from routers.organizaciones import get_org_id_for_user
+from core.marca_documentos import rebrand as _marca_texto
 
 router = APIRouter()
 _fb_log = logging.getLogger("broquer.facebook")
@@ -112,7 +113,7 @@ async def facebook_create_ad(req: FbCreateAdRequest, request: Request):
         {
             "ad_account_id": account_id,
             "page_id": page_id,
-            "campaign_name": (req.campaign_name or "Campaña Broquer")[:120],
+            "campaign_name": (req.campaign_name or _marca_texto("Campaña Broquer"))[:120],
             "objective": "OUTCOME_ENGAGEMENT",
             "daily_budget_mxn": req.daily_budget_mxn,
             "duration_days": req.duration_days,
@@ -212,7 +213,7 @@ async def facebook_create_ad(req: FbCreateAdRequest, request: Request):
 
             ad_text = (req.ad_text or "")[:2200]
             headline = (req.headline or "")[:40]
-            campaign_name = (req.campaign_name or "Campaña Broquer")[:120]
+            campaign_name = (req.campaign_name or _marca_texto("Campaña Broquer"))[:120]
 
             campaign_response = await _fb_request(
                 client,

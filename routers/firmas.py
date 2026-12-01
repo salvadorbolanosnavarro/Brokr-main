@@ -74,6 +74,7 @@ from core.subscriptions import has_paid_feature_access, require_paid_feature_acc
 from core.firmas_utils import _email_ok, _fecha_larga, _folio, _le_toca, _limpio, _mail_layout, _mask_email, _mask_tel, _resumen_estado, _tel
 from core.firmas_policy import ROLES, TIPOS, TIPOS_CON_AGENTE
 from core.paises import datos_pais, pais_de_usuario
+from core.marca_documentos import html_documento as _marca_html, rebrand as _marca_texto, correo as _marca_correo, url_app as _marca_url
 
 router = APIRouter(prefix="/firmas", tags=["firmas"])
 log = logging.getLogger("broquer.firmas")
@@ -330,8 +331,8 @@ async def _mail(para: str, asunto: str, cuerpo_html: str) -> Tuple[bool, str]:
             r = await c.post("https://api.resend.com/emails",
                              headers={"Authorization": f"Bearer {RESEND_API_KEY}",
                                       "Content-Type": "application/json"},
-                             json={"from": RESEND_FROM, "to": [para],
-                                   "subject": asunto, "html": cuerpo_html})
+                             json=_marca_correo({"from": RESEND_FROM, "to": [para],
+                                   "subject": asunto, "html": cuerpo_html}))
         if r.status_code in (200, 201, 202):
             return True, ""
 
@@ -1006,7 +1007,7 @@ async def quitar_firmante(request: Request, firmante_id: str):
 # ══════════════════════════════════════════════════════════════════════════
 
 def _liga_de(firmante: dict) -> str:
-    return f"{APP_URL}/firmar.html?t={firmante.get('token') or ''}"
+    return f"{_marca_url(APP_URL)}/firmar.html?t={firmante.get('token') or ''}"
 
 
 async def _invitar(doc: dict, firmante: dict, agente: str,
@@ -1619,7 +1620,7 @@ async def _avisar_cierre(documento_id: str) -> None:
         return
     doc = docs[0]
     firmantes = await _firmantes(documento_id)
-    verificar = f"{APP_URL}/verificar-firma.html?f={doc.get('folio')}"
+    verificar = f"{_marca_url(APP_URL)}/verificar-firma.html?f={doc.get('folio')}"
 
     # Cada parte recibe por correo su propia liga, que ya entrega el PDF
     # firmado (antes el botón llevaba a la página de verificación).
@@ -1660,7 +1661,7 @@ async def _avisar_cierre(documento_id: str) -> None:
                   f"<p>Folio: <strong>{html.escape(doc.get('folio') or '')}</strong></p>")
         await _mail(agente_mail, f"Documento completo — {doc.get('titulo')}",
                     _mail_layout("Se completó la firma", cuerpo, "Ver documento",
-                                 f"{APP_URL}/firmas.html?d={documento_id}"))
+                                 f"{_marca_url(APP_URL)}/firmas.html?d={documento_id}"))
 
 
 # ══════════════════════════════════════════════════════════════════════════
@@ -1685,7 +1686,7 @@ def _constancia_html(doc: dict, firmantes: List[dict], eventos: List[dict],
                      trazos: Dict[str, str], agente: str,
                      campos: Optional[List[dict]] = None, pais: str = "MX") -> str:
     tipo_label = TIPOS.get(doc.get("tipo") or "otro", "Documento")
-    verificar = f"{APP_URL}/verificar-firma.html?f={doc.get('folio')}"
+    verificar = f"{_marca_url(APP_URL)}/verificar-firma.html?f={doc.get('folio')}"
 
     bloques = []
     for i, f in enumerate(firmantes, 1):
@@ -2091,14 +2092,14 @@ async def _sellar(documento_id: str) -> None:
     async with async_playwright() as pw:
         navegador = await pw.chromium.launch(args=["--no-sandbox", "--disable-dev-shm-usage"])
         pagina = await navegador.new_page()
-        await pagina.set_content(html_constancia, wait_until="domcontentloaded")
+        await pagina.set_content(_marca_html(html_constancia), wait_until="domcontentloaded")
         await pagina.wait_for_timeout(350)
         pdf_constancia = await pagina.pdf(
             format="A4",
             print_background=True,
             display_header_footer=True,
             header_template="<div></div>",
-            footer_template=pie,
+            footer_template=_marca_texto(pie),
             margin={"top": "14mm", "right": "14mm", "bottom": "14mm", "left": "14mm"},
         )
         await navegador.close()
@@ -2116,8 +2117,8 @@ async def _sellar(documento_id: str) -> None:
     salida.append(pypdf.PdfReader(io.BytesIO(pdf_constancia)))
     salida.add_metadata({
         "/Title": (doc.get("titulo") or "Documento firmado")[:120],
-        "/Producer": "Broquer",
-        "/Creator": "Broquer — firma electrónica",
+        "/Producer": _marca_texto("Broquer"),
+        "/Creator": _marca_texto("Broquer — firma electrónica"),
         "/Keywords": f"folio:{doc.get('folio')} sha256-original:{doc.get('hash_original')}",
     })
     buf = io.BytesIO()

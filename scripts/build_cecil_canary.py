@@ -36,8 +36,8 @@ def cecil_legal(text, brand):
 
     * Clause 14.1 of the Terms and the Terms' update date come from production
       (ROOT/legal.html), so legal wording is never stale in the pilot.
-    * The Subscription Contract keeps "Broquer" as the counterparty: the
-      presentation rebrand must not rename the contracting party.
+    * On cecilapp.co the whole document, the Subscription Contract included,
+      names the platform Cecil (owner's decision, 2026-12-01).
     """
     prod=(ROOT/'legal.html').read_text(encoding='utf-8')
     clause=re.search(r'<p>14\.1\..*?</p>', prod, re.S)
@@ -46,13 +46,8 @@ def cecil_legal(text, brand):
     if n!=1:raise ValueError('Cecil legal.html lost clause 14.1')
     fecha=re.search(r'<p class="doc-date">[^<]*</p>', prod)
     text=re.sub(r'<p class="doc-date">[^<]*</p>', lambda _m: fecha.group(0), text, count=1)
-    start=text.find('<div id="panel-contrato"')
-    if start<0:raise ValueError('Cecil legal.html lost the Subscription Contract panel')
-    end=text.find('<div id="panel-', start+1)
-    end=len(text) if end<0 else end
-    contrato=re.sub(r'(?<![\w@./-])Cecil IA(?![\w/-])', 'Broq', text[start:end])
-    contrato=re.sub(r'(?<![\w@./-])Cecil(?![\w/-]|\.(?:app|co|com))', 'Broquer', contrato)
-    return text[:start]+contrato+text[end:]
+    if '<div id="panel-contrato"' not in text:raise ValueError('Cecil legal.html lost the Subscription Contract panel')
+    return text
 
 
 def build(output):
@@ -78,6 +73,11 @@ def build(output):
     # production-only delete prompt in guia-agente.html.
     # Approved by the owner (2026-11-28): size ceilings bumped for these changes.
     allowed_changes.update({'core/suscripcion_baja.py','legal.html','guia-agente.html','scripts/architecture_debt.py'})
+    # Backend-only brand by origin (cecilapp.co → Cecil in documents, emails and links).
+    allowed_changes.update({'admin_consola.py','contrato_pdf.py','core/redirects.py','routers/acm.py','routers/correo.py',
+        'routers/cumplimiento.py','routers/facebook_audiences.py','routers/facebook_create_ad.py','routers/facebook_publish_property.py',
+        'routers/firmas.py','routers/isr_pdf.py','routers/organizaciones.py','routers/subscription_checkout.py',
+        'routers/subscription_enterprise.py','routers/whatsapp_time.py','tests/test_marca_origen.py'})
     changed=set(git('diff','--name-only',BASE_REF,'HEAD').decode().splitlines())
     if changed - allowed_changes:
         raise ValueError('Production advanced: integrate it into the design snapshot and update the pinned base before building.')
