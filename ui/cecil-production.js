@@ -128,6 +128,70 @@
     document.addEventListener('animationend', syncModalState, true);
     syncModalState();
   }
+  /* ── Marca: cualquier texto que llegue del servidor o de datos guardados
+   * (mensajes, nombres de planes, fuentes, respuestas del asistente) se
+   * muestra como Cecil. Solo pantalla: no toca valores de campos ni lo que
+   * se envía al servidor. ── */
+  // Names are split so the build's own text rebrand never rewrites these rules.
+  const OLD = 'Bro' + 'quer', OLD_UP = OLD.toUpperCase(), OLD_AI = 'Bro' + 'q', OLD_HOST = OLD.toLowerCase() + '\\.app';
+  const BRAND_RULES = [
+    [new RegExp('(?<![\\w@./-])' + OLD + '(?![\\w/-]|\\.(?:app|com)\\b)', 'g'), 'Cecil'],
+    [new RegExp('(?<![\\w@./-])' + OLD_UP + '(?![\\w/-]|\\.(?:APP|COM)\\b)', 'g'), 'CECIL'],
+    [new RegExp('(?<![\\w@./-])' + OLD_AI + '(?![\\w/-])', 'g'), 'Cecil IA'],
+    [new RegExp('hola@' + OLD_HOST, 'g'), 'hola@cecilapp.co'],
+    [new RegExp('(?<![\\w@.-])(?:www\\.)?' + OLD_HOST + '(?![\\w-])', 'g'), 'cecilapp.co'],
+  ];
+  const BRAND_TEST = /broq/i;
+  function rebrand(text) {
+    if (!text || !BRAND_TEST.test(text)) return text;
+    for (const [re, to] of BRAND_RULES) text = text.replace(re, to);
+    return text;
+  }
+  const BRAND_SKIP = '#cecil-rollout-controls,script,style,textarea,noscript,[contenteditable=""],[contenteditable=true],[data-brand-keep]';
+  const BRAND_ATTRS = ['placeholder', 'title', 'aria-label', 'alt'];
+  function brandNode(node) {
+    if (node.nodeType === 3) {
+      const parent = node.parentElement;
+      if (!parent || parent.closest(BRAND_SKIP)) return;
+      const next = rebrand(node.nodeValue);
+      if (next !== node.nodeValue) node.nodeValue = next;
+      return;
+    }
+    if (node.nodeType !== 1 || node.closest(BRAND_SKIP)) return;
+    const walk = document.createTreeWalker(node, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+    for (let n = node; n; n = walk.nextNode()) {
+      if (n.nodeType === 3) brandNode(n);
+      else for (const a of BRAND_ATTRS) { const v = n.getAttribute(a); if (v && BRAND_TEST.test(v)) { const w = rebrand(v); if (w !== v) n.setAttribute(a, w); } }
+    }
+  }
+  const brandQueue = new Set(); let brandPending = false;
+  function queueBrand(node) {
+    brandQueue.add(node);
+    if (brandPending) return; brandPending = true;
+    queueMicrotask(() => {
+      brandPending = false;
+      const nodes = [...brandQueue]; brandQueue.clear();
+      for (const n of nodes) if (n.isConnected) brandNode(n);
+      const t = rebrand(document.title); if (t !== document.title) document.title = t;
+    });
+  }
+  function startBrand() {
+    queueBrand(document.body);
+    new MutationObserver(records => {
+      for (const r of records) {
+        if (r.type === 'characterData') queueBrand(r.target);
+        else if (r.type === 'attributes') queueBrand(r.target);
+        else r.addedNodes.forEach(queueBrand);
+      }
+    }).observe(document.documentElement, {childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: BRAND_ATTRS});
+    for (const fn of ['alert', 'confirm', 'prompt']) {
+      const original = window[fn];
+      if (typeof original === 'function') window[fn] = function (message, ...rest) { return original.call(window, rebrand(String(message ?? '')), ...rest); };
+    }
+  }
+  window.cpRebrand = rebrand;
+  startBrand();
+
   window.cpProperName = properName;
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, {once: true}); else start();
 })();

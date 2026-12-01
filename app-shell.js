@@ -4061,7 +4061,7 @@ body[data-app="verificador"] .top-header { display: none !important; }
       const active = (res && res.customerInfo && res.customerInfo.entitlements && res.customerInfo.entitlements.active) || {};
       if (Object.keys(active).length > 0) { rcWaitForActiveThenReload(); }
       else {
-        if (msg) { msg.style.color = 'var(--danger)'; msg.textContent = 'La compra no otorgó acceso. Escríbenos a hola@broquer.app.'; }
+        if (msg) { msg.style.color = 'var(--danger)'; msg.textContent = 'La compra no otorgó acceso. Escríbenos a hola@cecilapp.co.'; }
         if (btn) rcRenderPrice();
       }
     } catch (e) {
@@ -4600,7 +4600,7 @@ body[data-app="verificador"] .top-header { display: none !important; }
     const d = await _miSitioDatos(window.__brokrProfile);
     const slug = d && d.slug;
     if (!slug) { location.href = 'mi-sitio.html'; return; }   // aún no lo configura
-    const url = 'https://broquer.app/' + slug;
+    const url = 'https://cecilapp.co/' + slug;
     // En el WebView de iOS, target=_blank sale a Safari (no atrapa la app).
     try { window.open(url, '_blank', 'noopener'); }
     catch (e) { location.href = url; }
