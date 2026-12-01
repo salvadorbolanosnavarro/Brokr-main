@@ -98,7 +98,7 @@ class CecilLegalTests(unittest.TestCase):
         def brand_asset(name, text):
             return text.replace('Broquer', 'Cecil')
 
-    def test_contract_keeps_broquer_and_clause_from_production(self):
+    def test_contract_is_cecil_and_clause_from_production(self):
         from scripts.build_cecil_canary import cecil_legal, ROOT
         design = ('<p class="doc-date">Última actualización: 1 de enero</p>'
                   '<div id="panel-tyc"><p>Cecil</p><p>14.1. viejo Cecil.</p></div>'
@@ -106,9 +106,9 @@ class CecilLegalTests(unittest.TestCase):
                   '<div id="panel-privacidad"><p>Cecil</p></div>')
         out = cecil_legal(design, self.Brand)
         a = out.index('<div id="panel-contrato"'); b = out.index('<div id="panel-privacidad"')
-        self.assertNotIn('Cecil', out[a:b])
-        self.assertIn('"Broquer"', out[a:b])
-        self.assertIn('Broq;', out[a:b])
+        self.assertNotIn('Broquer', out)
+        self.assertIn('"Cecil"', out[a:b])
+        self.assertIn('Cecil IA;', out[a:b])
         self.assertIn('hola@cecilapp.co', out[a:b])
         self.assertIn('Cecil', out[b:])
         prod = (ROOT / 'legal.html').read_text(encoding='utf-8')

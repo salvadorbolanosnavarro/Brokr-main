@@ -40,6 +40,7 @@ router = APIRouter()
 # Values come from Core; no environment name or fallback policy lives here.
 SUPABASE_URL = settings.supabase_url
 SUPABASE_SERVICE_KEY = settings.supabase_service_key
+from core.marca_documentos import url_app as _marca_url
 APP_URL = settings.app_url
 PERMISOS_VALIDOS = set(VALID_PERMISSIONS)
 ROLES_ORG_VALIDOS = set(VALID_ORG_ROLES)
@@ -391,7 +392,7 @@ async def invitar(req: InvitarReq, request: Request):
     return {
         "ok": True,
         "email": email,
-        "link": f"{APP_URL}/unirse.html?inv={token}",
+        "link": f"{_marca_url(APP_URL)}/unirse.html?inv={token}",
         "expira_el": inv.get("expira_el"),
     }
 
@@ -416,7 +417,7 @@ async def listar_invitaciones(request: Request):
             "id": f["id"],
             "email": f["email"],
             "rol_org": f["rol_org"],
-            "link": f"{APP_URL}/unirse.html?inv={f['token']}",
+            "link": f"{_marca_url(APP_URL)}/unirse.html?inv={f['token']}",
             "expira_el": f["expira_el"],
             "vencida": vencida,
         })

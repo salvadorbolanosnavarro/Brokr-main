@@ -42,6 +42,7 @@ from routers.admin_delete import (
     _storage_borrar_carpeta_usuario,
     _storage_rutas_fotos_de_usuario,
 )
+from core.marca_documentos import rebrand as _marca_texto, correo as _marca_correo, url_app as _marca_url
 
 
 router = APIRouter()
@@ -183,7 +184,7 @@ async def _correo_confirmacion(email: str, nombre: str, cancelo: bool, hasta) ->
                 "https://api.resend.com/emails",
                 headers={"Authorization": f"Bearer {settings.resend_api_key}",
                          "Content-Type": "application/json"},
-                json=payload,
+                json=_marca_correo(payload),
             )
         if r.status_code in (200, 201, 202):
             return True, ""

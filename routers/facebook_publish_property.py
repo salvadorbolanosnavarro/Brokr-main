@@ -8,6 +8,7 @@ from core.auth import get_user_id_from_token
 from core.facebook_connection_store import get_facebook_meta_row
 from core.facebook_graph import _fb_exigir_ok, _fb_request
 from core.paises import datos_pais, pais_de_usuario
+from core.marca_documentos import rebrand as _marca_texto
 
 router = APIRouter()
 
@@ -64,7 +65,7 @@ async def facebook_publish_property(request: Request):
         lines.append(specs_str)
     if descripcion:
         lines.extend(["", descripcion[:200]])
-    lines.extend(["", "✅ Publicado con Broquer"])
+    lines.extend(["", _marca_texto("✅ Publicado con Broquer")])
     mensaje = "\n".join(lines)
 
     async with httpx.AsyncClient(timeout=30) as client:

@@ -16,6 +16,7 @@ from core.facebook_connection_store import get_facebook_meta
 from core.facebook_graph import _fb_exigir_ok, _fb_friendly_error, _fb_request
 from core.facebook_persistence import facebook_table_missing, warn_facebook_migration
 from routers.organizaciones import exigir_gestion_integraciones, get_org_id_for_user
+from core.marca_documentos import rebrand as _marca_texto
 
 router = APIRouter()
 _log = logging.getLogger("broquer.facebook")
@@ -150,7 +151,7 @@ async def facebook_audience_from_contacts(req: FbAudienceRequest, request: Reque
             "Completa esos datos en el CRM antes de crear el público.",
         )
 
-    nombre = (req.nombre or f"Broquer · Contactos {datetime.now(timezone.utc):%Y-%m-%d}")[:100]
+    nombre = (req.nombre or _marca_texto(f"Broquer · Contactos {datetime.now(timezone.utc):%Y-%m-%d}"))[:100]
 
     async with httpx.AsyncClient(timeout=60) as client:
         response = await _fb_request(
@@ -161,7 +162,7 @@ async def facebook_audience_from_contacts(req: FbAudienceRequest, request: Reque
             json_body={
                 "name": nombre,
                 "subtype": "CUSTOM",
-                "description": (req.descripcion or "Contactos del CRM de Broquer")[:200],
+                "description": (req.descripcion or _marca_texto("Contactos del CRM de Broquer"))[:200],
                 "customer_file_source": "USER_PROVIDED_ONLY",
             },
         )
@@ -265,7 +266,7 @@ async def facebook_audience_lookalike(req: FbLookalikeRequest, request: Request)
         raise HTTPException(status_code=400, detail="Falta el público de origen.")
     ratio = req.ratio if 0.01 <= req.ratio <= 0.20 else 0.01
     pais = (req.pais or "MX").upper()[:2]
-    nombre = (req.nombre or f"Broquer · Similar {int(ratio * 100)}% {pais}")[:100]
+    nombre = (req.nombre or _marca_texto(f"Broquer · Similar {int(ratio * 100)}% {pais}"))[:100]
 
     async with httpx.AsyncClient(timeout=60) as client:
         response = await _fb_request(

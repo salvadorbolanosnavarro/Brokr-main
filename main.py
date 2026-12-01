@@ -652,6 +652,9 @@ app.include_router(acm_datos_router)
 from routers.sitios import router as sitios_router, instalar_middleware as instalar_sitios_middleware
 app.include_router(sitios_router)
 instalar_sitios_middleware(app)
+# Marca por dominio: lo que se genera para cecilapp.co sale como Cecil.
+from core.marca_documentos import MarcaPorOrigen
+app.add_middleware(MarcaPorOrigen)
 
 app.include_router(admin_usage_router)
 app.include_router(account_delete_router)

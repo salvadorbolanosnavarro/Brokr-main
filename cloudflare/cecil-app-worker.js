@@ -8,6 +8,7 @@
  *   cecilapp.co/tareas.html   → broquer.app/cecil/tareas.html
  *   cecilapp.co/cecil/ui/x    → broquer.app/cecil/ui/x   (absolute asset paths in the build)
  *   cecilapp.co/ui/cecil-*.js → broquer.app/ui/cecil-*.js (pilot controller lives at the root)
+ *   cecilapp.co/<slug>        → broquer.app/cecil/404.html (agent public site loader)
  *   www.cecilapp.co/*         → 301 to cecilapp.co/*
  *
  * Static files only: no cookies, sessions or API calls pass through here
@@ -23,6 +24,15 @@ export function upstreamPath(pathname) {
   return '/cecil' + pathname;
 }
 
+export function isPage(pathname) {
+  const last = pathname.split('/').pop() || '';
+  return !last.includes('.') || last.endsWith('.html');
+}
+
+async function withStatus(response, status) {
+  return new Response(response.body, { status, headers: response.headers });
+}
+
 export default {
   async fetch(request) {
     const url = new URL(request.url);
@@ -34,12 +44,17 @@ export default {
       return new Response('Método no permitido', { status: 405, headers: { Allow: 'GET, HEAD' } });
     }
     const target = ORIGIN + upstreamPath(url.pathname) + url.search;
-    const upstream = await fetch(target, {
+    const get = (to) => fetch(to, {
       method: request.method,
       headers: { 'Accept': request.headers.get('Accept') || '*/*', 'Accept-Encoding': request.headers.get('Accept-Encoding') || '' },
       redirect: 'manual',
       cf: { cacheTtl: 60, cacheEverything: true },
     });
+    let upstream = await get(target);
+    // Agents' public sites (cecilapp.co/<slug>) and unknown pages: Cecil's own
+    // 404.html, which loads the agent's site by its path (as GitHub Pages does
+    // with the root 404.html on broquer.app).
+    if (upstream.status === 404 && isPage(url.pathname)) upstream = await withStatus(await get(ORIGIN + '/cecil/404.html'), 404);
     const headers = new Headers(upstream.headers);
     // Redirects from the origin (e.g. /cecil → /cecil/) stay on Cecil's domain.
     const location = headers.get('Location');
