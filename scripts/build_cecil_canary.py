@@ -132,6 +132,13 @@ def build(output):
     allowed_changes.update({'routers/whatsapp_seguimiento.py','whatsapp.py','whatsapp-estados.js',
         'whatsapp-seguimiento.js','migracion-whatsapp-seguimiento-automatico.sql',
         'tests/test_whatsapp_seguimiento.py','tests/golden/http_contract_effective.json'})
+    # Own Claude/ChatGPT key for WhatsApp AI: backend shared through the API;
+    # whatsapp-ia-propia.js is only loaded by whatsapp-estados.js.
+    allowed_changes.update({'routers/whatsapp_ia_propia.py','routers/whatsapp_brain.py',
+        'routers/whatsapp_prospect_brain.py','routers/whatsapp_seguimiento.py','whatsapp.py',
+        'whatsapp-estados.js','whatsapp-seguimiento.js','whatsapp-ia-propia.js','migracion-ia-propia.sql',
+        'tests/test_whatsapp_ia_propia.py','tests/test_whatsapp_seguimiento.py',
+        'tests/test_whatsapp_nombre_contacto.py','tests/golden/http_contract_effective.json'})
     changed=set(git('diff','--name-only',BASE_REF,'HEAD').decode().splitlines())
     # Backend-only API, MCP and Zapier app of Cecil (cecil_api/, zapier/cecil/,
     # their tests, SQL and the api.cecilapp.co Worker): never part of the artifact.

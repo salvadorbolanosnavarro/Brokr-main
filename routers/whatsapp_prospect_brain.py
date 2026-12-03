@@ -138,7 +138,7 @@ async def _responder_conversacion_core(item: dict, numero: dict, user_id: str, *
         "Si no sabes por qué propiedad escribe, pregúntale qué busca.")
     contexto = contexto + "\n" + contexto_para_ia(contacto, fila_crm)
 
-    resultado = await recepcion2_responde(history, contexto, agente, entren)
+    resultado = await recepcion2_responde(history, contexto, agente, entren, user_id=user_id)
 
     reply = resultado.get("reply") or "Gracias por tu mensaje."
     nombre_seguro = (contacto.get("nombre") or "") if contacto.get("name_source") else ""

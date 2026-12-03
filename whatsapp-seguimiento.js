@@ -96,6 +96,7 @@
         cargar();
         return r;
       };
+      Object.keys(original).forEach(function (k) { window.w2CargarEntrenamiento[k] = original[k]; });
       window.w2CargarEntrenamiento._conSeguimiento = true;
     }
     if (!document.getElementById('w2-view-entrenamiento').hidden) cargar();

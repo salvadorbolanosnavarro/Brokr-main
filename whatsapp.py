@@ -355,9 +355,21 @@ async def _entrenamiento_de(user_id: str, numero_id: str) -> dict:
 # 3) EL CEREBRO — Anthropic, con JSON estructurado + acciones
 # =============================================================================
 from routers.whatsapp_brain import _recepcion2_responde_core
+from routers.whatsapp_ia_propia import llave_de as _ia_llave_de, marcar_falla as _ia_marcar_falla
 
 
-async def recepcion2_responde(history: list, contexto: str, agente: dict, entren: dict) -> dict:
+async def _ia_propia_falla(cfg: dict, status: int, err: str) -> None:
+    await _ia_marcar_falla(cfg, status, err, sb_patch=sb_patch, enviar_push=enviar_push, log=log)
+
+
+async def recepcion2_responde(history: list, contexto: str, agente: dict, entren: dict,
+                              user_id: str | None = None) -> dict:
+    # Si el dueño del número conectó su propia cuenta de Claude o ChatGPT, se usa esa.
+    try:
+        llave = await _ia_llave_de(user_id, sb_get=sb_get)
+    except Exception as e:
+        log.warning("No se pudo leer la IA propia de %s: %s", user_id, e)
+        llave = None
     return await _recepcion2_responde_core(
         history,
         contexto,
@@ -376,6 +388,8 @@ async def recepcion2_responde(history: list, contexto: str, agente: dict, entren
         ANTHROPIC_API_KEY=ANTHROPIC_API_KEY,
         WA2_MODEL=WA2_MODEL,
         log=log,
+        llave=llave,
+        on_llave_falla=_ia_propia_falla,
     )
 
 
@@ -1451,3 +1465,30 @@ async def _iniciar_seguimientos() -> None:
     # Manda mensajes reales: igual que los recordatorios, solo en UNA instancia.
     if settings.reminders_enabled:
         asyncio.create_task(_seguimientos_ciclo())
+
+
+
+# =============================================================================
+# IA PROPIA — el usuario conecta su cuenta de Claude o ChatGPT y la IA de sus
+# WhatsApp se cobra a esa cuenta. La llave nunca regresa completa al navegador.
+# =============================================================================
+from routers.whatsapp_ia_propia import (
+    IaPropiaReq, ia_propia_delete_core as _ia_propia_delete_core, ia_propia_get_core as _ia_propia_get_core,
+    ia_propia_put_core as _ia_propia_put_core,
+)
+
+
+@router.get("/ia-propia")
+async def wa2_ia_propia_get(request: Request):
+    return await _ia_propia_get_core(request, _require_user=_require_user, sb_get=sb_get)
+
+
+@router.put("/ia-propia")
+async def wa2_ia_propia_put(req: IaPropiaReq, request: Request):
+    return await _ia_propia_put_core(req, request, _require_user=_require_user, sb_get=sb_get, sb_patch=sb_patch,
+                                     sb_post=sb_post, httpx=httpx, WA2_MODEL=WA2_MODEL)
+
+
+@router.delete("/ia-propia")
+async def wa2_ia_propia_delete(request: Request):
+    return await _ia_propia_delete_core(request, _require_user=_require_user, sb_delete=sb_delete)

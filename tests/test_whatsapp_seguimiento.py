@@ -99,7 +99,7 @@ def _correr(db, *, hora_local=12, flujo=None):
     async def entren(*_):
         return db.entren
 
-    async def responde(history, contexto, agente, e):
+    async def responde(history, contexto, agente, e, user_id=None):
         db.history = history
         return {"reply": "¿Pudiste ver las opciones que te mandé?"}
 

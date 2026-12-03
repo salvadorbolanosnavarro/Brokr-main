@@ -87,7 +87,12 @@
   document.head.appendChild(asg);
   // Seguimiento automático (interruptor en Recepción IA).
   var seg = document.createElement('script');
-  seg.src = 'whatsapp-seguimiento.js?v=1';
+  seg.src = 'whatsapp-seguimiento.js?v=2';
   seg.defer = true;
   document.head.appendChild(seg);
+  // Conectar la cuenta propia de Claude o ChatGPT (Recepción IA).
+  var iap = document.createElement('script');
+  iap.src = 'whatsapp-ia-propia.js?v=1';
+  iap.defer = true;
+  document.head.appendChild(iap);
 })();
