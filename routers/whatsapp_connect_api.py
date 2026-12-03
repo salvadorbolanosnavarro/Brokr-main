@@ -144,6 +144,12 @@ async def wa2_connect_core(
 
     await sb_patch("wa2_numeros", {"id": f"eq.{numero_id}"}, {"webhook_verificado": override_confirmado})
 
+    # Aparte del payload principal: si la columna aún no existe en la base
+    # (falta correr migracion-whatsapp-coexistencia-flag.sql), esto solo
+    # deja un error en el log y la conexión sigue.
+    await sb_patch("wa2_numeros", {"id": f"eq.{numero_id}"},
+                   {"coexistencia": bool(req.coexistence)})
+
     if req.coexistence:
         log.info("Coexistencia: se omite /register para %s (ya registrado)", phone_number_id)
     else:

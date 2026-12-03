@@ -36,6 +36,16 @@ async def _persistir_entrantes_core(
                 continue
             contactos_meta = {c["wa_id"]: c.get("profile", {}).get("name") for c in val.get("contacts", [])}
 
+            # Estos eventos solo los manda Meta cuando el número está en
+            # coexistencia (vive en el celular Y en Broquer). Si llega uno,
+            # queda registrado: lo que entra a la bandeja también se ve en
+            # la app de WhatsApp Business del asesor.
+            if numero.get("coexistencia") is not True and (
+                    val.get("message_echoes") or val.get("state_sync") or val.get("history")):
+                await sb_patch("wa2_numeros", {"id": f"eq.{numero['id']}"},
+                               {"coexistencia": True, "updated_at": _now()})
+                numero["coexistencia"] = True
+
             # ── COEXISTENCIA: ecos de lo que el asesor manda DESDE SU CELULAR ──
             # Cuando el número coexiste con la app de WhatsApp Business, lo que
             # el asesor contesta desde su teléfono llega aquí como message_echoes
