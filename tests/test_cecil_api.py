@@ -325,6 +325,9 @@ class RestTests(Base):
             self.assertEqual((r.status_code, r.headers["content-type"]), (200, tipo))
             self.assertGreater(len(r.content), 100)
         self.assertEqual(self.cliente.get("/cecil/llaves").status_code, 200)
+        portada = self.cliente.get("/cecil/v1", headers={"Accept": "text/html"})
+        self.assertIn('href="/icon.png"', portada.text)
+        self.assertEqual(self.cliente.get("/cecil/v1").json()["nombre"], "API de Cecil")
 
     def test_rutas_de_broquer_no_cambian(self):
         self.assertFalse(any(p.startswith("/cecil") for p in self.cliente.app.openapi().get("paths", {})))

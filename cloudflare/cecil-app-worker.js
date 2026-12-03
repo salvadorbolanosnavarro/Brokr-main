@@ -8,6 +8,7 @@
  *   cecilapp.co/tareas.html   → broquer.app/cecil/tareas.html
  *   cecilapp.co/cecil/ui/x    → broquer.app/cecil/ui/x   (absolute asset paths in the build)
  *   cecilapp.co/ui/cecil-*.js → broquer.app/ui/cecil-*.js (pilot controller lives at the root)
+ *   cecilapp.co/favicon.ico → broquer.app/cecil/brand/cecil-icon.png
  *   cecilapp.co/<slug>        → broquer.app/cecil/404.html (agent public site loader)
  *   www.cecilapp.co/*         → 301 to cecilapp.co/*
  *
@@ -20,6 +21,7 @@ const ROOT_FILES = new Set(['/ui/cecil-rollout.js', '/ui/cecil-error-probe.js'])
 
 export function upstreamPath(pathname) {
   if (pathname === '/' || pathname === '') return '/cecil/index.html';
+  if (pathname === '/favicon.ico') return '/cecil/brand/cecil-icon.png'; // Google y Claude lo piden en la raíz
   if (pathname === '/cecil' || pathname.startsWith('/cecil/') || ROOT_FILES.has(pathname)) return pathname;
   return '/cecil' + pathname;
 }
