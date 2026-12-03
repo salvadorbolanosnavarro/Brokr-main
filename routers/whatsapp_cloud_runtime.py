@@ -1,12 +1,16 @@
 from __future__ import annotations
 
+from routers.whatsapp_send_errors import limpiar_error, registrar_error
+
 
 async def _wa_send_text_detallado_core(numero: dict, wa_id: str, texto: str, *, httpx, GRAPH_API, log, _revisar_token):
     """Como _wa_send_text, pero además regresa el error real de Meta (código y
     mensaje) cuando falla — necesario para distinguir 'ventana de 24h cerrada'
     (código 131047) de cualquier otro problema, en vez de tragarse el error."""
     if not numero.get("access_token"):
-        return None, {"code": None, "message": "Este número no tiene un token de acceso válido."}
+        detalle = {"code": 190, "message": "Este número no tiene un token de acceso válido."}
+        registrar_error(detalle)
+        return None, detalle
     async with httpx.AsyncClient(timeout=20) as c:
         r = await c.post(f"{GRAPH_API}/{numero['phone_number_id']}/messages",
                          headers={"Authorization": f"Bearer {numero['access_token']}"},
@@ -19,8 +23,10 @@ async def _wa_send_text_detallado_core(numero: dict, wa_id: str, texto: str, *, 
             except Exception:
                 err = {}
             detalle = {"code": err.get("code"), "message": err.get("message") or "No se pudo enviar el mensaje."}
+            registrar_error(detalle)
             await _revisar_token(numero, detalle)
             return None, detalle
+        limpiar_error()
         d = r.json()
         msgs = d.get("messages") or []
         return (msgs[0].get("id") if msgs else None), None
@@ -166,6 +172,7 @@ async def _describir_imagen_core(contenido: bytes, mime: str, *, ANTHROPIC_API_K
 
 async def _wa_send_image_core(numero: dict, wa_id: str, url: str, caption: str = "", *, httpx, GRAPH_API, log) -> str | None:
     if not numero.get("access_token"):
+        registrar_error({"code": 190, "message": ""})
         return None
     async with httpx.AsyncClient(timeout=20) as c:
         r = await c.post(f"{GRAPH_API}/{numero['phone_number_id']}/messages",
@@ -174,7 +181,13 @@ async def _wa_send_image_core(numero: dict, wa_id: str, url: str, caption: str =
                                "type": "image", "image": {"link": url, "caption": caption[:1024]}})
         if r.status_code >= 400:
             log.error("Envío de imagen falló (%s): %s", numero["phone_number_id"], r.text[:300])
+            try:
+                err = r.json().get("error") or {}
+            except Exception:
+                err = {}
+            registrar_error({"code": err.get("code"), "message": err.get("message")})
             return None
+        limpiar_error()
         d = r.json()
         msgs = d.get("messages") or []
         return msgs[0].get("id") if msgs else None

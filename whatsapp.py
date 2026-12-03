@@ -861,6 +861,17 @@ async def wa2_mensajes_list(request: Request, conversacion_id: str,
     )
 
 
+from routers.whatsapp_inbox_read import wa2_mensajes_estados_core
+
+@router.get("/mensajes/estados")
+async def wa2_mensajes_estados(request: Request, conversacion_id: str, ids: str = ""):
+    return await wa2_mensajes_estados_core(
+        request, conversacion_id, ids,
+        _require_user=_require_user, _ids_visibles=_ids_visibles,
+        _in_filter=_in_filter, sb_get=sb_get,
+    )
+
+
 
 from routers.whatsapp_inbox_schema import EnviarManualReq
 

@@ -1,6 +1,8 @@
 """WhatsApp message persistence and property-resolution helpers."""
 from __future__ import annotations
 
+from routers.whatsapp_send_errors import campos_de_envio
+
 
 async def _guardar_mensaje_core(user_id: str, contacto_id: str, conversacion_id: str, wamid: str | None,
                                 direction: str, sender: str, body: str, media_url: str | None = None,
@@ -10,6 +12,9 @@ async def _guardar_mensaje_core(user_id: str, contacto_id: str, conversacion_id:
             "media_path": media_path, "created_at": _now()}
     if wamid:
         fila["wa_message_id"] = wamid
+    # Sin id de Meta, un mensaje de Recepción o del asesor NO salió: se guarda
+    # como fallido y con la razón, nunca como enviado.
+    fila.update(campos_de_envio(direction, sender, wamid))
     guardado = await sb_post("wa2_mensajes", fila)
     if not guardado and wamid:
         ya = await sb_get("wa2_mensajes", {"wa_message_id": f"eq.{wamid}", "select": "id", "limit": "1"})

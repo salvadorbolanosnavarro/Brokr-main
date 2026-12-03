@@ -280,6 +280,13 @@ try:
 except Exception as _e:
     print(f"[whatsapp-app-webhook] No se pudo montar el router: {_e}")
 
+# Aviso de vencimiento de la conexión de cada número con Meta (una vez al día).
+try:
+    from routers.whatsapp_token_watch import router as whatsapp_token_watch_router
+    app.include_router(whatsapp_token_watch_router)
+except Exception as _e:
+    print(f"[whatsapp-token-watch] No se pudo montar el router: {_e}")
+
 # Motor agéntico de Broq (tool-use nativo + loop de varios pasos + voz Whisper).
 # Import defensivo: si por cualquier razón fallara la carga, el resto del backend
 # sigue funcionando con normalidad.

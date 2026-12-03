@@ -84,6 +84,17 @@ def build(output):
     allowed_changes.update({'routers/whatsapp_coexistence.py','routers/whatsapp_connect_api.py',
         'routers/whatsapp_connection.py','routers/whatsapp_webhook_ingest.py',
         'migracion-whatsapp-coexistencia-flag.sql','whatsapp.html'})
+    # WhatsApp delivery status (sent/delivered/read/failed) + Meta connection
+    # expiry watch: backend, SQL and tests never ship in the Cecil artifact.
+    # whatsapp-estados.js is only loaded by production whatsapp.html; Cecil's
+    # snapshot copy keeps its own inbox rendering (no behavior break).
+    allowed_changes.update({'main.py','whatsapp.py','routers/whatsapp_send_errors.py','routers/whatsapp_token_watch.py',
+        'routers/whatsapp_cloud_api.py','routers/whatsapp_cloud_runtime.py','routers/whatsapp_support_runtime.py',
+        'routers/whatsapp_message_state.py','routers/whatsapp_messages.py','routers/whatsapp_delivery_status.py',
+        'routers/whatsapp_inbox_read.py','routers/whatsapp_inbox_send.py','routers/whatsapp_inbox_write.py',
+        'routers/whatsapp_template_api.py','routers/whatsapp_template_send.py','whatsapp-estados.js',
+        'migracion-whatsapp-mensajes-no-entregados.sql','tests/test_whatsapp_send_errors.py',
+        'tests/test_whatsapp_token_watch.py'})
     changed=set(git('diff','--name-only',BASE_REF,'HEAD').decode().splitlines())
     if changed - allowed_changes:
         raise ValueError('Production advanced: integrate it into the design snapshot and update the pinned base before building.')
