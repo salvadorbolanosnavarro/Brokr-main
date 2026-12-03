@@ -122,8 +122,8 @@ class ComoUsuario:
             # La sesión de Cecil acaba de renovarse, así que este 401 viene de un
             # servicio conectado (Facebook, Meta...), no de la llave. Un 401 haría
             # que Zapier o Claude dieran la llave por inválida.
-            raise ErrorCecil(409, mensaje_de(datos, "Un servicio conectado a tu cuenta rechazó la solicitud.")
-                             + " Vuelve a conectarlo desde Cecil.")
+            mensaje = mensaje_de(datos, "Un servicio conectado a tu cuenta rechazó la solicitud.").rstrip()
+            raise ErrorCecil(409, mensaje.rstrip(".") + ". Vuelve a conectarlo desde Cecil.")
         if r.status_code >= 400:
             raise ErrorCecil(r.status_code if r.status_code < 500 else 502,
                              mensaje_de(datos, f"Cecil respondió {r.status_code}."),
