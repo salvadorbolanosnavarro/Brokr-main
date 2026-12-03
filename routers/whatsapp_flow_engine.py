@@ -1,5 +1,11 @@
 from __future__ import annotations
 
+import httpx as _httpx
+
+from routers.whatsapp_cloud_api import GRAPH_API as _GRAPH_API
+from routers.whatsapp_inbox_adjuntos import mandar_a_meta, menu_interactivo
+from routers.whatsapp_plantillas_media import ruta_es_de, tipo_por_ruta
+
 
 async def _flujo_ejecutar_core(auto: dict, item: dict, numero: dict, user_id: str,
                                desde: int = 0, datos: dict | None = None, *,
@@ -27,6 +33,59 @@ async def _flujo_ejecutar_core(auto: dict, item: dict, numero: dict, user_id: st
         await _guardar_mensaje(user_id, item["contacto_id"], item["conversacion_id"],
                               wamid, "out", "ia", texto[:WA_MAX_TEXTO])
         respondio = True
+
+    async def _marcar():
+        nonlocal marcado_leido
+        if not marcado_leido:
+            await _wa_marcar_leido(numero, item.get("wa_message_id"))
+            marcado_leido = True
+
+    async def _enviar_menu(paso: dict) -> None:
+        """Menú con botones de WhatsApp; si no se puede, como texto numerado."""
+        nonlocal respondio
+        await _marcar()
+        texto_menu = _flujo_menu_texto(paso)
+        inter = menu_interactivo(paso.get("valor") or "", [o.get("texto") or "" for o in paso.get("opciones") or []])
+        wamid = None
+        if inter:
+            wamid, err = await mandar_a_meta(numero, item["wa_id"], httpx=_httpx, GRAPH_API=_GRAPH_API,
+                                             interactivo=inter)
+            if err:
+                log.warning("Menú con botones no salió (%s); va como texto.", err.get("code"))
+        if wamid:
+            await _guardar_mensaje(user_id, item["contacto_id"], item["conversacion_id"], wamid, "out", "ia",
+                                   (paso.get("valor") or "") + "\n" + " ".join(
+                                       f"[{o.get('texto')}]" for o in paso.get("opciones") or []))
+            respondio = True
+        else:
+            await _enviar(texto_menu)
+
+    async def _enviar_archivo(paso: dict) -> None:
+        nonlocal respondio
+        ruta = paso.get("ruta") or ""
+        if not ruta_es_de(ruta, [auto.get("user_id"), user_id]):
+            log.warning("Paso de archivo con una ruta ajena: se omite.")
+            return
+        from routers.whatsapp_template_api import _firmar
+        link = await _firmar(ruta)
+        if not link:
+            return
+        await _marcar()
+        tipo = tipo_por_ruta(ruta)
+        caption = (paso.get("valor") or "").strip()
+        wamid, err = await mandar_a_meta(numero, item["wa_id"], httpx=_httpx, GRAPH_API=_GRAPH_API,
+                                         link=link, link_tipo=tipo, link_nombre=paso.get("nombre"),
+                                         texto=caption)
+        if err:
+            log.warning("Paso de archivo del flujo falló: %s", err.get("message"))
+            return
+        etiqueta = {"image": "[foto]", "video": "[video]", "audio": "[audio]"}.get(
+            tipo, f"[documento] {paso.get('nombre') or ''}".strip())
+        await _guardar_mensaje(user_id, item["contacto_id"], item["conversacion_id"], wamid, "out", "ia",
+                               f"{etiqueta} {caption}".strip(), None, ruta)
+        respondio = True
+        if tipo == "audio" and caption:
+            await _enviar(caption)
 
     while i < len(acciones) and ejecutados < _FLUJO_MAX_PASOS_POR_TURNO:
         ejecutados += 1
@@ -67,8 +126,11 @@ async def _flujo_ejecutar_core(auto: dict, item: dict, numero: dict, user_id: st
             await _enviar(valor)
             await _flujo_estado_guardar(user_id, item["conversacion_id"], auto["id"], i, datos)
             return True
+        elif tipo == "archivo":
+            await _enviar_archivo(a)
+            i += 1
         elif tipo == "opciones" and (a.get("opciones") or []):
-            await _enviar(_flujo_menu_texto(a))
+            await _enviar_menu(a)
             datos["_intentos"] = 0
             await _flujo_estado_guardar(user_id, item["conversacion_id"], auto["id"], i, datos)
             return True

@@ -183,7 +183,8 @@ async def _post_meta(httpx, url: str, numero: dict, **kwargs) -> tuple[dict | No
 
 
 async def mandar_a_meta(numero: dict, wa_id: str, *, httpx, GRAPH_API: str, envio: Envio | None = None,
-                        texto: str = "", interactivo: dict | None = None,
+                        texto: str = "", interactivo: dict | None = None, link: str | None = None,
+                        link_tipo: str | None = None, link_nombre: str | None = None,
                         revisar_token=None) -> tuple[str | None, dict | None]:
     """Upload (if a file) and send. Returns (wamid, error)."""
     if not numero.get("access_token"):
@@ -207,6 +208,13 @@ async def mandar_a_meta(numero: dict, wa_id: str, *, httpx, GRAPH_API: str, envi
         if envio.tipo == "document":
             medio["filename"] = envio.nombre
         cuerpo.update({"type": envio.tipo, envio.tipo: medio})
+    elif link:
+        medio = {"link": link}
+        if link_tipo in ("image", "video", "document") and texto:
+            medio["caption"] = texto[:1024]
+        if link_tipo == "document":
+            medio["filename"] = link_nombre or "archivo"
+        cuerpo.update({"type": link_tipo, link_tipo: medio})
     else:
         cuerpo.update({"type": "interactive", "interactive": interactivo})
     data, err = await _post_meta(httpx, f"{base}/messages", numero, json=cuerpo)
@@ -295,3 +303,24 @@ async def wa2_enviar_botones_core(req, request, *, _require_user, _ids_visibles,
                            cuerpo_de_botones(interactivo))
     pausa = await _pausar_por_respuesta_manual(conv, numero)
     return {"ok": True, **pausa}
+
+
+def menu_interactivo(pregunta: str, opciones: list[str]) -> dict | None:
+    """A flow menu as real WhatsApp buttons (up to 3 short options) or a list
+    (up to 10). None when it can't be shown that way (then it goes as text)."""
+    pregunta = (pregunta or "").strip() or "Elige una opción:"
+    ops = [o.strip() for o in opciones if o and o.strip()]
+    if not 2 <= len(ops) <= 10 or len(pregunta) > 1024:
+        return None
+    if len(ops) <= MAX_BOTONES and all(len(o) <= MAX_TITULO_BOTON for o in ops):
+        return {"type": "button", "body": {"text": pregunta},
+                "action": {"buttons": [{"type": "reply", "reply": {"id": f"op{i + 1}", "title": o}}
+                                       for i, o in enumerate(ops)]}}
+    def _corto(o: str) -> str:
+        # Cut on a word: the reply must still be contained in the option's
+        # text so the flow recognizes it.
+        return o if len(o) <= 24 else (o[:24].rsplit(" ", 1)[0] or o[:24]).rstrip(" ,.")
+    filas = [{"id": f"op{i + 1}", "title": _corto(o), **({"description": o[:72]} if len(o) > 24 else {})}
+             for i, o in enumerate(ops)]
+    return {"type": "list", "body": {"text": pregunta},
+            "action": {"button": "Ver opciones", "sections": [{"title": "Opciones", "rows": filas}]}}

@@ -926,6 +926,25 @@ async def wa2_enviar_adjunto(request: Request, conversacion_id: str = Form(...),
     )
 
 
+@router.post("/medios")
+async def wa2_subir_medio(request: Request, archivo: UploadFile = File(...)):
+    """Photo, video, audio or document for templates and flows (advisor's library)."""
+    from core.storage import upload_object
+    from routers.whatsapp_inbox_adjuntos import EnvioRechazado
+    from routers.whatsapp_media_storage import WA_MEDIA_BUCKET
+    from routers.whatsapp_plantillas_media import subir_medio_core
+    from routers.whatsapp_template_api import _firmar
+    user_id = await _require_user(request)
+    contenido = await archivo.read(100 * 1024 * 1024 + 1)
+    try:
+        medio = await subir_medio_core(contenido, archivo.filename, archivo.content_type, user_id,
+                                       upload_object=upload_object, bucket=WA_MEDIA_BUCKET)
+    except EnvioRechazado as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.mensaje)
+    medio["url"] = await _firmar(medio["ruta"])   # para la vista previa
+    return medio
+
+
 @router.post("/mensajes/botones")
 async def wa2_enviar_botones(req: BotonesReq, request: Request):
     """Message with up to 3 reply buttons, or one button that opens a link."""
