@@ -129,6 +129,12 @@ class Settings:
     cors_origenes_extra: str = ""
     cecil_ui_enabled: bool = False
     cecil_ui_user_ids: str = ""
+    # API, MCP y Zapier de Cecil (paquete cecil_api/). Apagada por defecto.
+    # La usan las cuentas de CECIL_UI_USER_IDS y los miembros activos de las
+    # empresas de esas cuentas. CECIL_API_URL es la dirección pública.
+    cecil_api_activa: bool = False
+    cecil_api_url: str = "https://api.cecilapp.co"
+    cecil_api_secreto: str = ""
     acm_recoleccion_enabled: bool = False
     acm_recoleccion_hora: int = 3
 
@@ -146,6 +152,9 @@ class Settings:
         return cls(
             cecil_ui_enabled=_env_bool("CECIL_UI_ENABLED"),
             cecil_ui_user_ids=os.getenv("CECIL_UI_USER_IDS", ""),
+            cecil_api_activa=_env_bool("CECIL_API_ACTIVA"),
+            cecil_api_url=os.getenv("CECIL_API_URL", "https://api.cecilapp.co").strip().rstrip("/"),
+            cecil_api_secreto=os.getenv("CECIL_API_SECRETO", "").strip(),
             # Recolección nocturna del ACM (routers/acm_datos.py): gasta
             # crédito de búsqueda, Firecrawl e IA, así que viene APAGADA y se
             # enciende en UNA sola instancia. Hora local (0-23) de la corrida.
@@ -246,6 +255,12 @@ class Settings:
         self.require_supabase_public()
         if not self.supabase_service_key:
             raise RuntimeError("SUPABASE_SERVICE_KEY is required for privileged operations")
+
+    def require_cecil_api_secret(self) -> str:
+        secret = self.cecil_api_secreto or self.supabase_service_key
+        if not secret:
+            raise RuntimeError("CECIL_API_SECRETO or SUPABASE_SERVICE_KEY is required for Cecil OAuth")
+        return secret
 
     def require_correo_secret(self) -> str:
         secret = self.correo_secret or self.supabase_service_key

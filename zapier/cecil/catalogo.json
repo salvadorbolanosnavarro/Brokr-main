@@ -1,0 +1,1847 @@
+{
+  "modulos": {
+    "perfil": "Tu cuenta y tu empresa",
+    "equipo": "Miembros de tu empresa",
+    "propiedades": "Inventario de inmuebles",
+    "contactos": "Contactos, clientes y leads (CRM)",
+    "tareas": "Tareas y citas",
+    "notas": "Notas e historial de contactos e inmuebles",
+    "whatsapp": "Conversaciones de WhatsApp",
+    "estadisticas": "Estadísticas del negocio",
+    "finanzas": "Ingresos, gastos y comisiones",
+    "cierres": "Cierres y comisiones por cobrar",
+    "campanas": "Campañas de Facebook/Instagram y de WhatsApp",
+    "isr": "Cálculo de ISR por venta de inmuebles (México)",
+    "acm": "Análisis comparativo de mercado"
+  },
+  "triggers": [
+    {
+      "clave": "acm_nuevo",
+      "etiqueta": "Nuevo análisis comparativo",
+      "descripcion": "Se dispara cuando se crea un ACM.",
+      "operacion": "acm_listar",
+      "metodo": "GET",
+      "ruta": "/v1/acm",
+      "modulo": "acm",
+      "accion": "leer",
+      "campos": [],
+      "lista": "acm",
+      "args": {},
+      "id_compuesto": null
+    },
+    {
+      "clave": "contacto_actualizado",
+      "etiqueta": "Contacto actualizado",
+      "descripcion": "Se dispara cuando cambia un contacto (etapa, datos, notas).",
+      "operacion": "contactos_buscar",
+      "metodo": "GET",
+      "ruta": "/v1/contactos",
+      "modulo": "contactos",
+      "accion": "leer",
+      "campos": [],
+      "lista": "contactos",
+      "args": {
+        "orden": "actualizados",
+        "limite": 50
+      },
+      "id_compuesto": "updated_at"
+    },
+    {
+      "clave": "contacto_nuevo",
+      "etiqueta": "Nuevo contacto o lead",
+      "descripcion": "Se dispara cuando entra un contacto o lead nuevo al CRM.",
+      "operacion": "contactos_buscar",
+      "metodo": "GET",
+      "ruta": "/v1/contactos",
+      "modulo": "contactos",
+      "accion": "leer",
+      "campos": [],
+      "lista": "contactos",
+      "args": {
+        "orden": "recientes",
+        "limite": 50
+      },
+      "id_compuesto": null
+    },
+    {
+      "clave": "movimiento_nuevo",
+      "etiqueta": "Nuevo ingreso o gasto",
+      "descripcion": "Se dispara cuando se registra un movimiento en Finanzas.",
+      "operacion": "finanzas_movimientos",
+      "metodo": "GET",
+      "ruta": "/v1/finanzas/movimientos",
+      "modulo": "finanzas",
+      "accion": "leer",
+      "campos": [],
+      "lista": "movimientos",
+      "args": {
+        "limite": 50
+      },
+      "id_compuesto": null
+    },
+    {
+      "clave": "nota_nueva",
+      "etiqueta": "Nueva nota en el historial",
+      "descripcion": "Se dispara cuando se agrega una nota o movimiento al historial.",
+      "operacion": "notas_listar",
+      "metodo": "GET",
+      "ruta": "/v1/notas",
+      "modulo": "notas",
+      "accion": "leer",
+      "campos": [],
+      "lista": "notas",
+      "args": {
+        "limite": 50
+      },
+      "id_compuesto": null
+    },
+    {
+      "clave": "propiedad_actualizada",
+      "etiqueta": "Inmueble actualizado",
+      "descripcion": "Se dispara cuando cambia un inmueble (precio, estatus, datos).",
+      "operacion": "propiedades_buscar",
+      "metodo": "GET",
+      "ruta": "/v1/propiedades",
+      "modulo": "propiedades",
+      "accion": "leer",
+      "campos": [],
+      "lista": "propiedades",
+      "args": {
+        "orden": "actualizadas",
+        "limite": 50
+      },
+      "id_compuesto": "updated_at"
+    },
+    {
+      "clave": "propiedad_nueva",
+      "etiqueta": "Nuevo inmueble",
+      "descripcion": "Se dispara cuando se da de alta un inmueble.",
+      "operacion": "propiedades_buscar",
+      "metodo": "GET",
+      "ruta": "/v1/propiedades",
+      "modulo": "propiedades",
+      "accion": "leer",
+      "campos": [],
+      "lista": "propiedades",
+      "args": {
+        "orden": "recientes",
+        "limite": 50
+      },
+      "id_compuesto": null
+    },
+    {
+      "clave": "tarea_completada",
+      "etiqueta": "Tarea completada",
+      "descripcion": "Se dispara cuando se completa una tarea.",
+      "operacion": "tareas_listar",
+      "metodo": "GET",
+      "ruta": "/v1/tareas",
+      "modulo": "tareas",
+      "accion": "leer",
+      "campos": [],
+      "lista": "tareas",
+      "args": {
+        "estado": "completadas",
+        "orden": "actualizadas",
+        "limite": 50
+      },
+      "id_compuesto": "fecha_completada"
+    },
+    {
+      "clave": "tarea_nueva",
+      "etiqueta": "Nueva tarea",
+      "descripcion": "Se dispara cuando se crea una tarea o cita.",
+      "operacion": "tareas_listar",
+      "metodo": "GET",
+      "ruta": "/v1/tareas",
+      "modulo": "tareas",
+      "accion": "leer",
+      "campos": [],
+      "lista": "tareas",
+      "args": {
+        "estado": "todas",
+        "orden": "recientes",
+        "limite": 50
+      },
+      "id_compuesto": null
+    },
+    {
+      "clave": "tarea_vencida",
+      "etiqueta": "Tarea vencida",
+      "descripcion": "Se dispara cuando una tarea pendiente pasa su fecha de entrega.",
+      "operacion": "tareas_listar",
+      "metodo": "GET",
+      "ruta": "/v1/tareas",
+      "modulo": "tareas",
+      "accion": "leer",
+      "campos": [],
+      "lista": "tareas",
+      "args": {
+        "estado": "vencidas",
+        "orden": "entrega",
+        "limite": 50
+      },
+      "id_compuesto": null
+    },
+    {
+      "clave": "whatsapp_conversacion",
+      "etiqueta": "Actividad en WhatsApp",
+      "descripcion": "Se dispara cuando una conversación de WhatsApp recibe un mensaje nuevo.",
+      "operacion": "whatsapp_conversaciones",
+      "metodo": "GET",
+      "ruta": "/v1/whatsapp/conversaciones",
+      "modulo": "whatsapp",
+      "accion": "leer",
+      "campos": [],
+      "lista": "conversaciones",
+      "args": {},
+      "id_compuesto": "last_message_at"
+    }
+  ],
+  "acciones": [
+    {
+      "clave": "actualizar_contacto",
+      "etiqueta": "Actualizar contacto",
+      "descripcion": "Cambia datos o etapa de un contacto existente.",
+      "operacion": "contacto_actualizar",
+      "metodo": "PATCH",
+      "ruta": "/v1/contactos/{id}",
+      "modulo": "contactos",
+      "accion": "escribir",
+      "campos": [
+        {
+          "clave": "id",
+          "descripcion": "Identificador (id) del registro.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": true,
+          "defecto": null
+        },
+        {
+          "clave": "nombre",
+          "descripcion": "Nombre.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "apellido",
+          "descripcion": "Apellido.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "telefono",
+          "descripcion": "Teléfono (con lada).",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "email",
+          "descripcion": "Correo electrónico.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "empresa",
+          "descripcion": "Empresa.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "puesto",
+          "descripcion": "Puesto.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "tipo",
+          "descripcion": "Tipo: prospecto, cliente, propietario, comprador, arrendatario…",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "fuente",
+          "descripcion": "Fuente del lead: Facebook, portal, referido…",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "estatus",
+          "descripcion": "Etapa del embudo (clave de etapa, p. ej. nuevo, contactado, cita, negociacion, cerrado).",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "notas",
+          "descripcion": "Notas.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "etiquetas",
+          "descripcion": "Etiquetas.",
+          "tipo": "array",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "es_potencial",
+          "descripcion": "Marcar como prospecto potencial.",
+          "tipo": "boolean",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "probabilidad",
+          "descripcion": "Probabilidad de cierre.",
+          "tipo": "string",
+          "opciones": [
+            "baja",
+            "media",
+            "alta"
+          ],
+          "requerido": false,
+          "defecto": null
+        }
+      ],
+      "lista": null,
+      "args": {},
+      "id_compuesto": null
+    },
+    {
+      "clave": "actualizar_propiedad",
+      "etiqueta": "Actualizar inmueble",
+      "descripcion": "Cambia datos de un inmueble existente.",
+      "operacion": "propiedad_actualizar",
+      "metodo": "PATCH",
+      "ruta": "/v1/propiedades/{id}",
+      "modulo": "propiedades",
+      "accion": "escribir",
+      "campos": [
+        {
+          "clave": "id",
+          "descripcion": "Identificador (id) del registro.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": true,
+          "defecto": null
+        },
+        {
+          "clave": "titulo",
+          "descripcion": "Título del anuncio.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "descripcion",
+          "descripcion": "Descripción pública.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "descripcion_privada",
+          "descripcion": "Notas privadas que no se publican.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "tipo",
+          "descripcion": "Tipo: casa, departamento, terreno, local, oficina, bodega…",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "subtipo",
+          "descripcion": "Subtipo (opcional).",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "operacion",
+          "descripcion": "Operación.",
+          "tipo": "string",
+          "opciones": [
+            "venta",
+            "renta",
+            "venta_renta"
+          ],
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "precio",
+          "descripcion": "Precio de venta.",
+          "tipo": "number",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "precio_renta",
+          "descripcion": "Precio de renta mensual.",
+          "tipo": "number",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "moneda",
+          "descripcion": "Moneda.",
+          "tipo": "string",
+          "opciones": [
+            "MXN",
+            "USD"
+          ],
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "estatus",
+          "descripcion": "Estatus: disponible, apartada, vendida, rentada…",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "m2_construccion",
+          "descripcion": "Metros cuadrados de construcción.",
+          "tipo": "number",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "m2_terreno",
+          "descripcion": "Metros cuadrados de terreno.",
+          "tipo": "number",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "recamaras",
+          "descripcion": "Recámaras.",
+          "tipo": "integer",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "banos",
+          "descripcion": "Baños completos.",
+          "tipo": "number",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "medio_bano",
+          "descripcion": "Medios baños.",
+          "tipo": "integer",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "estacionamientos",
+          "descripcion": "Lugares de estacionamiento.",
+          "tipo": "integer",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "niveles",
+          "descripcion": "Niveles.",
+          "tipo": "integer",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "antiguedad",
+          "descripcion": "Antigüedad en años.",
+          "tipo": "integer",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "mantenimiento",
+          "descripcion": "Cuota de mantenimiento mensual.",
+          "tipo": "number",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "calle",
+          "descripcion": "Calle.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "num_exterior",
+          "descripcion": "Número exterior.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "num_interior",
+          "descripcion": "Número interior.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "colonia",
+          "descripcion": "Colonia.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "ciudad",
+          "descripcion": "Ciudad o municipio.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "estado",
+          "descripcion": "Estado.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "cp",
+          "descripcion": "Código postal.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "pais",
+          "descripcion": "País (código de 2 letras, p. ej. MX).",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "latitud",
+          "descripcion": "Latitud.",
+          "tipo": "number",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "longitud",
+          "descripcion": "Longitud.",
+          "tipo": "number",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "amenidades",
+          "descripcion": "Amenidades.",
+          "tipo": "array",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "etiquetas",
+          "descripcion": "Etiquetas internas.",
+          "tipo": "array",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "notas",
+          "descripcion": "Notas internas.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "clave_interna",
+          "descripcion": "Clave interna del inmueble.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "exclusiva",
+          "descripcion": "Exclusiva: si, no…",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "comision_venta_pct",
+          "descripcion": "Comisión de venta en %.",
+          "tipo": "number",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "comision_renta_meses",
+          "descripcion": "Comisión de renta en meses.",
+          "tipo": "number",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "archivada",
+          "descripcion": "true para archivar, false para reactivar.",
+          "tipo": "boolean",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        }
+      ],
+      "lista": null,
+      "args": {},
+      "id_compuesto": null
+    },
+    {
+      "clave": "actualizar_tarea",
+      "etiqueta": "Actualizar o completar tarea",
+      "descripcion": "Cambia una tarea o la marca como completada.",
+      "operacion": "tarea_actualizar",
+      "metodo": "PATCH",
+      "ruta": "/v1/tareas/{id}",
+      "modulo": "tareas",
+      "accion": "escribir",
+      "campos": [
+        {
+          "clave": "id",
+          "descripcion": "Identificador (id) del registro.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": true,
+          "defecto": null
+        },
+        {
+          "clave": "titulo",
+          "descripcion": "Título de la tarea o cita.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "descripcion",
+          "descripcion": "Descripción.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "notas",
+          "descripcion": "Notas.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "categoria",
+          "descripcion": "Categoría (llamada, cita, visita, seguimiento…).",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "fecha",
+          "descripcion": "Fecha de entrega (Fecha AAAA-MM-DD), hora de México.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "hora",
+          "descripcion": "Hora HH:MM (24 h, hora de México). Por defecto 09:00.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "recordatorio_minutos_antes",
+          "descripcion": "Minutos antes para el recordatorio.",
+          "tipo": "integer",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "completada",
+          "descripcion": "true = completada; false = pendiente.",
+          "tipo": "boolean",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        }
+      ],
+      "lista": null,
+      "args": {},
+      "id_compuesto": null
+    },
+    {
+      "clave": "agregar_nota",
+      "etiqueta": "Agregar nota",
+      "descripcion": "Agrega una nota al historial de un contacto o inmueble.",
+      "operacion": "nota_crear",
+      "metodo": "POST",
+      "ruta": "/v1/notas",
+      "modulo": "notas",
+      "accion": "escribir",
+      "campos": [
+        {
+          "clave": "texto",
+          "descripcion": "Texto de la nota.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": true,
+          "defecto": null
+        },
+        {
+          "clave": "contacto_id",
+          "descripcion": "Contacto.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "propiedad_id",
+          "descripcion": "Inmueble.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "categoria",
+          "descripcion": "Categoría (opcional).",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        }
+      ],
+      "lista": null,
+      "args": {},
+      "id_compuesto": null
+    },
+    {
+      "clave": "calcular_isr",
+      "etiqueta": "Calcular ISR de una venta",
+      "descripcion": "Calcula el ISR de la venta de un inmueble con valores oficiales de Banxico.",
+      "operacion": "isr_calcular",
+      "metodo": "POST",
+      "ruta": "/v1/isr/calcular",
+      "modulo": "isr",
+      "accion": "leer",
+      "campos": [
+        {
+          "clave": "tipo",
+          "descripcion": "Qué se vende.",
+          "tipo": "string",
+          "opciones": [
+            "casa",
+            "terreno",
+            "comercial"
+          ],
+          "requerido": false,
+          "defecto": "casa"
+        },
+        {
+          "clave": "precio_venta",
+          "descripcion": "Precio de venta (MXN).",
+          "tipo": "number",
+          "opciones": null,
+          "requerido": true,
+          "defecto": null
+        },
+        {
+          "clave": "costo_adquisicion",
+          "descripcion": "Lo que pagó el vendedor al adquirir (MXN). En herencia/donación, lo que pagó quien lo COMPRÓ.",
+          "tipo": "number",
+          "opciones": null,
+          "requerido": true,
+          "defecto": null
+        },
+        {
+          "clave": "mes_adquisicion",
+          "descripcion": "Mes de adquisición (1-12).",
+          "tipo": "integer",
+          "opciones": null,
+          "requerido": true,
+          "defecto": null
+        },
+        {
+          "clave": "anio_adquisicion",
+          "descripcion": "Año de adquisición.",
+          "tipo": "integer",
+          "opciones": null,
+          "requerido": true,
+          "defecto": null
+        },
+        {
+          "clave": "fecha_venta",
+          "descripcion": "Fecha de firma de la escritura (Fecha AAAA-MM-DD).",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": true,
+          "defecto": null
+        },
+        {
+          "clave": "forma_adquisicion",
+          "descripcion": "Cómo lo adquirió el vendedor.",
+          "tipo": "string",
+          "opciones": [
+            "compra",
+            "herencia",
+            "donacion"
+          ],
+          "requerido": false,
+          "defecto": "compra"
+        },
+        {
+          "clave": "porcentaje_copropiedad",
+          "descripcion": "Si hay copropiedad, el % del vendedor (1-99).",
+          "tipo": "integer",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "mejoras",
+          "descripcion": "Mejoras con factura (MXN, IVA incluido).",
+          "tipo": "number",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "gastos_escrituracion",
+          "descripcion": "Gastos de escrituración al adquirir (MXN).",
+          "tipo": "number",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "comision",
+          "descripcion": "Comisión de esta venta con factura (MXN, IVA incluido).",
+          "tipo": "number",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "exencion_casa",
+          "descripcion": "Casa habitación: 'aplica' si vive ahí y no usó la exención en 3 años; 'ya_usada'; 'no_se' (calcula sin exención).",
+          "tipo": "string",
+          "opciones": [
+            "no_se",
+            "aplica",
+            "ya_usada"
+          ],
+          "requerido": false,
+          "defecto": "no_se"
+        },
+        {
+          "clave": "pct_terreno",
+          "descripcion": "% del valor que es terreno (boleta predial). Por defecto 20.",
+          "tipo": "integer",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "viejos_pesos",
+          "descripcion": "Adquisiciones antes de 1993: true si el costo está en viejos pesos como dice la escritura.",
+          "tipo": "boolean",
+          "opciones": null,
+          "requerido": false,
+          "defecto": true
+        }
+      ],
+      "lista": null,
+      "args": {},
+      "id_compuesto": null
+    },
+    {
+      "clave": "crear_acm",
+      "etiqueta": "Crear análisis comparativo",
+      "descripcion": "Arma un ACM de un inmueble con comparables de la zona.",
+      "operacion": "acm_crear",
+      "metodo": "POST",
+      "ruta": "/v1/acm",
+      "modulo": "acm",
+      "accion": "escribir",
+      "campos": [
+        {
+          "clave": "tipo",
+          "descripcion": "Tipo: casa, departamento, terreno, local, oficina…",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": "casa"
+        },
+        {
+          "clave": "operacion",
+          "descripcion": "Operación.",
+          "tipo": "string",
+          "opciones": [
+            "venta",
+            "renta"
+          ],
+          "requerido": false,
+          "defecto": "venta"
+        },
+        {
+          "clave": "colonia",
+          "descripcion": "Colonia.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": true,
+          "defecto": null
+        },
+        {
+          "clave": "ciudad",
+          "descripcion": "Ciudad.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": true,
+          "defecto": null
+        },
+        {
+          "clave": "estado",
+          "descripcion": "Estado.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "direccion",
+          "descripcion": "Dirección (opcional).",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "lat",
+          "descripcion": "Latitud (opcional).",
+          "tipo": "number",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "lng",
+          "descripcion": "Longitud (opcional).",
+          "tipo": "number",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "m2_construccion",
+          "descripcion": "m² de construcción.",
+          "tipo": "number",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "m2_terreno",
+          "descripcion": "m² de terreno.",
+          "tipo": "number",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "recamaras",
+          "descripcion": "Recámaras.",
+          "tipo": "integer",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "banos",
+          "descripcion": "Baños.",
+          "tipo": "number",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "estacionamientos",
+          "descripcion": "Estacionamientos.",
+          "tipo": "integer",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "antiguedad",
+          "descripcion": "Antigüedad en años.",
+          "tipo": "integer",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "conservacion",
+          "descripcion": "Estado de conservación.",
+          "tipo": "string",
+          "opciones": [
+            "excelente",
+            "bueno",
+            "regular",
+            "remodelar"
+          ],
+          "requerido": false,
+          "defecto": "bueno"
+        },
+        {
+          "clave": "ajuste_general_pct",
+          "descripcion": "Ajuste general en % (-30 a 30).",
+          "tipo": "number",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "precio_esperado",
+          "descripcion": "Precio que el propietario quiere pedir.",
+          "tipo": "number",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "propiedad_id",
+          "descripcion": "Inmueble de Cecil ligado.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "contacto_id",
+          "descripcion": "Propietario (contacto) ligado.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        }
+      ],
+      "lista": null,
+      "args": {},
+      "id_compuesto": null
+    },
+    {
+      "clave": "crear_contacto",
+      "etiqueta": "Crear contacto o lead",
+      "descripcion": "Agrega un contacto o lead al CRM de Cecil.",
+      "operacion": "contacto_crear",
+      "metodo": "POST",
+      "ruta": "/v1/contactos",
+      "modulo": "contactos",
+      "accion": "escribir",
+      "campos": [
+        {
+          "clave": "nombre",
+          "descripcion": "Nombre.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": true,
+          "defecto": null
+        },
+        {
+          "clave": "apellido",
+          "descripcion": "Apellido.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "telefono",
+          "descripcion": "Teléfono (con lada).",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "email",
+          "descripcion": "Correo electrónico.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "empresa",
+          "descripcion": "Empresa.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "puesto",
+          "descripcion": "Puesto.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "tipo",
+          "descripcion": "Tipo: prospecto, cliente, propietario, comprador, arrendatario…",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "fuente",
+          "descripcion": "Fuente del lead: Facebook, portal, referido…",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "estatus",
+          "descripcion": "Etapa del embudo (clave de etapa, p. ej. nuevo, contactado, cita, negociacion, cerrado).",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "notas",
+          "descripcion": "Notas.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "etiquetas",
+          "descripcion": "Etiquetas.",
+          "tipo": "array",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "es_potencial",
+          "descripcion": "Marcar como prospecto potencial.",
+          "tipo": "boolean",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        }
+      ],
+      "lista": null,
+      "args": {},
+      "id_compuesto": null
+    },
+    {
+      "clave": "crear_propiedad",
+      "etiqueta": "Crear inmueble",
+      "descripcion": "Da de alta un inmueble en Cecil.",
+      "operacion": "propiedad_crear",
+      "metodo": "POST",
+      "ruta": "/v1/propiedades",
+      "modulo": "propiedades",
+      "accion": "escribir",
+      "campos": [
+        {
+          "clave": "titulo",
+          "descripcion": "Título del anuncio.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": true,
+          "defecto": null
+        },
+        {
+          "clave": "descripcion",
+          "descripcion": "Descripción pública.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "descripcion_privada",
+          "descripcion": "Notas privadas que no se publican.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "tipo",
+          "descripcion": "Tipo: casa, departamento, terreno, local, oficina, bodega…",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "subtipo",
+          "descripcion": "Subtipo (opcional).",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "operacion",
+          "descripcion": "Operación.",
+          "tipo": "string",
+          "opciones": [
+            "venta",
+            "renta",
+            "venta_renta"
+          ],
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "precio",
+          "descripcion": "Precio de venta.",
+          "tipo": "number",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "precio_renta",
+          "descripcion": "Precio de renta mensual.",
+          "tipo": "number",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "moneda",
+          "descripcion": "Moneda.",
+          "tipo": "string",
+          "opciones": [
+            "MXN",
+            "USD"
+          ],
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "estatus",
+          "descripcion": "Estatus: disponible, apartada, vendida, rentada…",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "m2_construccion",
+          "descripcion": "Metros cuadrados de construcción.",
+          "tipo": "number",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "m2_terreno",
+          "descripcion": "Metros cuadrados de terreno.",
+          "tipo": "number",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "recamaras",
+          "descripcion": "Recámaras.",
+          "tipo": "integer",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "banos",
+          "descripcion": "Baños completos.",
+          "tipo": "number",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "medio_bano",
+          "descripcion": "Medios baños.",
+          "tipo": "integer",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "estacionamientos",
+          "descripcion": "Lugares de estacionamiento.",
+          "tipo": "integer",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "niveles",
+          "descripcion": "Niveles.",
+          "tipo": "integer",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "antiguedad",
+          "descripcion": "Antigüedad en años.",
+          "tipo": "integer",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "mantenimiento",
+          "descripcion": "Cuota de mantenimiento mensual.",
+          "tipo": "number",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "calle",
+          "descripcion": "Calle.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "num_exterior",
+          "descripcion": "Número exterior.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "num_interior",
+          "descripcion": "Número interior.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "colonia",
+          "descripcion": "Colonia.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "ciudad",
+          "descripcion": "Ciudad o municipio.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "estado",
+          "descripcion": "Estado.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "cp",
+          "descripcion": "Código postal.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "pais",
+          "descripcion": "País (código de 2 letras, p. ej. MX).",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "latitud",
+          "descripcion": "Latitud.",
+          "tipo": "number",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "longitud",
+          "descripcion": "Longitud.",
+          "tipo": "number",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "amenidades",
+          "descripcion": "Amenidades.",
+          "tipo": "array",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "etiquetas",
+          "descripcion": "Etiquetas internas.",
+          "tipo": "array",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "notas",
+          "descripcion": "Notas internas.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "clave_interna",
+          "descripcion": "Clave interna del inmueble.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "exclusiva",
+          "descripcion": "Exclusiva: si, no…",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "comision_venta_pct",
+          "descripcion": "Comisión de venta en %.",
+          "tipo": "number",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "comision_renta_meses",
+          "descripcion": "Comisión de renta en meses.",
+          "tipo": "number",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        }
+      ],
+      "lista": null,
+      "args": {},
+      "id_compuesto": null
+    },
+    {
+      "clave": "crear_tarea",
+      "etiqueta": "Crear tarea o cita",
+      "descripcion": "Crea una tarea en Cecil, ligada a un contacto o inmueble si quieres.",
+      "operacion": "tarea_crear",
+      "metodo": "POST",
+      "ruta": "/v1/tareas",
+      "modulo": "tareas",
+      "accion": "escribir",
+      "campos": [
+        {
+          "clave": "titulo",
+          "descripcion": "Título de la tarea o cita.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": true,
+          "defecto": null
+        },
+        {
+          "clave": "descripcion",
+          "descripcion": "Descripción.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "notas",
+          "descripcion": "Notas.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "categoria",
+          "descripcion": "Categoría (llamada, cita, visita, seguimiento…).",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "fecha",
+          "descripcion": "Fecha de entrega (Fecha AAAA-MM-DD), hora de México.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "hora",
+          "descripcion": "Hora HH:MM (24 h, hora de México). Por defecto 09:00.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "recordatorio_minutos_antes",
+          "descripcion": "Minutos antes para el recordatorio.",
+          "tipo": "integer",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "contacto_id",
+          "descripcion": "Contacto ligado.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "propiedad_id",
+          "descripcion": "Inmueble ligado.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        }
+      ],
+      "lista": null,
+      "args": {},
+      "id_compuesto": null
+    },
+    {
+      "clave": "enviar_whatsapp",
+      "etiqueta": "Enviar WhatsApp en una conversación",
+      "descripcion": "Responde en una conversación de WhatsApp abierta (ventana de 24 h).",
+      "operacion": "whatsapp_enviar",
+      "metodo": "POST",
+      "ruta": "/v1/whatsapp/conversaciones/{conversacion_id}/mensajes",
+      "modulo": "whatsapp",
+      "accion": "escribir",
+      "campos": [
+        {
+          "clave": "conversacion_id",
+          "descripcion": "Id de la conversación.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": true,
+          "defecto": null
+        },
+        {
+          "clave": "texto",
+          "descripcion": "Mensaje a enviar.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": true,
+          "defecto": null
+        }
+      ],
+      "lista": null,
+      "args": {},
+      "id_compuesto": null
+    },
+    {
+      "clave": "mover_etapa",
+      "etiqueta": "Mover contacto de etapa",
+      "descripcion": "Cambia la etapa del embudo de un contacto.",
+      "operacion": "contacto_cambiar_etapa",
+      "metodo": "POST",
+      "ruta": "/v1/contactos/{id}/etapa",
+      "modulo": "contactos",
+      "accion": "escribir",
+      "campos": [
+        {
+          "clave": "id",
+          "descripcion": "Identificador (id) del registro.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": true,
+          "defecto": null
+        },
+        {
+          "clave": "estatus",
+          "descripcion": "Clave de la etapa nueva.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "probabilidad",
+          "descripcion": "Probabilidad de cierre.",
+          "tipo": "string",
+          "opciones": [
+            "baja",
+            "media",
+            "alta"
+          ],
+          "requerido": false,
+          "defecto": null
+        }
+      ],
+      "lista": null,
+      "args": {},
+      "id_compuesto": null
+    },
+    {
+      "clave": "registrar_movimiento",
+      "etiqueta": "Registrar ingreso o gasto",
+      "descripcion": "Registra un movimiento en Finanzas de Cecil.",
+      "operacion": "finanzas_registrar",
+      "metodo": "POST",
+      "ruta": "/v1/finanzas/movimientos",
+      "modulo": "finanzas",
+      "accion": "escribir",
+      "campos": [
+        {
+          "clave": "tipo",
+          "descripcion": "Tipo.",
+          "tipo": "string",
+          "opciones": [
+            "ingreso",
+            "gasto"
+          ],
+          "requerido": true,
+          "defecto": null
+        },
+        {
+          "clave": "monto",
+          "descripcion": "Monto (positivo).",
+          "tipo": "number",
+          "opciones": null,
+          "requerido": true,
+          "defecto": null
+        },
+        {
+          "clave": "fecha",
+          "descripcion": "Fecha AAAA-MM-DD. Por defecto hoy.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "concepto",
+          "descripcion": "Concepto.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "notas",
+          "descripcion": "Notas.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "categoria_id",
+          "descripcion": "Categoría (ver finanzas_categorias).",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "cuenta_id",
+          "descripcion": "Cuenta (ver finanzas_cuentas).",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "propiedad_id",
+          "descripcion": "Inmueble ligado.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "contacto_id",
+          "descripcion": "Contacto ligado.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        }
+      ],
+      "lista": null,
+      "args": {},
+      "id_compuesto": null
+    }
+  ],
+  "busquedas": [
+    {
+      "clave": "buscar_contacto",
+      "etiqueta": "Buscar contacto",
+      "descripcion": "Encuentra un contacto por nombre, teléfono o correo.",
+      "operacion": "contactos_buscar",
+      "metodo": "GET",
+      "ruta": "/v1/contactos",
+      "modulo": "contactos",
+      "accion": "leer",
+      "campos": [
+        {
+          "clave": "q",
+          "descripcion": "Nombre, apellido, teléfono, correo o empresa.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        }
+      ],
+      "lista": "contactos",
+      "args": {},
+      "id_compuesto": null
+    },
+    {
+      "clave": "buscar_propiedad",
+      "etiqueta": "Buscar inmueble",
+      "descripcion": "Encuentra un inmueble por texto o clave.",
+      "operacion": "propiedades_buscar",
+      "metodo": "GET",
+      "ruta": "/v1/propiedades",
+      "modulo": "propiedades",
+      "accion": "leer",
+      "campos": [
+        {
+          "clave": "q",
+          "descripcion": "Texto libre: título, colonia, calle, ciudad o clave.",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "operacion",
+          "descripcion": "Operación.",
+          "tipo": "string",
+          "opciones": [
+            "venta",
+            "renta"
+          ],
+          "requerido": false,
+          "defecto": null
+        },
+        {
+          "clave": "tipo",
+          "descripcion": "Tipo de inmueble (casa, departamento…).",
+          "tipo": "string",
+          "opciones": null,
+          "requerido": false,
+          "defecto": null
+        }
+      ],
+      "lista": "propiedades",
+      "args": {},
+      "id_compuesto": null
+    }
+  ]
+}

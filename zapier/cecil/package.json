@@ -1,0 +1,16 @@
+{
+  "name": "cecil-zapier",
+  "version": "1.0.0",
+  "description": "App de Zapier de Cecil: triggers, acciones y búsquedas sobre tu cuenta de Cecil.",
+  "main": "index.js",
+  "private": true,
+  "scripts": {
+    "test": "node --test test/app.test.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "zapier-platform-core": "19.3.0"
+  }
+}

@@ -73,12 +73,17 @@ def build(output):
     # production-only delete prompt in guia-agente.html.
     # Approved by the owner (2026-11-28): size ceilings bumped for these changes.
     allowed_changes.update({'core/suscripcion_baja.py','legal.html','guia-agente.html','scripts/architecture_debt.py'})
+    allowed_changes.update({'tests/test_cecil_api.py','tests/test_cecil_api_isr.py','tests/check_cecil_isr.cjs',
+        'sql-manual/20261203-cecil-api.sql','cloudflare/cecil-api-worker.js','CECIL_API.md','scripts/run_quality.sh'})
     # Backend-only brand by origin (cecilapp.co → Cecil in documents, emails and links).
     allowed_changes.update({'admin_consola.py','contrato_pdf.py','core/redirects.py','routers/acm.py','routers/correo.py',
         'routers/cumplimiento.py','routers/facebook_audiences.py','routers/facebook_create_ad.py','routers/facebook_publish_property.py',
         'routers/firmas.py','routers/isr_pdf.py','routers/organizaciones.py','routers/subscription_checkout.py',
         'routers/subscription_enterprise.py','routers/whatsapp_time.py','tests/test_marca_origen.py'})
     changed=set(git('diff','--name-only',BASE_REF,'HEAD').decode().splitlines())
+    # Backend-only API, MCP and Zapier app of Cecil (cecil_api/, zapier/cecil/,
+    # their tests, SQL and the api.cecilapp.co Worker): never part of the artifact.
+    changed={c for c in changed if not c.startswith(('cecil_api/','zapier/cecil/'))}
     if changed - allowed_changes:
         raise ValueError('Production advanced: integrate it into the design snapshot and update the pinned base before building.')
     archive = tarfile.open(fileobj=io.BytesIO(git('archive',DESIGN_REF)))
