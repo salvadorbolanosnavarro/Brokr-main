@@ -28,15 +28,15 @@ Las llaves se guardan como huella SHA-256 y la llave completa se muestra una sol
 
 ## Encender (una vez)
 
+Encendida el 3 de diciembre de 2026: tablas creadas, Worker `cecil-api` en `api.cecilapp.co` y variables puestas en Railway (`brokrebapi`, producción).
+
+
 1. **Base de datos:** correr `sql-manual/20261203-cecil-api.sql`. Crea dos tablas nuevas y no toca las existentes.
 2. **Railway** (servicio `brokrebapi`):
    - `CECIL_API_ACTIVA=true`
    - `CECIL_API_SECRETO=<cadena larga al azar>`: cifra los códigos OAuth. Si falta, se usa la llave de servicio.
    - `CECIL_API_URL`: opcional; por defecto `https://api.cecilapp.co`.
-3. **Cloudflare**, zona `cecilapp.co`:
-   - publicar el Worker `cloudflare/cecil-api-worker.js` (por ejemplo, con el nombre `cecil-api`);
-   - agregar la ruta `api.cecilapp.co/*`;
-   - crear el registro DNS `api` con proxy (AAAA `100::`).
+3. **Cloudflare**, zona `cecilapp.co`: publicar el Worker `cloudflare/cecil-api-worker.js` con el nombre `cecil-api` y asignarle el dominio propio `api.cecilapp.co` (Workers → cecil-api → Settings → Domains & Routes). Cloudflare crea el DNS y el certificado.
 4. Probar en `https://api.cecilapp.co/v1`, que debe responder `"activa": true`.
 
 Para apagar todo: `CECIL_API_ACTIVA=false`. La API, el MCP y el OAuth responden 503 y las llaves dejan de servir.
