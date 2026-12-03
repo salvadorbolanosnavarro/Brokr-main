@@ -38,7 +38,8 @@ class ComoUsuario:
         return await sesion.token_de(self.user_id, forzar=forzar)
 
     # ── Base de datos con RLS ─────────────────────────────────────────────
-    async def _pedir_db(self, metodo: str, url: str, *, params=None, json=None, prefer=None) -> Any:
+    async def _pedir_db(self, metodo: str, url: str, *, params=None, json=None, prefer=None,
+                        respuesta: bool = False) -> Any:
         for intento in (0, 1):
             token = await self._token(forzar=bool(intento))
             headers = {
@@ -64,7 +65,7 @@ class ComoUsuario:
             if isinstance(datos, dict) and datos.get("code") == "42501":
                 status = 403
             raise ErrorCecil(status, mensaje_de(datos, "La base de datos rechazó la operación."))
-        return datos
+        return r if respuesta else datos
 
     async def rest(self, metodo: str, tabla: str, *, params=None, json=None, prefer=None) -> Any:
         return await self._pedir_db(metodo, rest_url(tabla), params=params, json=json, prefer=prefer)
@@ -72,6 +73,13 @@ class ComoUsuario:
     async def leer(self, tabla: str, params: Mapping[str, Any]) -> list[dict[str, Any]]:
         datos = await self.rest("GET", tabla, params=params)
         return datos if isinstance(datos, list) else []
+
+    async def contar(self, tabla: str, params: Mapping[str, Any]) -> int:
+        """Cuántas filas de `tabla` ve el usuario con esos filtros (RLS incluido)."""
+        r = await self._pedir_db("GET", rest_url(tabla), params={**params, "select": "id", "limit": "1"},
+                                 prefer="count=exact", respuesta=True)
+        total = (r.headers.get("content-range") or "").rpartition("/")[2]
+        return int(total) if total.isdigit() else 0
 
     async def rpc(self, funcion: str, argumentos: Optional[dict] = None) -> Any:
         return await self._pedir_db("POST", rpc_url(funcion), json=argumentos or {})
@@ -110,6 +118,12 @@ class ComoUsuario:
                 datos = r.json()
             except ValueError:
                 datos = r.text
+        if r.status_code == 401:
+            # La sesión de Cecil acaba de renovarse, así que este 401 viene de un
+            # servicio conectado (Facebook, Meta...), no de la llave. Un 401 haría
+            # que Zapier o Claude dieran la llave por inválida.
+            raise ErrorCecil(409, mensaje_de(datos, "Un servicio conectado a tu cuenta rechazó la solicitud.")
+                             + " Vuelve a conectarlo desde Cecil.")
         if r.status_code >= 400:
             raise ErrorCecil(r.status_code if r.status_code < 500 else 502,
                              mensaje_de(datos, f"Cecil respondió {r.status_code}."),
