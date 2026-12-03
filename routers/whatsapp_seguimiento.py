@@ -102,7 +102,7 @@ async def generar_texto(conv: dict, contacto: dict, fila_crm, mensajes: list, nu
         f"Atiendes prospectos de {agente.get('nombre')}, asesor inmobiliario"
         f"{(' en ' + agente['zona']) if agente.get('zona') else ''}.")
     contexto = contexto + "\n" + contexto_para_ia(contacto, fila_crm)
-    resultado = await recepcion2_responde(history, contexto, agente, entren)
+    resultado = await recepcion2_responde(history, contexto, agente, entren, user_id=numero["user_id"])
     if resultado.get("_falla_tecnica"):
         return None
     reply = (resultado.get("reply") or "").strip()

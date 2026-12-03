@@ -1,5 +1,5 @@
 {
-  "count": 372,
+  "count": 375,
   "operations": [
     {
       "body": false,
@@ -3815,6 +3815,34 @@
       "path": "/whatsapp2/etiquetas",
       "responses": [
         "200"
+      ]
+    },
+    {
+      "body": false,
+      "method": "DELETE",
+      "params": [],
+      "path": "/whatsapp2/ia-propia",
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "body": false,
+      "method": "GET",
+      "params": [],
+      "path": "/whatsapp2/ia-propia",
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "body": true,
+      "method": "PUT",
+      "params": [],
+      "path": "/whatsapp2/ia-propia",
+      "responses": [
+        "200",
+        "422"
       ]
     },
     {
