@@ -1,5 +1,6 @@
 import asyncio
 import os
+import re
 import subprocess
 import tempfile
 import unittest
@@ -11,6 +12,7 @@ from fastapi.testclient import TestClient
 from routers import cecil_ui as pilot
 from scripts.build_cecil_canary import build
 from scripts.build_pages_pilot import package
+ROOT = Path(__file__).resolve().parents[1]
 
 # The production builder refuses to run when the checkout differs from its pinned
 # base (protection against shipping an outdated design). The staging sync tests
@@ -87,6 +89,9 @@ class PilotTests(unittest.TestCase):
                 self.assertIn('href="/cecil/mobile-fields.css"', page.read_text())
                 self.assertNotIn('user-scalable=no', page.read_text())
             self.assertIn('Cecil', (output/'index.html').read_text())
+            # Connecting WhatsApp in Cecil uses production's Meta configuration.
+            prod_cfg=re.search(r"const WA_CONFIG_ID = '(\d+)';",(ROOT/'whatsapp.html').read_text(encoding='utf-8')).group(1)
+            self.assertIn(f"const WA_CONFIG_ID = '{prod_cfg}';",(output/'whatsapp.html').read_text())
             with self.assertRaises(ValueError):build(output)
 
 

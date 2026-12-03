@@ -141,6 +141,14 @@ def build(output):
                         text=text.replace(marker,marker+"\n    const rollout=document.createElement('script');rollout.src='/ui/cecil-rollout.js';rollout.onload=()=>window.bkCecilRollout?.({api:API_BASE,getToken,userId:profile.user.id});document.head.appendChild(rollout);",1)
                     if relative==Path('legal.html'):
                         text=cecil_legal(text, brand)
+                    if relative==Path('whatsapp.html'):
+                        # Connecting a number must use production's Meta
+                        # configuration (the one whose access never expires),
+                        # never the design snapshot's 60-day one.
+                        prod_cfg=re.search(r"const WA_CONFIG_ID = '(\d+)';", (ROOT/'whatsapp.html').read_text(encoding='utf-8'))
+                        if not prod_cfg:raise ValueError('Production whatsapp.html lost WA_CONFIG_ID')
+                        text,n=re.subn(r"const WA_CONFIG_ID = '\d+';", "const WA_CONFIG_ID = '"+prod_cfg.group(1)+"';", text, count=1)
+                        if n!=1:raise ValueError('Cecil whatsapp.html lost WA_CONFIG_ID')
                     if relative==Path('propiedades.html'):
                         # Approved modal footer is outside the form in this design.
                         text=text.replace("const btn = form.querySelector('.pf-save-btn');", "const btn = e.submitter || form.querySelector('.pf-save-btn') || document.querySelector('.pf-save-btn[form=\"prop-form\"]');")
