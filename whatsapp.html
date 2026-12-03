@@ -725,6 +725,7 @@
 </div>
 
 <script src="app-shell.js" defer></script>
+<script src="whatsapp-estados.js"></script>
 <script>
 const API_BASE = window.API_BASE || 'https://api.broquer.app';
 const META_APP_ID = '1709238933850389';
@@ -932,6 +933,7 @@ function w2PintarPanelNumeros(){
         ${n.webhook_verificado ? '' : '<div class="w2-numero-row__warn">Meta no ha confirmado esta conexión — dale a Verificar.</div>'}
         ${n.es_mio === false ? '<div class="bk-hint">Número de un compañero de equipo</div>' : ''}
         ${n.numero_personal ? `<div class="bk-hint">Broq personal: +${n.numero_personal}</div>` : ''}
+        ${n.token_valido===false?'<div class="w2-numero-row__warn">Perdió la conexión con Meta: no envía nada. Vuelve a conectarlo.</div>':''}
         ${n.coexistencia===true?'<div class="bk-hint">También llega a tu celular</div>':n.coexistencia===false?'<div class="w2-numero-row__warn">No llega a tu celular, solo a Broquer</div>':''}
       </div>
       <label class="bk-switch"><input type="checkbox" ${n.ia_enabled!==false?'checked':''} onchange="w2ToggleIaNumero('${n.id}', this.checked)"/><span class="bk-switch__track"></span> IA</label>
@@ -1477,8 +1479,7 @@ function w2PintarMensajes(){
     const borrar = m.id && !m._pendiente
       ? `<button class="w2-bubble__x" title="Eliminar este mensaje de Broquer" onclick="w2BorrarMensaje('${w2Esc(m.id)}')">Eliminar</button>`
       : '';
-    const fallo = m.entrega_error
-      ? `<span title="${w2Esc(m.entrega_error)}">· no se entregó</span>` : '';
+    const fallo = w2EstadoMsg(m);
     html += `<div class="w2-row ${out ? 'w2-row--out' : 'w2-row--in'} ${m.sender === 'ia' ? 'is-ia' : ''} ${grupo ? 'w2-row--grupo' : ''}">
                <div class="w2-bubble ${m._pendiente ? 'w2-bubble--pend' : ''}">${w2Adjunto(m)}${w2Esc(m.body)}<div class="w2-bubble__meta">${firma ? w2Esc(firma) + ' ·' : ''} ${w2Hora(m.created_at)}${m._pendiente ? ' · enviando' : ''} ${fallo} ${borrar}</div></div>
              </div>`;
