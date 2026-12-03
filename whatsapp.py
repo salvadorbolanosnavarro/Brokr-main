@@ -898,6 +898,45 @@ async def wa2_enviar_manual(req: EnviarManualReq, request: Request):
 
 
 
+from fastapi import File, Form, UploadFile
+from pydantic import BaseModel
+from routers.whatsapp_inbox_adjuntos import wa2_enviar_adjunto_core, wa2_enviar_botones_core
+
+
+class BotonesReq(BaseModel):
+    conversacion_id: str
+    texto: str
+    botones: list[str] = []
+    enlace_titulo: str | None = None
+    enlace_url: str | None = None
+
+
+@router.post("/mensajes/adjunto")
+async def wa2_enviar_adjunto(request: Request, conversacion_id: str = Form(...),
+                             archivo: UploadFile = File(...), texto: str = Form(""),
+                             voz: bool = Form(False)):
+    """Photo, video, audio, voice note or document while the 24h window is open."""
+    contenido = await archivo.read(100 * 1024 * 1024 + 1)
+    return await wa2_enviar_adjunto_core(
+        conversacion_id, contenido, archivo.filename, archivo.content_type, texto, voz, request,
+        _require_user=_require_user, _ids_visibles=_ids_visibles, sb_get=sb_get, _in_filter=_in_filter,
+        HTTPException=HTTPException, httpx=httpx, GRAPH_API=GRAPH_API, _guardar_mensaje=_guardar_mensaje,
+        _guardar_archivo=_guardar_archivo, _pausar_por_respuesta_manual=_pausar_por_respuesta_manual,
+        revisar_token=_revisar_token,
+    )
+
+
+@router.post("/mensajes/botones")
+async def wa2_enviar_botones(req: BotonesReq, request: Request):
+    """Message with up to 3 reply buttons, or one button that opens a link."""
+    return await wa2_enviar_botones_core(
+        req, request, _require_user=_require_user, _ids_visibles=_ids_visibles, sb_get=sb_get,
+        _in_filter=_in_filter, HTTPException=HTTPException, httpx=httpx, GRAPH_API=GRAPH_API,
+        _guardar_mensaje=_guardar_mensaje, _pausar_por_respuesta_manual=_pausar_por_respuesta_manual,
+        revisar_token=_revisar_token,
+    )
+
+
 from routers.whatsapp_read_state_schema import LecturaReq
 
 

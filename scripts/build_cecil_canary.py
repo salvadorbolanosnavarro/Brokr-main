@@ -109,6 +109,11 @@ def build(output):
         'migracion-whatsapp-identidad-contactos.sql','reparacion-contacto-lorena-flores.sql',
         'contactos.html','contactos-ficha.js','clientes.html','clientes-ficha.js','routers/easybroker_contact_import.py',
         'tests/test_main_eb_contact_create_post_core_refactor.py'})
+    # Inbox attachments and buttons (photos, video, voice notes, files): backend
+    # shared through the API; whatsapp-adjuntos.js is only loaded by
+    # whatsapp-estados.js, which only production whatsapp.html loads.
+    allowed_changes.update({'routers/whatsapp_inbox_adjuntos.py','tests/test_whatsapp_inbox_adjuntos.py',
+        'whatsapp-adjuntos.js','whatsapp-estados.js','whatsapp.py'})
     changed=set(git('diff','--name-only',BASE_REF,'HEAD').decode().splitlines())
     # Backend-only API, MCP and Zapier app of Cecil (cecil_api/, zapier/cecil/,
     # their tests, SQL and the api.cecilapp.co Worker): never part of the artifact.

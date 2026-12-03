@@ -1,5 +1,5 @@
 {
-  "count": 365,
+  "count": 367,
   "operations": [
     {
       "body": false,
@@ -3813,6 +3813,26 @@
       "method": "POST",
       "params": [],
       "path": "/whatsapp2/mensajes",
+      "responses": [
+        "200",
+        "422"
+      ]
+    },
+    {
+      "body": true,
+      "method": "POST",
+      "params": [],
+      "path": "/whatsapp2/mensajes/adjunto",
+      "responses": [
+        "200",
+        "422"
+      ]
+    },
+    {
+      "body": true,
+      "method": "POST",
+      "params": [],
+      "path": "/whatsapp2/mensajes/botones",
       "responses": [
         "200",
         "422"
