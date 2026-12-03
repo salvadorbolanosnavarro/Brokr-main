@@ -1,6 +1,8 @@
 """Read-only WhatsApp 2.0 inbox endpoints."""
 from __future__ import annotations
 
+import re
+
 import logging
 
 from fastapi import APIRouter, Request
@@ -94,6 +96,24 @@ async def wa2_mensajes_list_core(request, conversacion_id: str,
     # acto del agente, no un efecto secundario de que el navegador refresque:
     # de eso se encarga POST /conversaciones/{id}/lectura.
     return {"mensajes": rows, "hay_mas_antiguos": hay_mas, "incremental": False}
+
+
+async def wa2_mensajes_estados_core(request, conversacion_id: str, ids: str = "", *,
+                                   _require_user, _ids_visibles, _in_filter, sb_get):
+    """Estado actual (enviado/entregado/leído/fallido) de mensajes ya pintados.
+
+    La bandeja solo baja mensajes NUEVOS al refrescarse; sin esto, el aviso de
+    Meta de que un mensaje no se entregó nunca aparecía en el chat abierto.
+    """
+    user_id = await _require_user(request)
+    visibles = await _ids_visibles(user_id)
+    lista = [i for i in (ids or "").split(",") if re.fullmatch(r"[0-9a-fA-F-]{36}", i.strip())][:50]
+    if not lista:
+        return {"estados": []}
+    rows = await sb_get("wa2_mensajes", {
+        "conversacion_id": f"eq.{conversacion_id}", "user_id": _in_filter(visibles),
+        "id": f"in.({','.join(lista)})", "select": "id,status,entrega_error"})
+    return {"estados": rows}
 
 
 @router.get("/conversaciones")

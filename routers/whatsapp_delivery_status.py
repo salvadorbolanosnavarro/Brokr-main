@@ -5,6 +5,7 @@ import logging
 
 from routers.whatsapp_cloud_api import revisar_token
 from routers.whatsapp_data import sb_patch
+from routers.whatsapp_send_errors import cambio_por_acuse
 
 try:
     from push import enviar_push
@@ -18,8 +19,13 @@ log = logging.getLogger("broquer.whatsapp2")
 
 async def procesar_statuses(val: dict, numero: dict) -> None:
     for status in val.get("statuses", []):
-        estado = status.get("status")
-        if estado != "failed":
+        cambio = cambio_por_acuse(status)
+        if cambio:
+            try:
+                await sb_patch("wa2_mensajes", cambio[0], cambio[1])
+            except Exception:
+                pass
+        if status.get("status") != "failed":
             continue
         errores = status.get("errors") or [{}]
         error = errores[0] if errores else {}
@@ -33,14 +39,6 @@ async def procesar_statuses(val: dict, numero: dict) -> None:
             numero,
             {"code": error.get("code"), "message": error.get("title") or ""},
         )
-        try:
-            await sb_patch(
-                "wa2_mensajes",
-                {"wa_message_id": f"eq.{status.get('id')}"},
-                {"entrega_error": (error.get("title") or "No se pudo entregar")[:200]},
-            )
-        except Exception:
-            pass
         await enviar_push(
             numero.get("user_id"),
             "Un mensaje no se pudo entregar",

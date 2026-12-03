@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from routers.whatsapp_send_errors import explicar as _explicar_error
+
 
 async def wa2_plantillas_list_core(request, numero_id: str, *, _require_user, _ids_visibles,
                                    sb_get, _in_filter, HTTPException, httpx, GRAPH_API, log):
@@ -95,10 +97,11 @@ async def wa2_enviar_plantilla_core(req, request, *, _require_user, _ids_visible
     if r.status_code >= 400:
         log.error("Envío de plantilla falló (%s): %s", numero["phone_number_id"], r.text[:300])
         try:
-            msg = r.json().get("error", {}).get("message")
+            err = r.json().get("error") or {}
         except Exception:
-            msg = None
-        raise HTTPException(status_code=502, detail=msg or "Meta no pudo mandar la plantilla. Revisa que esté aprobada.")
+            err = {}
+        raise HTTPException(status_code=502, detail=_explicar_error(
+            {"code": err.get("code"), "message": err.get("message")}))
 
     d = r.json()
     msgs = d.get("messages") or []
