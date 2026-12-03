@@ -513,7 +513,7 @@
 
     <form class="bk-card bk-card--pad bk-card--raise" onsubmit="event.preventDefault(); w2GuardarEntrenamiento();">
 
-      <!-- ── Encendido: cuándo contesta la IA ─────────────────────── -->
+      <!-- ── Encendido: cuándo contesta la IA -->
       <span class="bk-eyebrow">Cuándo contesta la IA</span>
       <div class="bk-field" style="margin-top:var(--sp-3);">
         <label class="bk-switch"><input type="checkbox" id="w2-t-activo" checked/><span class="bk-switch__track"></span> IA activa en este número</label>
@@ -549,7 +549,7 @@
 
       <div class="bk-divider"></div>
 
-      <!-- ── Cuando tú respondes a mano ───────────────────────────── -->
+      <!-- ── Cuando tú respondes a mano -->
       <span class="bk-eyebrow">Cuando tú respondes a mano</span>
       <div class="bk-field" style="margin-top:var(--sp-3);">
         <label class="bk-switch"><input type="checkbox" id="w2-t-pausa" checked onchange="w2PausaCambio()"/><span class="bk-switch__track"></span> Pausar la IA en un chat en cuanto yo respondo</label>
@@ -568,7 +568,7 @@
 
       <div class="bk-divider"></div>
 
-      <!-- ── Lo básico del asistente ──────────────────────────────── -->
+      <!-- ── Lo básico del asistente -->
       <span class="bk-eyebrow">Tu asistente</span>
       <div class="w2-form-grid" style="margin-top:var(--sp-3);">
         <div class="bk-field">
@@ -613,7 +613,7 @@
 
       <div class="bk-divider"></div>
 
-      <!-- ── Configuración avanzada (entrenamiento exhaustivo) ────── -->
+      <!-- ── Configuración avanzada (entrenamiento exhaustivo) -->
       <div class="bk-cluster" style="justify-content:space-between;">
         <span class="bk-eyebrow">Configuración avanzada</span>
         <button type="button" class="bk-btn bk-btn--ghost bk-btn--sm" id="w2-t-avanzado-btn" onclick="w2ToggleEntrenAvanzado()">Mostrar</button>
@@ -950,6 +950,7 @@ function w2PintarPanelNumeros(){
         ${n.webhook_verificado ? '' : '<div class="w2-numero-row__warn">Meta no ha confirmado esta conexión — dale a Verificar.</div>'}
         ${n.es_mio === false ? '<div class="bk-hint">Número de un compañero de equipo</div>' : ''}
         ${n.numero_personal ? `<div class="bk-hint">Broq personal: +${n.numero_personal}</div>` : ''}
+        ${n.coexistencia===true?'<div class="bk-hint">También llega a tu celular</div>':n.coexistencia===false?'<div class="w2-numero-row__warn">No llega a tu celular, solo a Broquer</div>':''}
       </div>
       <label class="bk-switch"><input type="checkbox" ${n.ia_enabled!==false?'checked':''} onchange="w2ToggleIaNumero('${n.id}', this.checked)"/><span class="bk-switch__track"></span> IA</label>
       <button class="bk-btn bk-btn--ghost bk-btn--sm" onclick="w2BroqPersonal('${n.id}', '${(n.numero_personal || '').replace(/'/g,"")}')">Broq personal</button>
