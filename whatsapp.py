@@ -677,6 +677,12 @@ async def _agenda_upsert(user_id: str, numero_id: str, telefono: str,
 
 
 from routers.whatsapp_conversation_state import _get_o_crea_contacto_core, _get_o_crea_conversacion_core
+from routers.whatsapp_identidad import buscar_contacto_crm as _buscar_contacto_crm_core
+
+
+async def _buscar_contacto_crm(user_id: str, wa_id: str) -> dict | None:
+    return await _buscar_contacto_crm_core(user_id, wa_id, sb_get=sb_get, get_org_context=get_org_context)
+
 
 async def _get_o_crea_contacto(user_id: str, numero_id: str, wa_id: str, nombre: str | None,
                                crear_crm: bool = True) -> dict:
@@ -691,6 +697,7 @@ async def _get_o_crea_contacto(user_id: str, numero_id: str, wa_id: str, nombre:
         _crear_contacto_crm=_crear_contacto_crm,
         sb_post=sb_post,
         _now=_now,
+        buscar_contacto_crm=_buscar_contacto_crm,
     )
 
 

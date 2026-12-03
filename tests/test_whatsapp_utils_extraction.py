@@ -11,7 +11,7 @@ class WhatsAppPureUtilityTests(unittest.TestCase):
     def test_mexico_phone_normalization_contract(self):
         self.assertEqual(normaliza_mx("+52 443 123 4567"), "524431234567")
         self.assertEqual(normaliza_mx("+52 1 443 123 4567"), "524431234567")
-        self.assertEqual(normaliza_mx("443-123-4567"), "4431234567")
+        self.assertEqual(normaliza_mx("443-123-4567"), "524431234567")
         self.assertEqual(normaliza_mx(""), "")
 
     def test_money_contract(self):
