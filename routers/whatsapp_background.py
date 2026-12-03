@@ -24,6 +24,11 @@ async def _procesar_en_segundo_plano_core(item: dict, *, sb_get, enviar_push,
         await enviar_push(user_id,
                           (contacto_push[0].get("nombre") if contacto_push else None) or "Nuevo mensaje de WhatsApp",
                           item["texto"], datos={"tipo": "whatsapp", "conversation_id": item["conversacion_id"]})
+        # Si el chat está asignado a alguien del equipo, también le avisa a esa persona.
+        from routers.whatsapp_asignacion import avisar_asignado
+        await avisar_asignado(item, user_id,
+                              (contacto_push[0].get("nombre") if contacto_push else None) or "Nuevo mensaje de WhatsApp",
+                              sb_get=sb_get, enviar_push=enviar_push)
 
     # ── FLUJO EN CURSO ───────────────────────────────────────────────────
     # Si esta conversación tiene un flujo esperando respuesta (una pregunta

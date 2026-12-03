@@ -571,7 +571,7 @@ async def wa2_plantilla_crear(req: PlantillaCrearReq, request: Request):
 @router.post("/mensajes/plantilla")
 async def wa2_enviar_plantilla(req: PlantillaEnviarReq, request: Request):
     return await wa2_enviar_plantilla_core(
-        req, request, _require_user=_require_user, _ids_visibles=_ids_visibles,
+        req, request, _require_user=_require_user, _ids_visibles=_ids_para(req.conversacion_id),
         sb_get=sb_get, _in_filter=_in_filter, HTTPException=HTTPException,
         httpx=httpx, GRAPH_API=GRAPH_API, log=log, _guardar_mensaje=_guardar_mensaje,
     )
@@ -848,6 +848,40 @@ from routers.whatsapp_inbox_read import (
     wa2_conversaciones_list_core, wa2_mensajes_list_core,
 )
 
+from routers.whatsapp_asignacion import (
+    asignar_core as _asignar_core, avisar_asignado as _avisar_asignado, equipo_core as _equipo_core,
+    ids_con_asignado as _ids_con_asignado,
+)
+
+
+def _ids_para(conversacion_id: str):
+    """Visibility for one chat: also the chats assigned to the caller."""
+    async def _ids(user_id: str) -> list[str]:
+        return await _ids_con_asignado(user_id, conversacion_id, _ids_visibles=_ids_visibles, sb_get=sb_get)
+    return _ids
+
+
+class AsignarReq(BaseModel):
+    asignado_a: str | None = None
+
+
+@router.post("/conversaciones/{conversacion_id}/asignar")
+async def wa2_asignar(conversacion_id: str, req: AsignarReq, request: Request):
+    """Assign the chat to a team member (or unassign it with null)."""
+    return await _asignar_core(
+        conversacion_id, req.asignado_a, request, _require_user=_require_user, _ids_visibles=_ids_visibles,
+        sb_get=sb_get, sb_patch=sb_patch, _in_filter=_in_filter, HTTPException=HTTPException,
+        get_org_context=get_org_context, enviar_push=enviar_push, _guardar_nota_sistema=_guardar_nota_sistema,
+    )
+
+
+@router.get("/equipo")
+async def wa2_equipo(request: Request, numero_id: str | None = None):
+    return await _equipo_core(request, numero_id, _require_user=_require_user, _ids_visibles=_ids_visibles,
+                              sb_get=sb_get, _in_filter=_in_filter, get_org_context=get_org_context)
+
+
+
 @router.get("/conversaciones")
 async def wa2_conversaciones_list(request: Request, numero_id: str | None = None):
     return await wa2_conversaciones_list_core(
@@ -863,7 +897,7 @@ async def wa2_mensajes_list(request: Request, conversacion_id: str,
                             limit: int = 30, before: str | None = None, after: str | None = None):
     return await wa2_mensajes_list_core(
         request, conversacion_id, limit, before, after,
-        _require_user=_require_user, _ids_visibles=_ids_visibles,
+        _require_user=_require_user, _ids_visibles=_ids_para(conversacion_id),
         _in_filter=_in_filter, sb_get=sb_get,
     )
 
@@ -874,7 +908,7 @@ from routers.whatsapp_inbox_read import wa2_mensajes_estados_core
 async def wa2_mensajes_estados(request: Request, conversacion_id: str, ids: str = ""):
     return await wa2_mensajes_estados_core(
         request, conversacion_id, ids,
-        _require_user=_require_user, _ids_visibles=_ids_visibles,
+        _require_user=_require_user, _ids_visibles=_ids_para(conversacion_id),
         _in_filter=_in_filter, sb_get=sb_get,
     )
 
@@ -890,7 +924,7 @@ from routers.whatsapp_inbox_write import wa2_enviar_manual_core, wa2_lectura_cor
 async def wa2_enviar_manual(req: EnviarManualReq, request: Request):
     return await wa2_enviar_manual_core(
         req, request,
-        _require_user=_require_user, _ids_visibles=_ids_visibles, sb_get=sb_get,
+        _require_user=_require_user, _ids_visibles=_ids_para(req.conversacion_id), sb_get=sb_get,
         _in_filter=_in_filter, HTTPException=HTTPException, WA_MAX_TEXTO=WA_MAX_TEXTO,
         _wa_send_text_detallado=_wa_send_text_detallado, _guardar_mensaje=_guardar_mensaje,
         _pausar_por_respuesta_manual=_pausar_por_respuesta_manual,
@@ -919,7 +953,7 @@ async def wa2_enviar_adjunto(request: Request, conversacion_id: str = Form(...),
     contenido = await archivo.read(100 * 1024 * 1024 + 1)
     return await wa2_enviar_adjunto_core(
         conversacion_id, contenido, archivo.filename, archivo.content_type, texto, voz, request,
-        _require_user=_require_user, _ids_visibles=_ids_visibles, sb_get=sb_get, _in_filter=_in_filter,
+        _require_user=_require_user, _ids_visibles=_ids_para(conversacion_id), sb_get=sb_get, _in_filter=_in_filter,
         HTTPException=HTTPException, httpx=httpx, GRAPH_API=GRAPH_API, _guardar_mensaje=_guardar_mensaje,
         _guardar_archivo=_guardar_archivo, _pausar_por_respuesta_manual=_pausar_por_respuesta_manual,
         revisar_token=_revisar_token,
@@ -949,7 +983,7 @@ async def wa2_subir_medio(request: Request, archivo: UploadFile = File(...)):
 async def wa2_enviar_botones(req: BotonesReq, request: Request):
     """Message with up to 3 reply buttons, or one button that opens a link."""
     return await wa2_enviar_botones_core(
-        req, request, _require_user=_require_user, _ids_visibles=_ids_visibles, sb_get=sb_get,
+        req, request, _require_user=_require_user, _ids_visibles=_ids_para(req.conversacion_id), sb_get=sb_get,
         _in_filter=_in_filter, HTTPException=HTTPException, httpx=httpx, GRAPH_API=GRAPH_API,
         _guardar_mensaje=_guardar_mensaje, _pausar_por_respuesta_manual=_pausar_por_respuesta_manual,
         revisar_token=_revisar_token,
@@ -964,7 +998,7 @@ from routers.whatsapp_read_state_schema import LecturaReq
 async def wa2_lectura(conversacion_id: str, req: LecturaReq, request: Request):
     return await wa2_lectura_core(
         conversacion_id, req, request,
-        _require_user=_require_user, _ids_visibles=_ids_visibles, sb_get=sb_get,
+        _require_user=_require_user, _ids_visibles=_ids_para(conversacion_id), sb_get=sb_get,
         _in_filter=_in_filter, HTTPException=HTTPException, sb_patch=sb_patch,
         _wa_marcar_leido=_wa_marcar_leido,
     )
@@ -981,7 +1015,7 @@ from routers.whatsapp_conversation_write import wa2_conversacion_patch_core
 async def wa2_conversacion_patch(conversacion_id: str, req: ConvPatchReq, request: Request):
     return await wa2_conversacion_patch_core(
         conversacion_id, req, request,
-        _require_user=_require_user, _ids_visibles=_ids_visibles, sb_get=sb_get,
+        _require_user=_require_user, _ids_visibles=_ids_para(conversacion_id), sb_get=sb_get,
         _in_filter=_in_filter, HTTPException=HTTPException, sb_patch=sb_patch,
     )
 
