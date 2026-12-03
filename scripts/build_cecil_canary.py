@@ -114,6 +114,14 @@ def build(output):
     # whatsapp-estados.js, which only production whatsapp.html loads.
     allowed_changes.update({'routers/whatsapp_inbox_adjuntos.py','tests/test_whatsapp_inbox_adjuntos.py',
         'whatsapp-adjuntos.js','whatsapp-estados.js','whatsapp.py'})
+    # Templates and flows with photo/video/PDF and real buttons: backend shared
+    # through the API; whatsapp-plantillas.js is only loaded by
+    # whatsapp-estados.js (production whatsapp.html).
+    allowed_changes.update({'routers/whatsapp_plantillas_media.py','routers/whatsapp_template_api.py',
+        'routers/whatsapp_template_schema.py','routers/whatsapp_campaign_runner.py','routers/whatsapp_flow_engine.py',
+        'routers/whatsapp_automation_policy.py','routers/whatsapp_automation_schema.py',
+        'routers/whatsapp_inbox_adjuntos.py','whatsapp.py','whatsapp-estados.js','whatsapp-plantillas.js',
+        'migracion-whatsapp-plantillas-con-archivo.sql','tests/test_whatsapp_plantillas_flujos_media.py'})
     changed=set(git('diff','--name-only',BASE_REF,'HEAD').decode().splitlines())
     # Backend-only API, MCP and Zapier app of Cecil (cecil_api/, zapier/cecil/,
     # their tests, SQL and the api.cecilapp.co Worker): never part of the artifact.

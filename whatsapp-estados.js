@@ -75,4 +75,9 @@
   adj.src = 'whatsapp-adjuntos.js?v=1';
   adj.defer = true;
   document.head.appendChild(adj);
+  // Plantillas y flujos con foto, video, documento y botones.
+  var pla = document.createElement('script');
+  pla.src = 'whatsapp-plantillas.js?v=1';
+  pla.defer = true;
+  document.head.appendChild(pla);
 })();
