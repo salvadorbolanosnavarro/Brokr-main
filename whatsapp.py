@@ -1402,3 +1402,52 @@ async def wa2_estadisticas(request: Request, zona: str | None = None):
         timezone=timezone, _agrega_ventana=_agrega_ventana,
         _VENTANAS_ESTAD=_VENTANAS_ESTAD, _now=_now,
     )
+
+
+
+# =============================================================================
+# SEGUIMIENTO AUTOMÁTICO — la IA le vuelve a escribir al cliente que dejó de
+# contestar (solo dentro de las 24 h gratis; se enciende por número).
+# =============================================================================
+from routers.whatsapp_seguimiento import (
+    SeguimientoReq, revisar_seguimientos as _revisar_seguimientos,
+    seguimiento_get_core as _seguimiento_get_core, seguimiento_put_core as _seguimiento_put_core,
+)
+
+
+@router.get("/seguimiento")
+async def wa2_seguimiento_get(request: Request, numero_id: str | None = None):
+    return await _seguimiento_get_core(request, numero_id or None, _require_user=_require_user, sb_get=sb_get,
+                                       _ids_visibles=_ids_visibles, _in_filter=_in_filter)
+
+
+@router.put("/seguimiento")
+async def wa2_seguimiento_put(req: SeguimientoReq, request: Request):
+    req.numero_id = req.numero_id or None
+    return await _seguimiento_put_core(req, request, _require_user=_require_user, sb_get=sb_get,
+                                       sb_patch=sb_patch, sb_post=sb_post, _ids_visibles=_ids_visibles,
+                                       _in_filter=_in_filter, _now=_now, TRAINING_DEFAULTS=TRAINING_DEFAULTS)
+
+
+async def _seguimientos_ciclo() -> None:
+    while True:
+        try:
+            n = await _revisar_seguimientos(
+                sb_get=sb_get, sb_patch=sb_patch, _in_filter=_in_filter, _entrenamiento_de=_entrenamiento_de,
+                _ia_decide=_ia_decide, _en_horario=_en_horario, _hora_local=_hora_local,
+                recepcion2_responde=recepcion2_responde, _perfil_agente=_perfil_agente,
+                _wa_send_text=_wa_send_text, _guardar_mensaje=_guardar_mensaje,
+                _flujo_estado_de=_flujo_estado_de, _lock_conv=_lock_conv, log=log,
+                HISTORY_LIMIT=HISTORY_LIMIT)
+            if n:
+                log.info("Seguimientos automáticos enviados: %s", n)
+        except Exception as e:
+            log.error("Falló la revisión de seguimientos: %s", e)
+        await asyncio.sleep(600)
+
+
+@router.on_event("startup")
+async def _iniciar_seguimientos() -> None:
+    # Manda mensajes reales: igual que los recordatorios, solo en UNA instancia.
+    if settings.reminders_enabled:
+        asyncio.create_task(_seguimientos_ciclo())
