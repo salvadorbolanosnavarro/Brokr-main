@@ -1,5 +1,5 @@
 {
-  "count": 367,
+  "count": 368,
   "operations": [
     {
       "body": false,
@@ -3791,6 +3791,16 @@
       "path": "/whatsapp2/etiquetas",
       "responses": [
         "200"
+      ]
+    },
+    {
+      "body": true,
+      "method": "POST",
+      "params": [],
+      "path": "/whatsapp2/medios",
+      "responses": [
+        "200",
+        "422"
       ]
     },
     {
