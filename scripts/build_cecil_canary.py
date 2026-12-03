@@ -80,6 +80,12 @@ def build(output):
         'routers/cumplimiento.py','routers/facebook_audiences.py','routers/facebook_create_ad.py','routers/facebook_publish_property.py',
         'routers/firmas.py','routers/isr_pdf.py','routers/organizaciones.py','routers/subscription_checkout.py',
         'routers/subscription_enterprise.py','routers/whatsapp_time.py','tests/test_marca_origen.py'})
+    # WhatsApp coexistence flag (wa2_numeros.coexistencia): backend + SQL never
+    # ship in the Cecil artifact; whatsapp.html only gains an optional status
+    # line, so Cecil's snapshot copy simply doesn't show it (no behavior break).
+    allowed_changes.update({'routers/whatsapp_coexistence.py','routers/whatsapp_connect_api.py',
+        'routers/whatsapp_connection.py','routers/whatsapp_webhook_ingest.py',
+        'migracion-whatsapp-coexistencia-flag.sql','whatsapp.html'})
     changed=set(git('diff','--name-only',BASE_REF,'HEAD').decode().splitlines())
     # Backend-only API, MCP and Zapier app of Cecil (cecil_api/, zapier/cecil/,
     # their tests, SQL and the api.cecilapp.co Worker): never part of the artifact.
