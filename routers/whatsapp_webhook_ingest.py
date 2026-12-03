@@ -4,6 +4,7 @@ Behavior-preserving extraction from whatsapp.py. Dependencies are injected so
 legacy wrappers and monkeypatch semantics remain under whatsapp.py.
 """
 
+from core.telefonos import variantes_wa
 from routers.whatsapp_send_errors import cambio_por_acuse
 
 
@@ -119,15 +120,20 @@ async def _persistir_entrantes_core(
                     continue
                 await _agenda_upsert(numero["user_id"], numero["id"], tel_s, nombre=nombre_s or None)
                 filas_c = await sb_get("wa2_contactos", {"numero_id": f"eq.{numero['id']}",
-                                                         "wa_id": f"eq.{tel_s}",
+                                                         "wa_id": f"in.({','.join(variantes_wa(tel_s) or [tel_s])})",
                                                          "select": "*", "limit": "1"})
                 if filas_c and nombre_s:
                     c0 = filas_c[0]
                     cambios_c = {"nombre_agenda": nombre_s, "updated_at": _now()}
                     # El nombre de agenda solo manda si el lead no se ha
                     # presentado él mismo en el chat (esa es la prioridad 1).
-                    if not (c0.get("nombre_chat") or "").strip():
+                    # Nunca pisa un nombre del CRM ni uno que la persona dijo
+                    # de sí misma; sí reemplaza al del perfil de WhatsApp.
+                    if (c0.get("name_source") not in ("crm", "self_reported")
+                            and not (c0.get("nombre_chat") or "").strip()):
                         cambios_c["nombre"] = nombre_s
+                        if c0.get("name_source") is not None or "name_source" in c0:
+                            cambios_c["name_source"] = "manual"
                     await sb_patch("wa2_contactos", {"id": f"eq.{c0['id']}"}, cambios_c)
 
             # ── COEXISTENCIA: historial de chats previos a la conexión ─────────

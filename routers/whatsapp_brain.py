@@ -8,6 +8,16 @@ from __future__ import annotations
 from core.paises import contexto_whatsapp
 
 
+# Owner's exact wording (2026-12-03). Also checked by tests.
+REGLAS_NOMBRES = (
+    "NOMBRES — REGLAS DURAS:\n"
+    "- Nunca asumas el nombre de quien escribe a partir de un saludo. En 'Hola X', X es a quien le hablan, no quien escribe.\n"
+    "- Los nombres propios en los mensajes casi siempre son colonias, calles, fraccionamientos, desarrollos o personas que se mencionan (p. ej. Agustín Arriaga Rivera, Chapultepec, Tres Marías, Altozano, Félix Ireta). Trátalos como ubicaciones o referencias, no como el nombre del remitente.\n"
+    "- Si no conoces el nombre del contacto con certeza (CRM o perfil de WhatsApp), no uses ningún nombre.\n"
+    "- Si el mensaje es ambiguo o parece de un colega, responde neutral y pásale el chat a un humano.\n"
+)
+
+
 async def _recepcion2_responde_core(
     history: list,
     contexto: str,
@@ -59,6 +69,7 @@ async def _recepcion2_responde_core(
         "Si el prospecto pide explícitamente hablar con una persona, se molesta, o el caso se sale de tus manos, "
         "pon 'accion' como pasar_a_humano con un motivo breve; el sistema apaga la IA de esta conversación y "
         "avisa al asesor de inmediato.\n"
+        + REGLAS_NOMBRES +
         "NO TODO EL QUE ESCRIBE ES COMPRADOR. Antes de calificar, entiende con quién hablas: hay propietarios "
         "que quieren VENDER o RENTAR su inmueble, y colegas que traen una propiedad. A ésos no les preguntes "
         "presupuesto ni forma de pago — eso es absurdo y se nota. A ellos pídeles los datos del inmueble.\n"
@@ -73,7 +84,6 @@ async def _recepcion2_responde_core(
         "NO le prometas publicación, revisión ni plazos: el sistema le contesta lo justo y el asesor decide.\n"
         "Responde ÚNICAMENTE con un JSON válido, sin texto antes ni después, así:\n"
         '{"reply":"mensaje para el prospecto",'
-        '"nombre":"el nombre del prospecto ÚNICAMENTE si él mismo lo dijo en el chat (nunca lo inventes ni lo saques de otro lado), o null",'
         '"temperatura":"Caliente|Tibio|Frío",'
         '"score":0-100,"presupuesto":"texto o null","forma_pago":"crédito|contado|por definir",'
         '"busca":"1 frase o null","resumen":"1 frase para el agente","nota":"1 frase para la bitácora o null",'

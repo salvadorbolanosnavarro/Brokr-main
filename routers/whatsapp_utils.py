@@ -8,12 +8,12 @@ from __future__ import annotations
 
 import re
 
+from core.telefonos import normalize_phone_mx, solo_digitos
+
 
 def normaliza_mx(num: str) -> str:
-    n = "".join(ch for ch in str(num) if ch.isdigit())
-    if n.startswith("521") and len(n) == 13:
-        n = "52" + n[3:]
-    return n
+    """Digits of the canonical Mexican number (see core.telefonos)."""
+    return solo_digitos(normalize_phone_mx(num))
 
 
 def money(n) -> str:

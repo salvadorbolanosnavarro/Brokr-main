@@ -11,6 +11,7 @@ from fastapi import APIRouter, HTTPException, Request
 
 from core.auth import get_user_id_from_token
 from core.contact_import import map_org_agents
+from core.telefonos import clave_telefono, normalize_phone_mx
 from core.database import get_rows, patch_rows, post_rows
 from core.easybroker import EB_BASE, _EB_LOTE, _EB_PAUSA_LOTE, _eb_get_reintentos, eb_headers
 from core.easybroker_migration import set_import_progress
@@ -44,7 +45,8 @@ async def importar_contactos_eb(request: Request):
         )
     except httpx.HTTPStatusError:
         existing = []
-    existing_by_tel = {c["telefono"]: c for c in existing if c.get("telefono")}
+    # Same phone in any spelling (+52, 521…, 10 digits) = same contact.
+    existing_by_tel = {clave_telefono(c["telefono"]): c for c in existing if c.get("telefono")}
     existing_by_email = {c["email"]: c for c in existing if c.get("email")}
 
     importados = 0
@@ -93,6 +95,7 @@ async def importar_contactos_eb(request: Request):
                   or " ".join(x for x in [c.get("first_name"), c.get("last_name")] if x)
                   or "").strip()[:120]
         tel, wa = _tel_wa(c)
+        tel, wa = normalize_phone_mx(tel) if tel else tel, normalize_phone_mx(wa) if wa else wa
         dirs = c.get("addresses") or []
         dom = dirs[0] if dirs else {}
         return {
@@ -177,7 +180,7 @@ async def importar_contactos_eb(request: Request):
                 continue
 
             now_iso = datetime.utcnow().isoformat()
-            existente = existing_by_tel.get(m["telefono"]) or existing_by_email.get(m["email"])
+            existente = existing_by_tel.get(clave_telefono(m["telefono"] or "") or None) or existing_by_email.get(m["email"])
 
             if existente:
                 patch = {}
@@ -229,7 +232,7 @@ async def importar_contactos_eb(request: Request):
                     )
                     importados += 1
                     if m["telefono"]:
-                        existing_by_tel[m["telefono"]] = nuevo
+                        existing_by_tel[clave_telefono(m["telefono"])] = nuevo
                     if m["email"]:
                         existing_by_email[m["email"]] = nuevo
                 except httpx.HTTPStatusError:

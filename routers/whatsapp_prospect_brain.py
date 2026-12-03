@@ -1,5 +1,10 @@
 from __future__ import annotations
 
+from routers.whatsapp_cambios_ia import registrar_cambio_ia
+from routers.whatsapp_identidad import (
+    clase_de_contacto, contexto_para_ia, es_prospecto, nombre_autopresentado, nombre_crm,
+    quitar_nombre_no_confirmado, sin_ia,
+)
 from routers.whatsapp_media_storage import publicar_foto
 
 
@@ -25,6 +30,30 @@ async def _responder_conversacion_core(item: dict, numero: dict, user_id: str, *
 
     entren = await _entrenamiento_de(user_id, numero["id"])
     if not entren.get("activo", True):
+        return
+
+    # ── Contacto conocido del CRM ────────────────────────────────────────
+    # Colegas y contactos con la etiqueta "no IA" nunca los atiende la IA:
+    # el chat pasa a manual y se le avisa al asesor (una sola vez).
+    fila_crm = None
+    if contacto.get("contacto_crm_id"):
+        filas_crm = await sb_get("contactos", {
+            "id": f"eq.{contacto['contacto_crm_id']}",
+            "select": "id,nombre,apellido,tipo,etiquetas,notas,descripcion_privada", "limit": "1"})
+        fila_crm = filas_crm[0] if filas_crm else None
+    if sin_ia(fila_crm):
+        if conv.get("ai_enabled") or (conv.get("ia_modo") or "auto") != "off":
+            await sb_patch("wa2_conversaciones", {"id": f"eq.{item['conversacion_id']}"},
+                           {"ai_enabled": False, "ia_modo": "off"})
+            quien = contacto.get("nombre") or nombre_crm(fila_crm) or item["wa_id"]
+            motivo = ("es tu colega" if clase_de_contacto(fila_crm) == "colega"
+                      else "tiene la etiqueta \"no IA\"")
+            if _guardar_nota_sistema:
+                await _guardar_nota_sistema(user_id, item["contacto_id"], item["conversacion_id"],
+                    f"⏸️ La IA no contesta en este chat: {quien} {motivo} en tu CRM. Lo atiendes tú.")
+            await enviar_push(user_id, f"Te escribió {quien}",
+                              f"La IA no le contestó porque {motivo}. Atiéndelo tú: {item['texto'][:80]}",
+                              datos={"tipo": "whatsapp", "conversation_id": item["conversacion_id"]})
         return
 
     # ── Sesión de "cliente nuevo" (para el modo global "solo_nuevos") ──────
@@ -107,10 +136,13 @@ async def _responder_conversacion_core(item: dict, numero: dict, user_id: str, *
         f"Atiendes prospectos de {agente['nombre']}, asesor inmobiliario"
         f"{(' en ' + agente['zona']) if agente['zona'] else ''}. "
         "Si no sabes por qué propiedad escribe, pregúntale qué busca.")
+    contexto = contexto + "\n" + contexto_para_ia(contacto, fila_crm)
 
     resultado = await recepcion2_responde(history, contexto, agente, entren)
 
     reply = resultado.get("reply") or "Gracias por tu mensaje."
+    nombre_seguro = (contacto.get("nombre") or "") if contacto.get("name_source") else ""
+    reply = quitar_nombre_no_confirmado(reply, nombre_seguro)
     wamid = await _wa_send_text(numero, item["wa_id"], reply)
     await _guardar_mensaje(user_id, item["contacto_id"], item["conversacion_id"], wamid, "out", "ia", reply)
 
@@ -134,11 +166,18 @@ async def _responder_conversacion_core(item: dict, numero: dict, user_id: str, *
     notas_actuales = contacto.get("notas") or []
     if resultado.get("nota"):
         notas_actuales = notas_actuales + [{"texto": resultado["nota"], "autor": "ia", "fecha": _now()}]
-    # El nombre con el que el prospecto SE PRESENTÓ en el chat es la prioridad 1
-    # (arriba de la agenda del celular y del nombre de WhatsApp).
-    nombre_chat = (resultado.get("nombre") or "").strip() or (contacto.get("nombre_chat") or "").strip()
+    # El nombre NUNCA sale de lo que la IA lea en el mensaje: solo cuando la
+    # persona se presenta explícitamente ("soy X", "me llamo X") y el
+    # contacto no tenía nombre. La temperatura es solo para prospectos.
+    resultado.pop("nombre", None)
+    prospecto = es_prospecto(contacto, fila_crm)
+    temperatura = contacto.get("temperatura") or ("Nuevo" if prospecto else None)
+    if prospecto and resultado.get("temperatura"):
+        temperatura = resultado["temperatura"]
+    else:
+        resultado.pop("temperatura", None)
     update_contacto = {
-        "temperatura": resultado.get("temperatura") or contacto.get("temperatura") or "Nuevo",
+        "temperatura": temperatura,
         "score": resultado.get("score") if resultado.get("score") is not None else contacto.get("score", 0),
         "presupuesto": resultado.get("presupuesto") or contacto.get("presupuesto"),
         "forma_pago": resultado.get("forma_pago") or contacto.get("forma_pago"),
@@ -147,10 +186,24 @@ async def _responder_conversacion_core(item: dict, numero: dict, user_id: str, *
         "notas": notas_actuales,
         "updated_at": _now(),
     }
-    if nombre_chat:
-        update_contacto["nombre_chat"] = nombre_chat
-        update_contacto["nombre"] = nombre_chat
-    await sb_patch("wa2_contactos", {"id": f"eq.{item['contacto_id']}"}, update_contacto)
+    presentado = nombre_autopresentado(item.get("texto"))
+    if presentado and not (contacto.get("nombre") or "").strip():
+        update_contacto["nombre_chat"] = presentado
+        update_contacto["nombre"] = presentado
+        update_contacto["name_source"] = "self_reported"
+        resultado["nombre"] = presentado   # el CRM solo lo toma si no tenía nombre
+    cambios_ia = []
+    if update_contacto.get("nombre") and update_contacto["nombre"] != contacto.get("nombre"):
+        cambios_ia.append(("nombre", contacto.get("nombre"), update_contacto["nombre"]))
+    if prospecto and temperatura != contacto.get("temperatura"):
+        cambios_ia.append(("temperatura", contacto.get("temperatura"), temperatura))
+    guardado = await sb_patch("wa2_contactos", {"id": f"eq.{item['contacto_id']}"}, update_contacto)
+    if not guardado and "name_source" in update_contacto:
+        update_contacto.pop("name_source", None)   # migración pendiente
+        await sb_patch("wa2_contactos", {"id": f"eq.{item['contacto_id']}"}, update_contacto)
+    for campo, antes, despues in cambios_ia:
+        await registrar_cambio_ia(sb_post, user_id=user_id, contacto=contacto, campo=campo,
+                                  antes=antes, despues=despues, item=item, log=log)
     await _sincronizar_contacto_crm(user_id, dict(contacto, **update_contacto), resultado)
 
     accion = resultado.get("accion")
