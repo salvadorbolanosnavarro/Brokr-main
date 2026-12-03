@@ -95,7 +95,9 @@ async def _atender(ctx: Contexto, mensaje: Any) -> Optional[dict]:
         return _resultado_rpc(id_, {
             "protocolVersion": pedida if pedida in VERSIONES else VERSIONES[0],
             "capabilities": {"tools": {"listChanged": False}},
-            "serverInfo": {"name": "cecil", "title": "Cecil", "version": "1.0.0", "websiteUrl": "https://cecilapp.co"},
+            "serverInfo": {"name": "cecil", "title": "Cecil", "version": "1.0.0", "websiteUrl": "https://cecilapp.co",
+                           "icons": [{"src": f"{settings.cecil_api_url}/icon.png", "mimeType": "image/png", "sizes": ["512x512"]},
+                                     {"src": f"{settings.cecil_api_url}/icon.svg", "mimeType": "image/svg+xml", "sizes": ["any"]}]},
             "instructions": INSTRUCCIONES,
         })
     if metodo == "ping":

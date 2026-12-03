@@ -12,10 +12,11 @@ Worker de Cloudflare traduce a /cecil/... de este servidor.
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Request
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
 from core.auth import get_user_id_from_token
 from core.config import settings
@@ -70,6 +71,23 @@ def _manejador(op: Operacion):
             return respuesta_error(e)
     manejar.__name__ = f"cecil_{op.nombre}"
     return manejar
+
+
+# ── Ícono de Cecil (Claude, Zapier y navegadores lo piden en la raíz) ──────
+
+_MARCA = Path(__file__).parent / "marca"
+_ICONOS = {"favicon.ico": "image/x-icon", "icon.png": "image/png", "icon.svg": "image/svg+xml"}
+
+
+def _servir_icono(archivo: str):
+    async def icono():
+        return FileResponse(_MARCA / archivo, media_type=_ICONOS[archivo],
+                            headers={"Cache-Control": "public, max-age=86400"})
+    return icono
+
+
+for _archivo in _ICONOS:
+    router.add_api_route(f"/{_archivo}", _servir_icono(_archivo), methods=["GET", "HEAD"], include_in_schema=False)
 
 
 # ── Descripción ─────────────────────────────────────────────────────────────

@@ -48,6 +48,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;p
 def _pagina(titulo: str, cuerpo: str) -> str:
     return (f'<!doctype html><html lang="es"><head><meta charset="utf-8">'
             f'<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">'
+            f'<link rel="icon" type="image/svg+xml" href="/icon.svg"><link rel="apple-touch-icon" href="/icon.png">'
             f"<title>{html.escape(titulo)}</title>{_ESTILO}</head><body><main>{cuerpo}</main></body></html>")
 
 
