@@ -4,6 +4,9 @@ Behavior-preserving extraction from whatsapp.py. Dependencies are injected so
 legacy wrappers and monkeypatch semantics remain under whatsapp.py.
 """
 
+from routers.whatsapp_send_errors import cambio_por_acuse
+
+
 async def _persistir_entrantes_core(
     payload: dict, *, _get_numero, log, _solo_digitos, sb_get, _es_asesor,
     _get_o_crea_contacto, _get_o_crea_conversacion, _guardar_mensaje,
@@ -273,8 +276,15 @@ async def _persistir_entrantes_core(
             # baja, plantilla no aprobada, ventana cerrada, límite de la
             # cuenta) el agente creía que su mensaje salió y nunca salió.
             for st in val.get("statuses", []):
-                estado = st.get("status")
-                if estado != "failed":
+                # Enviado / entregado / leído se guardan para que la bandeja
+                # muestre si el cliente de verdad recibió el mensaje.
+                cambio = cambio_por_acuse(st)
+                if cambio:
+                    try:
+                        await sb_patch("wa2_mensajes", cambio[0], cambio[1])
+                    except Exception:
+                        pass
+                if st.get("status") != "failed":
                     continue
                 errs = st.get("errors") or [{}]
                 err0 = errs[0] if errs else {}
@@ -282,12 +292,8 @@ async def _persistir_entrantes_core(
                           numero.get("phone_number_id"), err0.get("code"), err0.get("title"))
                 await _revisar_token(numero, {"code": err0.get("code"),
                                               "message": err0.get("title") or ""})
-                try:
-                    await sb_patch("wa2_mensajes", {"wa_message_id": f"eq.{st.get('id')}"},
-                                   {"entrega_error": (err0.get("title") or "No se pudo entregar")[:200]})
-                except Exception:
-                    pass
                 await enviar_push(numero.get("user_id"), "Un mensaje no se pudo entregar",
-                                  err0.get("title") or "WhatsApp rechazó el envío. Revisa la conversación.",
+                                  cambio[1]["entrega_error"] if cambio else
+                                  "WhatsApp rechazó el envío. Revisa la conversación.",
                                   datos={"tipo": "whatsapp"})
     return True, trabajo

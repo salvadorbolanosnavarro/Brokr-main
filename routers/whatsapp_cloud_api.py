@@ -7,6 +7,7 @@ import logging
 import httpx
 
 from routers.whatsapp_data import sb_patch
+from routers.whatsapp_send_errors import limpiar_error, registrar_error
 
 try:
     from push import enviar_push
@@ -58,7 +59,9 @@ async def revisar_token(numero: dict, err: dict | None) -> None:
 
 async def send_text_detallado(numero: dict, wa_id: str, texto: str) -> tuple[str | None, dict | None]:
     if not numero.get("access_token"):
-        return None, {"code": None, "message": "Este número no tiene un token de acceso válido."}
+        detalle = {"code": 190, "message": "Este número no tiene un token de acceso válido."}
+        registrar_error(detalle)
+        return None, detalle
     async with httpx.AsyncClient(timeout=20) as client:
         response = await client.post(
             f"{GRAPH_API}/{numero['phone_number_id']}/messages",
@@ -80,8 +83,10 @@ async def send_text_detallado(numero: dict, wa_id: str, texto: str) -> tuple[str
                 "code": err.get("code"),
                 "message": err.get("message") or "No se pudo enviar el mensaje.",
             }
+            registrar_error(detalle)
             await revisar_token(numero, detalle)
             return None, detalle
+        limpiar_error()
         data = response.json()
         messages = data.get("messages") or []
         return (messages[0].get("id") if messages else None), None

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from routers.whatsapp_send_errors import explicar as _explicar_error
+
 
 async def wa2_enviar_manual_core(req, request, *, _require_user, _ids_visibles,
                                  sb_get, _in_filter, HTTPException, WA_MAX_TEXTO,
@@ -35,7 +37,7 @@ async def wa2_enviar_manual_core(req, request, *, _require_user, _ids_visibles,
                 "mensaje": "Pasaron más de 24 horas desde el último mensaje del prospecto. "
                            "WhatsApp ya no deja mandar texto libre — usa una plantilla para reabrir la conversación.",
             })
-        raise HTTPException(status_code=502, detail=error.get("message") or "No se pudo enviar el mensaje.")
+        raise HTTPException(status_code=502, detail=_explicar_error(error))
     await _guardar_mensaje(conv["user_id"], conv["contacto_id"], conv["id"], wamid, "out", "agente", texto)
 
     # En cuanto el asesor escribe con sus propias manos, la IA se hace a un

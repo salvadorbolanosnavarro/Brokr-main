@@ -1,6 +1,8 @@
 """Send approved WhatsApp templates into an existing inbox conversation."""
 from __future__ import annotations
 
+from routers.whatsapp_send_errors import explicar as _explicar_error
+
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
@@ -53,7 +55,7 @@ async def wa2_enviar_plantilla(req: PlantillaEnviarReq, request: Request):
     if error:
         raise HTTPException(
             status_code=502,
-            detail=error.get("message") or "Meta no pudo mandar la plantilla. Revisa que esté aprobada.",
+            detail=_explicar_error(error),
         )
 
     resumen = f"[Plantilla: {req.nombre}]" + (

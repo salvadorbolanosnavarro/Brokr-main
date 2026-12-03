@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 import logging
 
 from routers.whatsapp_data import sb_get, sb_patch, sb_post
+from routers.whatsapp_send_errors import campos_de_envio
 
 
 log = logging.getLogger("broquer.whatsapp2")
@@ -38,6 +39,7 @@ async def guardar_mensaje(
     }
     if wamid:
         fila["wa_message_id"] = wamid
+    fila.update(campos_de_envio(direction, sender, wamid))
     guardado = await sb_post("wa2_mensajes", fila)
     if not guardado and wamid:
         ya = await sb_get(

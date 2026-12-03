@@ -1,6 +1,8 @@
 """Manual advisor message sending from the WhatsApp inbox."""
 from __future__ import annotations
 
+from routers.whatsapp_send_errors import explicar as _explicar_error
+
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
@@ -63,7 +65,7 @@ async def wa2_enviar_manual(req: EnviarManualReq, request: Request):
                     "WhatsApp ya no deja mandar texto libre — usa una plantilla para reabrir la conversación.",
                 },
             )
-        raise HTTPException(status_code=502, detail=error.get("message") or "No se pudo enviar el mensaje.")
+        raise HTTPException(status_code=502, detail=_explicar_error(error))
     await _guardar_mensaje(
         conv["user_id"], conv["contacto_id"], conv["id"], wamid, "out", "agente", texto
     )
