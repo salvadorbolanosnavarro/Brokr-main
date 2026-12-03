@@ -6,6 +6,7 @@ implementation does not change monkeypatch/runtime dependency semantics.
 from __future__ import annotations
 
 from core.paises import contexto_whatsapp
+from routers.whatsapp_ia_propia import es_falla_de_llave, llamar_modelo
 
 
 # Owner's exact wording (2026-12-03). Also checked by tests.
@@ -37,6 +38,8 @@ async def _recepcion2_responde_core(
     ANTHROPIC_API_KEY,
     WA2_MODEL,
     log,
+    llave=None,
+    on_llave_falla=None,
 ) -> dict:
     quien = agente.get("nombre") or "tu asesor inmobiliario"
     zona = agente.get("zona") or ""
@@ -141,26 +144,28 @@ async def _recepcion2_responde_core(
     # Ahora se reintenta (esos errores casi siempre se arreglan solos en
     # segundos) y el respaldo se adapta a si la charla ya venía empezada.
     ultimo_error = ""
+    # Con IA propia (Claude o ChatGPT del usuario) se usa su cuenta; si su
+    # llave falla sin remedio, esta respuesta la contesta Broquer.
+    broquer = {"proveedor": "anthropic", "llave": ANTHROPIC_API_KEY, "modelo": WA2_MODEL, "base": ANTHROPIC_BASE}
+    destino = llave or broquer
     for intento in (1, 2, 3):
         try:
-            async with httpx.AsyncClient(timeout=45) as c:
-                r = await c.post(f"{ANTHROPIC_BASE}/messages",
-                                 headers={"x-api-key": ANTHROPIC_API_KEY,
-                                          "anthropic-version": "2023-06-01",
-                                          "Content-Type": "application/json"},
-                                 json={"model": WA2_MODEL, "max_tokens": 1600,
-                                       "system": system, "messages": msgs})
-            if r.status_code in (408, 429, 500, 502, 503, 504, 529):
-                ultimo_error = f"{r.status_code}: {r.text[:200]}"
+            status, text, err = await llamar_modelo(destino, system, msgs, 1600, httpx=httpx)
+            if destino is not broquer and status >= 400 and es_falla_de_llave(status, err):
+                if on_llave_falla:
+                    await on_llave_falla(destino, status, err)
+                destino = broquer
+                ultimo_error = f"IA propia {status}: {err[:200]}"
+                continue
+            if status in (408, 429, 500, 502, 503, 504, 529):
+                ultimo_error = f"{status}: {err[:200]}"
                 await asyncio.sleep(2 * intento)
                 continue
-            if r.status_code >= 400:
-                ultimo_error = f"{r.status_code}: {r.text[:200]}"
+            if status >= 400:
+                ultimo_error = f"{status}: {err[:200]}"
                 break
-            data = r.json()
-            text = "".join(b.get("text", "") for b in data.get("content", []) if b.get("type") == "text").strip()
             if not text:
-                ultimo_error = "respuesta vacía de Anthropic"
+                ultimo_error = "respuesta vacía de la IA"
                 await asyncio.sleep(2 * intento)
                 continue
             t = text.replace("```json", "").replace("```", "").strip()

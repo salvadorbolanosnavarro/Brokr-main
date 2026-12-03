@@ -56,7 +56,7 @@ class _Mundo:
     async def perfil(self, *a):
         return {"nombre": "Chava", "zona": ""}
 
-    async def responde(self, history, contexto, agente, entren):
+    async def responde(self, history, contexto, agente, entren, user_id=None):
         self.contexto_ia = contexto
         return dict(self.respuesta_ia)
 
