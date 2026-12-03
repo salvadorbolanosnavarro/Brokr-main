@@ -113,6 +113,9 @@ async def wa2_connect(req: ConnectReq, request: Request):
         "ia_enabled": True,
         "token_valido": True,
         "token_error_at": None,
+        # Una conexión que no caduca no trae fecha: se borra la de la conexión
+        # anterior, o la revisión diaria la daría por vencida al reconectar.
+        "token_expires_at": None,
         "updated_at": _now(),
     }
     if expires_in:
