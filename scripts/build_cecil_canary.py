@@ -97,6 +97,18 @@ def build(output):
         'routers/whatsapp_template_api.py','routers/whatsapp_template_send.py','whatsapp-estados.js',
         'migracion-whatsapp-mensajes-no-entregados.sql','tests/test_whatsapp_send_errors.py',
         'tests/test_whatsapp_token_watch.py'})
+    # WhatsApp contact identity (owner, 2026-12-03): one phone rule, the name
+    # never taken from message text, colleagues/"no IA" handed to a human and
+    # an undoable log of AI changes. Backend, SQL and tests are shared by
+    # Cecil through the API; the CRM pages only fix wa.me links (no double 52)
+    # and add the AI-change list, so Cecil's snapshot copies keep working.
+    allowed_changes.update({'core/telefonos.py','routers/whatsapp_identidad.py','routers/whatsapp_cambios_ia.py',
+        'routers/whatsapp_brain.py','routers/whatsapp_conversation_state.py','routers/whatsapp_crm_bridge.py',
+        'routers/whatsapp_crm_sync.py','routers/whatsapp_prospect_brain.py','routers/whatsapp_utils.py',
+        'tests/test_whatsapp_utils_extraction.py','tests/test_telefonos_mx.py','tests/test_whatsapp_nombre_contacto.py',
+        'migracion-whatsapp-identidad-contactos.sql','reparacion-contacto-lorena-flores.sql',
+        'contactos.html','contactos-ficha.js','clientes.html','clientes-ficha.js','routers/easybroker_contact_import.py',
+        'tests/test_main_eb_contact_create_post_core_refactor.py'})
     changed=set(git('diff','--name-only',BASE_REF,'HEAD').decode().splitlines())
     # Backend-only API, MCP and Zapier app of Cecil (cecil_api/, zapier/cecil/,
     # their tests, SQL and the api.cecilapp.co Worker): never part of the artifact.

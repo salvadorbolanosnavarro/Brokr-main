@@ -1667,7 +1667,7 @@ function abrirWA(ev, tel) {
   if (_waModulo) {
     location.href = 'whatsapp.html?tel=' + digits;
   } else {
-    window.open('https://wa.me/52' + digits, '_blank');
+    window.open('https://wa.me/' + digits.replace(/^(\d{10})$/, '52$1'), '_blank');
   }
   return false;
 }

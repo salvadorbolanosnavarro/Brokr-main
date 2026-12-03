@@ -218,7 +218,7 @@ function clRenderAcciones(c) {
   const telBtn = document.getElementById('f-tel');
   const mailBtn = document.getElementById('f-mail');
 
-  bkAccion(waBtn, !!wa, 'https://wa.me/52' + String(wa || '').replace(/\D/g, ''));
+  bkAccion(waBtn, !!wa, 'https://wa.me/' + String(wa || '').replace(/\D/g, '').replace(/^(\d{10})$/, '52$1'));
   if (wa) waBtn.onclick = (ev) => abrirWA(ev, wa);
   bkAccion(telBtn, !!c.telefono, 'tel:' + (c.telefono || ''));
   bkAccion(mailBtn, !!c.email, 'mailto:' + (c.email || ''));

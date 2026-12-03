@@ -4,36 +4,68 @@ Kept dependency-injected so root compatibility wrappers preserve runtime monkeyp
 """
 from __future__ import annotations
 
+from core.telefonos import variantes_wa
+from routers.whatsapp_identidad import clase_de_contacto, nombre_inicial
+
 
 async def _get_o_crea_contacto_core(user_id: str, numero_id: str, wa_id: str, nombre: str | None,
                                     crear_crm: bool = True, *, sb_get, _solo_digitos,
-                                    _crear_contacto_crm, sb_post, _now) -> dict:
-    rows = await sb_get("wa2_contactos", {"numero_id": f"eq.{numero_id}", "wa_id": f"eq.{wa_id}",
-                                          "select": "*", "limit": "1"})
+                                    _crear_contacto_crm, sb_post, _now,
+                                    buscar_contacto_crm=None) -> dict:
+    """WhatsApp contact for this sender, created on first contact.
+
+    `nombre` is ONLY the WhatsApp profile name (profile.name) or a fixed label
+    such as "Tú · Broq"; never text taken from a message. Mexican numbers are
+    matched in every spelling Meta uses (521… / 52…), so the same person
+    never becomes two contacts.
+    """
+    variantes = variantes_wa(wa_id) or [wa_id]
+    filtro_wa = f"in.({','.join(variantes)})" if len(variantes) > 1 else f"eq.{wa_id}"
+    rows = await sb_get("wa2_contactos", {"numero_id": f"eq.{numero_id}", "wa_id": filtro_wa,
+                                          "select": "*", "order": "created_at.asc", "limit": "1"})
     if rows:
         return rows[0]
-    # Prioridad de nombre del lead: 1) cómo se presentó él mismo en el chat (lo
-    # llena la IA cuando lo diga), 2) cómo lo tiene el asesor en la agenda de su
-    # celular, 3) el nombre que el lead se puso en WhatsApp SOLO como último
-    # recurso, cuando no existen los otros dos.
     agenda = await sb_get("wa2_agenda", {"numero_id": f"eq.{numero_id}",
-                                         "telefono": f"eq.{_solo_digitos(wa_id)}",
+                                         "telefono": f"in.({','.join(_solo_digitos(v) for v in variantes)})",
                                          "select": "*", "limit": "1"})
     nombre_agenda = (agenda[0].get("nombre") or "").strip() if agenda else ""
     conocido = bool(agenda and agenda[0].get("conocido"))
-    display = nombre_agenda or (nombre or "").strip() or None
-    contacto_crm_id = await _crear_contacto_crm(user_id, wa_id, display) if crear_crm else None
-    created = await sb_post("wa2_contactos", {
+
+    # The team's CRM decides first: an existing contact keeps its name and
+    # record; a new CRM contact is created only when there is none.
+    fila_crm = None
+    if crear_crm and buscar_contacto_crm is not None:
+        try:
+            fila_crm = await buscar_contacto_crm(user_id, wa_id)
+        except Exception:
+            fila_crm = None
+    display, fuente = nombre_inicial(fila_crm, None)
+    if not display and nombre_agenda:
+        display, fuente = nombre_agenda, "manual"   # how the advisor saved it on the phone
+    if not display and (nombre or "").strip():
+        display, fuente = (nombre or "").strip(), "whatsapp_profile"
+    if fila_crm:
+        contacto_crm_id = fila_crm["id"]
+    else:
+        contacto_crm_id = await _crear_contacto_crm(user_id, wa_id, display) if crear_crm else None
+    fila = {
         "user_id": user_id, "numero_id": numero_id, "wa_id": wa_id,
         "nombre": display, "nombre_agenda": nombre_agenda or None,
         "nombre_wa": (nombre or None), "conocido": conocido,
         "contacto_crm_id": contacto_crm_id,
+        "name_source": fuente, "clase": clase_de_contacto(fila_crm),
         "created_at": _now(), "updated_at": _now(),
-    })
+    }
+    created = await sb_post("wa2_contactos", fila)
+    if not created:
+        # Migration pending (name_source / clase missing): never lose the contact.
+        fila.pop("name_source", None)
+        fila.pop("clase", None)
+        created = await sb_post("wa2_contactos", fila)
     if created:
         return created[0]
-    rows = await sb_get("wa2_contactos", {"numero_id": f"eq.{numero_id}", "wa_id": f"eq.{wa_id}",
-                                          "select": "*", "limit": "1"})
+    rows = await sb_get("wa2_contactos", {"numero_id": f"eq.{numero_id}", "wa_id": filtro_wa,
+                                          "select": "*", "order": "created_at.asc", "limit": "1"})
     return rows[0] if rows else {}
 
 

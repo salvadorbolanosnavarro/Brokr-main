@@ -1,5 +1,5 @@
 {
-  "count": 363,
+  "count": 365,
   "operations": [
     {
       "body": false,
@@ -3597,6 +3597,31 @@
         "path:auto_id!"
       ],
       "path": "/whatsapp2/automatizaciones/{auto_id}",
+      "responses": [
+        "200",
+        "422"
+      ]
+    },
+    {
+      "body": false,
+      "method": "GET",
+      "params": [
+        "query:contacto_crm_id",
+        "query:wa2_contacto_id"
+      ],
+      "path": "/whatsapp2/cambios-ia",
+      "responses": [
+        "200",
+        "422"
+      ]
+    },
+    {
+      "body": false,
+      "method": "POST",
+      "params": [
+        "path:cambio_id!"
+      ],
+      "path": "/whatsapp2/cambios-ia/{cambio_id}/revertir",
       "responses": [
         "200",
         "422"

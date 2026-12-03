@@ -289,6 +289,13 @@ try:
 except Exception as _e:
     print(f"[whatsapp-app-webhook] No se pudo montar el router: {_e}")
 
+# Registro de cambios de nombre/temperatura que hace la IA (y su reversa).
+try:
+    from routers.whatsapp_cambios_ia import router as whatsapp_cambios_ia_router
+    app.include_router(whatsapp_cambios_ia_router)
+except Exception as _e:
+    print(f"[whatsapp-cambios-ia] No se pudo montar el router: {_e}")
+
 # Aviso de vencimiento de la conexión de cada número con Meta (una vez al día).
 try:
     from routers.whatsapp_token_watch import router as whatsapp_token_watch_router
