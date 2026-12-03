@@ -252,6 +252,9 @@ app.include_router(create_chat_claude_router(lambda: {
     "SHAARK_SYSTEM_PROMPT": SHAARK_SYSTEM_PROMPT,
 }))
 app.include_router(cecil_ui_router)
+# API, MCP y OAuth de Cecil (paquete cecil_api/, apagado con CECIL_API_ACTIVA).
+from cecil_api.montaje import montar as montar_cecil_api
+montar_cecil_api(app)
 app.include_router(facebook_qa_selfcheck_router)
 app.include_router(facebook_create_ad_router)
 
