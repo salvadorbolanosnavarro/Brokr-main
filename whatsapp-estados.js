@@ -68,4 +68,11 @@
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', engancharRefresco);
   else engancharRefresco();
+
+  // Fotos, videos, notas de voz, archivos y botones en la bandeja: en su
+  // propio archivo (whatsapp.html está en su techo de tamaño).
+  var adj = document.createElement('script');
+  adj.src = 'whatsapp-adjuntos.js?v=1';
+  adj.defer = true;
+  document.head.appendChild(adj);
 })();
