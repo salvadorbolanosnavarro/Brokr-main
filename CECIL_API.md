@@ -28,7 +28,7 @@ Las llaves se guardan como huella SHA-256 y la llave completa se muestra una sol
 
 ## Encender (una vez)
 
-Encendida el 3 de diciembre de 2026: tablas creadas, Worker `cecil-api` en `api.cecilapp.co` y variables puestas en Railway (`brokrebapi`, producción).
+Encendida el 3 de diciembre de 2026: tablas creadas, Worker `cecil-api` en `api.cecilapp.co` y variables puestas en Railway (`brokrebapi`, producción) y app de Zapier subida.
 
 
 1. **Base de datos:** correr `sql-manual/20261203-cecil-api.sql`. Crea dos tablas nuevas y no toca las existentes.
@@ -48,7 +48,7 @@ Para apagar todo: `CECIL_API_ACTIVA=false`. La API, el MCP y el OAuth responden 
   ```
   claude mcp add --transport http cecil https://api.cecilapp.co/mcp --header "Authorization: Bearer cecil_sk_…"
   ```
-- **Zapier:** en `zapier/cecil/` correr `npm install`, `npx zapier-platform-cli login` y `npx zapier-platform-cli push`. Después, en la configuración de la app en Zapier, no hace falta poner client secret: el cliente fijo `zapier` ya está aceptado por el OAuth. La app es privada hasta que se invite a usuarios o se publique.
+- **Zapier:** la app privada “Cecil” ya está registrada (id `252306`, versión 1.0.0). Para subir cambios: en `zapier/cecil/` crea `.zapierapprc` con `{"id": 252306, "key": "App252306"}` y corre `npx zapier-platform-cli push`. Para invitar a alguien: developer.zapier.com → Cecil → Sharing. El cliente fijo `zapier` del OAuth no necesita client secret.
 - **API directa:**
   ```
   curl -H "Authorization: Bearer cecil_sk_…" https://api.cecilapp.co/v1/contactos?q=Ana
