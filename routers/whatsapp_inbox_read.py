@@ -27,6 +27,14 @@ async def wa2_conversaciones_list_core(request, numero_id: str | None = None, *,
     if numero_id and numero_id != "todos":
         params["numero_id"] = f"eq.{numero_id}"
     rows = await sb_get("wa2_conversaciones", params)
+    # Chats que le asignaron de un número que no es suyo (ni de su equipo visible).
+    propios = {r.get("id") for r in rows}
+    params_asignados = {k: v for k, v in params.items() if k != "user_id"}
+    params_asignados["asignado_a"] = f"eq.{user_id}"
+    asignados = [r for r in await sb_get("wa2_conversaciones", params_asignados)
+                 if r.get("id") not in propios and r.get("user_id") not in ids]
+    if asignados:
+        rows = sorted(rows + asignados, key=lambda r: r.get("last_message_at") or "", reverse=True)
 
     # Vista previa del último mensaje de cada chat (como WhatsApp). Se resuelve
     # con UNA sola consulta: se traen los mensajes recientes del usuario en
@@ -38,6 +46,13 @@ async def wa2_conversaciones_list_core(request, numero_id: str | None = None, *,
                 "select": "conversacion_id,body,direction,sender,created_at",
                 "order": "created_at.desc", "limit": "1000",
             })
+            if asignados:
+                recientes = recientes + await sb_get("wa2_mensajes", {
+                    "conversacion_id": _in_filter([r["id"] for r in asignados]),
+                    "select": "conversacion_id,body,direction,sender,created_at",
+                    "order": "created_at.desc", "limit": "500",
+                })
+                recientes.sort(key=lambda m: m.get("created_at") or "", reverse=True)
             vistos: dict = {}
             for m in recientes:
                 cid = m.get("conversacion_id")

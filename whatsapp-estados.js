@@ -80,4 +80,9 @@
   pla.src = 'whatsapp-plantillas.js?v=1';
   pla.defer = true;
   document.head.appendChild(pla);
+  // Asignar cada chat a alguien del equipo.
+  var asg = document.createElement('script');
+  asg.src = 'whatsapp-asignacion.js?v=1';
+  asg.defer = true;
+  document.head.appendChild(asg);
 })();

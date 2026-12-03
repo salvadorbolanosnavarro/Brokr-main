@@ -122,6 +122,11 @@ def build(output):
         'routers/whatsapp_automation_policy.py','routers/whatsapp_automation_schema.py',
         'routers/whatsapp_inbox_adjuntos.py','whatsapp.py','whatsapp-estados.js','whatsapp-plantillas.js',
         'migracion-whatsapp-plantillas-con-archivo.sql','tests/test_whatsapp_plantillas_flujos_media.py'})
+    # Assign each chat to a team member: backend shared through the API;
+    # whatsapp-asignacion.js is only loaded by whatsapp-estados.js.
+    allowed_changes.update({'routers/whatsapp_asignacion.py','routers/whatsapp_inbox_read.py',
+        'routers/whatsapp_background.py','whatsapp.py','whatsapp-estados.js','whatsapp-asignacion.js',
+        'migracion-whatsapp-asignar-chats.sql','tests/test_whatsapp_asignacion.py'})
     changed=set(git('diff','--name-only',BASE_REF,'HEAD').decode().splitlines())
     # Backend-only API, MCP and Zapier app of Cecil (cecil_api/, zapier/cecil/,
     # their tests, SQL and the api.cecilapp.co Worker): never part of the artifact.

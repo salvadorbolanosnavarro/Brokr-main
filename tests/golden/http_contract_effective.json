@@ -1,5 +1,5 @@
 {
-  "count": 368,
+  "count": 370,
   "operations": [
     {
       "body": false,
@@ -3744,6 +3744,18 @@
       "params": [
         "path:conversacion_id!"
       ],
+      "path": "/whatsapp2/conversaciones/{conversacion_id}/asignar",
+      "responses": [
+        "200",
+        "422"
+      ]
+    },
+    {
+      "body": true,
+      "method": "POST",
+      "params": [
+        "path:conversacion_id!"
+      ],
       "path": "/whatsapp2/conversaciones/{conversacion_id}/lectura",
       "responses": [
         "200",
@@ -3767,6 +3779,18 @@
       "method": "PUT",
       "params": [],
       "path": "/whatsapp2/entrenamiento",
+      "responses": [
+        "200",
+        "422"
+      ]
+    },
+    {
+      "body": false,
+      "method": "GET",
+      "params": [
+        "query:numero_id"
+      ],
+      "path": "/whatsapp2/equipo",
       "responses": [
         "200",
         "422"
