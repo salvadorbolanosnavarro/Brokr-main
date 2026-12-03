@@ -6,6 +6,8 @@ ven en pantalla y los permisos de empresa se respetan igual.
 """
 from __future__ import annotations
 
+import asyncio
+
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 from typing import Any
@@ -90,6 +92,9 @@ def _top(contador: Counter, n: int = 15) -> list[dict]:
     return [{"valor": k, "cantidad": v} for k, v in contador.most_common(n)]
 
 
+_MAXIMO_ESTADISTICAS = 200_000
+
+
 @operacion(nombre="estadisticas_crm", titulo="Estadísticas del negocio",
            descripcion="Resumen del negocio en un periodo: leads nuevos por fuente, etapa y agente; avance del embudo; inventario activo por operación y tipo; valor del inventario; tareas pendientes y vencidas; inmuebles con más interesados. Respeta lo que puedes ver (tuyo o de tu equipo).",
            modulo="estadisticas", accion="leer", metodo="GET", ruta="/estadisticas",
@@ -102,10 +107,12 @@ async def estadisticas_crm(c, a):
     filtro: dict[str, str] = {}
     if a.get("asignado_a"):
         filtro["asignado_a"] = f"eq.{uuid_valido(a['asignado_a'], 'asignado_a')}"
-    contactos = await leer_todo(c, "contactos", {**filtro, "select": "id,estatus,fuente,tipo,es_potencial,asignado_a,user_id,created_at,fecha_cambio_estatus"}, maximo=20000)
-    propiedades = await leer_todo(c, "propiedades", {**filtro, "select": "id,titulo,archivada,operacion,tipo,precio,precio_renta,moneda,estatus,created_at,fecha_cierre,comision_real"}, maximo=20000)
-    tareas = await leer_todo(c, "tareas", {**filtro, "select": "id,completada,fecha_entrega,fecha_completada,created_at"}, maximo=20000)
-    intereses = await leer_todo(c, "contactos_propiedades", {"relacion": "eq.interes", "select": "propiedad_id,created_at"}, maximo=20000)
+    contactos, propiedades, tareas, intereses = await asyncio.gather(
+        leer_todo(c, "contactos", {**filtro, "select": "id,estatus,fuente,tipo,es_potencial,asignado_a,user_id,created_at"}, maximo=_MAXIMO_ESTADISTICAS),
+        leer_todo(c, "propiedades", {**filtro, "select": "id,titulo,archivada,operacion,tipo,precio,precio_renta,moneda,estatus,created_at,fecha_cierre,comision_real"}, maximo=_MAXIMO_ESTADISTICAS),
+        leer_todo(c, "tareas", {**filtro, "select": "id,completada,fecha_entrega,fecha_completada,created_at"}, maximo=_MAXIMO_ESTADISTICAS),
+        leer_todo(c, "contactos_propiedades", {"relacion": "eq.interes", "select": "id,propiedad_id,created_at"}, maximo=_MAXIMO_ESTADISTICAS),
+    )
 
     nuevos = [x for x in contactos if _en_rango(x.get("created_at"), desde, hasta)] if desde or hasta else contactos
     avanzados = [x for x in nuevos if (x.get("estatus") or "nuevo").lower() not in ("nuevo", "")]

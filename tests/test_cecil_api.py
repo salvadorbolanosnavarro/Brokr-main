@@ -211,6 +211,46 @@ class InternoTests(unittest.TestCase):
                 asyncio.run(c.interno("GET", "/falla"))
             self.assertEqual((e.exception.status, e.exception.mensaje), (403, "No tienes permiso."))
 
+    def test_401_de_un_servicio_conectado_no_invalida_la_llave(self):
+        app = FastAPI()
+
+        @app.get("/facebook")
+        async def facebook():
+            from fastapi import HTTPException
+            raise HTTPException(401, "Error validating access token.")
+
+        token = AsyncMock(return_value="tok-usuario")
+        with patch.object(sesion, "token_de", token):
+            with self.assertRaises(ErrorCecil) as e:
+                asyncio.run(ComoUsuario(app, USUARIO).interno("GET", "/facebook"))
+        self.assertEqual(e.exception.status, 409)
+        self.assertIn("Vuelve a conectarlo", e.exception.mensaje)
+        self.assertEqual(token.await_count, 2)  # primero renueva la sesión de Cecil
+
+
+class LeerTodoTests(unittest.TestCase):
+    def test_cuenta_y_trae_todas_las_paginas_en_orden_estable(self):
+        from cecil_api.util import leer_todo
+
+        class Cliente:
+            pedidos: list = []
+
+            async def contar(self, tabla, params):
+                self.filtro = params
+                return 2500
+
+            async def leer(self, tabla, params):
+                self.pedidos.append(params)
+                inicio, n = int(params["offset"]), int(params["limit"])
+                return [{"id": i} for i in range(inicio, inicio + n)]
+
+        c = Cliente()
+        filas = asyncio.run(leer_todo(c, "contactos", {"select": "id,estatus", "user_id": "eq.x"}, maximo=200_000))
+        self.assertEqual([f["id"] for f in filas], list(range(2500)))
+        self.assertEqual(c.filtro, {"user_id": "eq.x"})
+        self.assertEqual(sorted(p["offset"] for p in c.pedidos), ["0", "1000", "2000"])
+        self.assertTrue(all(p["order"] == "id.asc" for p in c.pedidos))
+
 
 class RestTests(Base):
     def test_sin_llave_y_llave_mala(self):

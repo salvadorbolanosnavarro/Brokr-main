@@ -1,6 +1,8 @@
 """Utilidades compartidas por las operaciones de Cecil."""
 from __future__ import annotations
 
+import asyncio
+
 import re
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Optional
@@ -94,8 +96,25 @@ def pagina(filas: list, limite: int, desplazamiento: int) -> dict:
 
 
 async def leer_todo(cliente: Any, tabla: str, params: dict, *, maximo: int = 10000, lote: int = 1000) -> list[dict]:
-    """Lee en páginas (PostgREST corta en 1000 filas por respuesta)."""
-    filas: list[dict] = []
+    """Lee en páginas (PostgREST corta en 1000 filas por respuesta).
+
+    Si el cliente sabe contar, pide primero el total y trae las páginas en
+    paralelo (de 6 en 6); si no, página tras página hasta la última incompleta.
+    """
+    params = {"order": "id.asc", **params}  # orden estable: ninguna fila se repite ni se pierde
+    contar = getattr(cliente, "contar", None)
+    if contar is not None:
+        total = min(await contar(tabla, {k: v for k, v in params.items() if k not in ("select", "order")}), maximo)
+        filas: list[dict] = []
+        offsets = list(range(0, total, lote))
+        for i in range(0, len(offsets), 6):
+            partes = await asyncio.gather(*(
+                cliente.leer(tabla, {**params, "limit": str(min(lote, total - o)), "offset": str(o)})
+                for o in offsets[i:i + 6]))
+            for parte in partes:
+                filas.extend(parte)
+        return filas[:maximo]
+    filas = []
     while len(filas) < maximo:
         parte = await cliente.leer(tabla, {**params, "limit": str(min(lote, maximo - len(filas))), "offset": str(len(filas))})
         filas.extend(parte)
