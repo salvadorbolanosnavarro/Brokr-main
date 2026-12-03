@@ -48,6 +48,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;p
 def _pagina(titulo: str, cuerpo: str) -> str:
     return (f'<!doctype html><html lang="es"><head><meta charset="utf-8">'
             f'<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">'
+            f'<link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="512x512" href="/icon.png">'
             f'<link rel="icon" type="image/svg+xml" href="/icon.svg"><link rel="apple-touch-icon" href="/icon.png">'
             f"<title>{html.escape(titulo)}</title>{_ESTILO}</head><body><main>{cuerpo}</main></body></html>")
 
@@ -146,3 +147,14 @@ $('f-crear').addEventListener('submit', async (ev) => {
 });
 </script>""".replace("__CONFIG__", config.replace("</", "<\\/"))
     return _pagina("Llaves de Cecil", cuerpo)
+
+
+def portada() -> str:
+    base = html.escape(settings.cecil_api_url)
+    return _pagina("Cecil · API y MCP", (
+        f'<img src="/icon.svg" alt="" width="56" height="56">'
+        f"<h1>API de Cecil</h1>"
+        f"<p>Conecta Cecil con Claude, Zapier o tus propios sistemas.</p>"
+        f"<ul><li>MCP para Claude: <code>{base}/mcp</code></li>"
+        f'<li>API: <a href="/v1/openapi.json">{base}/v1</a></li>'
+        f'<li>Tus llaves: <a href="/llaves">{base}/llaves</a></li></ul>'))

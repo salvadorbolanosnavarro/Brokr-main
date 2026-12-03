@@ -93,7 +93,10 @@ for _archivo in _ICONOS:
 # ── Descripción ─────────────────────────────────────────────────────────────
 
 @router.get("/v1")
-async def indice():
+async def indice(request: Request):
+    if "text/html" in request.headers.get("accept", ""):
+        # Navegadores y buscadores de íconos (Google, Claude): una portada con el ícono.
+        return HTMLResponse(paginas.portada(), headers=paginas.cabeceras())
     return {
         "nombre": "API de Cecil", "version": "1",
         "base": f"{settings.cecil_api_url}/v1",
