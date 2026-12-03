@@ -950,6 +950,8 @@ function w2PintarPanelNumeros(){
         ${n.webhook_verificado ? '' : '<div class="w2-numero-row__warn">Meta no ha confirmado esta conexión — dale a Verificar.</div>'}
         ${n.es_mio === false ? '<div class="bk-hint">Número de un compañero de equipo</div>' : ''}
         ${n.numero_personal ? `<div class="bk-hint">Broq personal: +${n.numero_personal}</div>` : ''}
+        ${n.coexistencia === true ? '<div class="bk-hint">También en tu celular: lo que llega aquí lo ves en tu app de WhatsApp Business.</div>' : ''}
+        ${n.coexistencia === false ? '<div class="w2-numero-row__warn">Solo en Broquer: los mensajes de este número no llegan a tu celular.</div>' : ''}
       </div>
       <label class="bk-switch"><input type="checkbox" ${n.ia_enabled!==false?'checked':''} onchange="w2ToggleIaNumero('${n.id}', this.checked)"/><span class="bk-switch__track"></span> IA</label>
       <button class="bk-btn bk-btn--ghost bk-btn--sm" onclick="w2BroqPersonal('${n.id}', '${(n.numero_personal || '').replace(/'/g,"")}')">Broq personal</button>

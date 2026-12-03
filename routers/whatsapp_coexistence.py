@@ -20,6 +20,12 @@ def _now() -> str:
 
 async def procesar_coexistencia(val: dict, numero: dict) -> None:
     """Mirror advisor echoes, phone contacts and prior-history familiarity."""
+    if numero.get("coexistencia") is not True and (
+            val.get("message_echoes") or val.get("state_sync") or val.get("history")):
+        await sb_patch("wa2_numeros", {"id": f"eq.{numero['id']}"},
+                       {"coexistencia": True, "updated_at": _now()})
+        numero["coexistencia"] = True
+
     entren_eco = None
     for eco in (val.get("message_echoes") or []):
         wa_dest = solo_digitos(eco.get("to") or "")
