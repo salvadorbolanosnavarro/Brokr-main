@@ -26,3 +26,12 @@ class AccionParaTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ReconectarBorraFechaViejaTests(unittest.TestCase):
+    def test_conectar_siempre_reinicia_la_fecha_de_vencimiento(self):
+        import pathlib
+        raiz = pathlib.Path(__file__).resolve().parents[1]
+        for archivo in ("routers/whatsapp_connect_api.py", "routers/whatsapp_connection.py"):
+            texto = (raiz / archivo).read_text(encoding="utf-8")
+            self.assertIn('"token_expires_at": None,', texto, archivo)
