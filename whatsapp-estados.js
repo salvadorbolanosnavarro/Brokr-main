@@ -82,7 +82,12 @@
   document.head.appendChild(pla);
   // Asignar cada chat a alguien del equipo.
   var asg = document.createElement('script');
-  asg.src = 'whatsapp-asignacion.js?v=1';
+  asg.src = 'whatsapp-asignacion.js?v=2';
   asg.defer = true;
   document.head.appendChild(asg);
+  // Seguimiento automático (interruptor en Recepción IA).
+  var seg = document.createElement('script');
+  seg.src = 'whatsapp-seguimiento.js?v=1';
+  seg.defer = true;
+  document.head.appendChild(seg);
 })();

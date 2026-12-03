@@ -1,5 +1,5 @@
 {
-  "count": 370,
+  "count": 372,
   "operations": [
     {
       "body": false,
@@ -3991,6 +3991,28 @@
       "method": "POST",
       "params": [],
       "path": "/whatsapp2/probar",
+      "responses": [
+        "200",
+        "422"
+      ]
+    },
+    {
+      "body": false,
+      "method": "GET",
+      "params": [
+        "query:numero_id"
+      ],
+      "path": "/whatsapp2/seguimiento",
+      "responses": [
+        "200",
+        "422"
+      ]
+    },
+    {
+      "body": true,
+      "method": "PUT",
+      "params": [],
+      "path": "/whatsapp2/seguimiento",
       "responses": [
         "200",
         "422"
