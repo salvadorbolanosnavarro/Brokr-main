@@ -26,7 +26,7 @@ class MainEbContactCreatePostCoreRefactorTests(unittest.TestCase):
     def test_counter_and_dedup_cache_contract_are_preserved(self):
         block = self.block
         self.assertIn('importados += 1', block)
-        self.assertIn('if m["telefono"]:\n                        existing_by_tel[m["telefono"]] = nuevo', block)
+        self.assertIn('if m["telefono"]:\n                        existing_by_tel[clave_telefono(m["telefono"])] = nuevo', block)
         self.assertIn('if m["email"]:\n                        existing_by_email[m["email"]] = nuevo', block)
         self.assertIn('except httpx.HTTPStatusError:\n                    errores += 1', block)
 

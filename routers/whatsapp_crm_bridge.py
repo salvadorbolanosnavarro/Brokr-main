@@ -1,6 +1,8 @@
 """Bridge WhatsApp contacts to the canonical Broquer CRM contact records."""
 from __future__ import annotations
 
+from routers.whatsapp_identidad import es_prospecto, nombre_crm
+
 from datetime import datetime, timezone
 import logging
 
@@ -72,18 +74,25 @@ async def sincronizar_contacto_crm(
         return
     try:
         cambios = {"updated_at": _now()}
+        rows = await sb_get("contactos", {"id": f"eq.{crm_id}",
+                                          "select": "notas,nombre,apellido,tipo,etiquetas", "limit": "1"})
+        fila_crm = rows[0] if rows else None
+        # El tipo solo se ajusta a prospectos; a un cliente, colega o
+        # propietario que ya estaba en el CRM nunca se le cambia.
         busca = (resultado_ia.get("busca") or "").strip().lower()
-        if "rent" in busca:
-            cambios["tipo"] = "arrendatario"
-        elif busca:
-            cambios["tipo"] = "comprador"
-        nombre_chat_crm = (resultado_ia.get("nombre") or "").strip()
-        if nombre_chat_crm:
-            cambios["nombre"] = nombre_chat_crm.upper()
+        if es_prospecto(contacto_wa2, fila_crm):
+            if "rent" in busca:
+                cambios["tipo"] = "arrendatario"
+            elif busca:
+                cambios["tipo"] = "comprador"
+        # El nombre del CRM nunca se sobrescribe: solo se llena si no tenía
+        # (y solo con un nombre que la persona dijo de sí misma).
+        nombre_nuevo = (resultado_ia.get("nombre") or "").strip()
+        if nombre_nuevo and not nombre_crm(fila_crm):
+            cambios["nombre"] = nombre_nuevo.upper()
         nota = resultado_ia.get("nota") or resultado_ia.get("resumen")
         if nota:
-            rows = await sb_get("contactos", {"id": f"eq.{crm_id}", "select": "notas", "limit": "1"})
-            previas = (rows[0].get("notas") or "") if rows else ""
+            previas = (fila_crm.get("notas") or "") if fila_crm else ""
             fecha = hora_local().strftime("%d/%m %H:%M")
             cambios["notas"] = (previas + f"\n[{fecha} · WhatsApp 2.0] {nota}").strip()
 

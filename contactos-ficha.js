@@ -241,7 +241,7 @@ function ctRegistrarCambioEtapa(contactoId, previo, nuevo) {
 function ctRenderAcciones(c) {
   const wa = c.wa || c.telefono;
   const waBtn = document.getElementById('f-wa');
-  bkAccion(waBtn, !!wa, 'https://wa.me/52' + String(wa || '').replace(/\D/g, ''));
+  bkAccion(waBtn, !!wa, 'https://wa.me/' + String(wa || '').replace(/\D/g, '').replace(/^(\d{10})$/, '52$1'));
   if (wa) waBtn.onclick = (ev) => abrirWA(ev, wa);
   bkAccion(document.getElementById('f-tel'), !!c.telefono, 'tel:' + (c.telefono || ''));
   bkAccion(document.getElementById('f-mail'), !!c.email, 'mailto:' + (c.email || ''));
@@ -307,7 +307,41 @@ function ctRenderResumen(c) {
       <button class="bk-btn bk-btn--ghost bk-btn--sm" onclick="editarDesdeDetalle()">Completar datos</button>
     </div>`;
   }
+  html += '<div id="f-cambios-ia"></div>';
   document.getElementById('f-pane-info').innerHTML = html;
+  ctCargarCambiosIA(c.id);
+}
+
+/* Cambios que hizo la IA de WhatsApp (nombre, temperatura): con qué mensaje
+   y un botón para deshacerlos. */
+async function ctCargarCambiosIA(id) {
+  const caja = document.getElementById('f-cambios-ia');
+  try {
+    const tok = await _sb().ensureToken();
+    const r = await fetch(C_API + '/whatsapp2/cambios-ia?contacto_crm_id=' + encodeURIComponent(id),
+      { headers: { Authorization: 'Bearer ' + tok } });
+    const lista = r.ok ? ((await r.json()).cambios || []) : [];
+    if (!lista.length || !caja || String(detContacto && detContacto.id) !== String(id)) return;
+    caja.innerHTML = '<div class="bk-bloque"><h3 class="bk-bloque__t">Cambios que hizo la IA</h3>' +
+      lista.map(x => `<p class="bk-prosa">${x.campo === 'nombre' ? 'Nombre' : 'Temperatura'}: ` +
+        `${esc(x.valor_anterior || '—')} → <b>${esc(x.valor_nuevo || '—')}</b>` +
+        ` <small>· ${esc(fechaCorta(x.created_at))} · por el mensaje “${esc((x.mensaje_texto || '').slice(0, 80))}”</small> ` +
+        (x.revertido_at ? '<small>(revertido)</small>'
+          : `<button class="bk-btn bk-btn--ghost bk-btn--sm" onclick="ctRevertirCambioIA('${esc(x.id)}', this)">Revertir</button>`) +
+        '</p>').join('') + '</div>';
+  } catch (e) { /* sin historial: no se muestra nada */ }
+}
+
+async function ctRevertirCambioIA(cambioId, btn) {
+  btn.disabled = true;
+  try {
+    const tok = await _sb().ensureToken();
+    const r = await fetch(C_API + '/whatsapp2/cambios-ia/' + encodeURIComponent(cambioId) + '/revertir',
+      { method: 'POST', headers: { Authorization: 'Bearer ' + tok } });
+    if (!r.ok) throw new Error();
+    showToast('Listo, se deshizo el cambio');
+    btn.outerHTML = '<small>(revertido)</small>';
+  } catch (e) { btn.disabled = false; showToast('No se pudo deshacer. Intenta de nuevo.'); }
 }
 
 /* ══════════════════════════════════════════════════════════════════
