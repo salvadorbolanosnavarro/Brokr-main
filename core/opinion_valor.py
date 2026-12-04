@@ -43,8 +43,8 @@ ANILLOS = (
 
 # Ajuste por tamaño: el precio por m² baja cuando el inmueble es más grande.
 # precio_m2 ∝ superficie^(−ELASTICIDAD). Tope ±10 %.
-ELASTICIDAD_TAMANO = 0.12
-TOPE_TAMANO = 0.10
+ELASTICIDAD_TAMANO = 0.20
+TOPE_TAMANO = 0.15
 # Ajuste por edad: 0.6 % por año de diferencia, tope ±20 %. Si el anuncio no
 # dice su edad ni su estado, se supone EDAD_TIPICA.
 PCT_POR_ANIO = 0.006
@@ -398,6 +398,18 @@ def quitar_atipicos(comps: List[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], 
 
 # ── 5. Cálculo ─────────────────────────────────────────────────────────────
 
+def parece_el_mismo(sujeto: Dict[str, Any], c: Dict[str, Any]) -> bool:
+    """Mismos m² (±1.5 %) en la misma colonia o a menos de 150 m: casi seguro
+    es el anuncio de la propiedad que se está valuando."""
+    s_area = superficie(sujeto, sujeto["tipo"])
+    if not s_area or c.get("base") == "terreno" and sujeto["tipo"] != "terreno":
+        return False
+    if abs(c["m2_base"] / s_area - 1) > 0.015:
+        return False
+    d = c.get("distancia_m")
+    return bool(c.get("misma_colonia")) or (d is not None and d <= 150)
+
+
 def ajuste_tamano(s_area: float, c_area: float) -> float:
     """Factor que lleva el precio/m² del comparable al tamaño del sujeto."""
     f = (c_area / s_area) ** ELASTICIDAD_TAMANO
@@ -476,6 +488,14 @@ def calcular(sujeto: Dict[str, Any], anuncios: List[Dict[str, Any]],
     unicos, duplicados = deduplicar(limpios)
     unicos, fuera_mercado = filtrar_fuera_de_mercado(unicos)
     ubicar(sujeto, unicos)
+    # El anuncio de la propia casa no es comparable de sí misma: se aparta y
+    # se enseña aparte como «ya está anunciada en…».
+    # Si muchos coinciden (casas modelo de un fraccionamiento), no se sabe
+    # cuál es: no se aparta ninguno.
+    propio = [c for c in unicos if parece_el_mismo(sujeto, c)]
+    if len(propio) > 2:
+        propio = []
+    unicos = [c for c in unicos if not any(c is p for p in propio)]
     anillo, usados, atipicos = elegir_anillo(unicos)
 
     for c in usados:
@@ -519,6 +539,7 @@ def calcular(sujeto: Dict[str, Any], anuncios: List[Dict[str, Any]],
         "anillo": anillo,
         "anillo_texto": dict((k, t) for k, t, _ in ANILLOS)[anillo],
         "n_comparables": len(usados),
+        "mismo_inmueble": propio,
         "comparables": usados,
         "atipicos": atipicos,
         "conteo": {

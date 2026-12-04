@@ -795,6 +795,7 @@ async def estimar(s: Dict[str, Any], *, descuento_pct: Optional[float] = None, a
     r["tipo_cambio_usd"] = tc
     r["segundos"] = round(time.monotonic() - inicio, 1)
     r["comparables"] = [_publico(c) for c in r["comparables"]]
+    r["mismo_inmueble"] = [_publico(c) for c in r.get("mismo_inmueble") or []][:3]
     r["atipicos"] = [_publico(c) for c in r["atipicos"]][:20]
     return r
 

@@ -116,7 +116,7 @@ class CalculoTests(unittest.TestCase):
     def test_ajustes_de_tamano_y_edad(self):
         self.assertGreater(calc.ajuste_tamano(200, 240), 1.0)   # comparable más grande: su $/m² sube
         self.assertLess(calc.ajuste_tamano(200, 160), 1.0)
-        self.assertLessEqual(calc.ajuste_tamano(100, 1000), 1.10)
+        self.assertLessEqual(calc.ajuste_tamano(100, 1000), 1.15)
         self.assertLess(calc.ajuste_edad(20, 2), 1.0)           # comparable más nuevo: baja
         self.assertEqual(calc.ajuste_edad(None, 5), 1.0)
         self.assertGreaterEqual(calc.ajuste_edad(40, 0), 0.80)
@@ -381,3 +381,14 @@ class GemelasTests(unittest.TestCase):
         limpios, _ = calc.limpiar(SUJETO, [a, dict(a)])
         unicos, _ = calc.deduplicar(limpios)
         self.assertEqual(unicos[0].get("tambien_en"), None)
+
+
+class MismoInmuebleTests(unittest.TestCase):
+    def test_el_anuncio_de_la_propia_casa_se_aparta(self):
+        s = dict(SUJETO, m2_construccion=342, colonia="Chapultepec Oriente")
+        propia = anuncio(4_735_000, 342, colonia="Chapultepec Oriente", url="https://x.mx/propia")
+        otras = [anuncio(6_000_000 + i * 90_000, 300 + i * 4, colonia="Chapultepec Oriente", url=f"https://x.mx/{i}")
+                 for i in range(9)]
+        r = calc.calcular(s, [propia] + otras)
+        self.assertEqual([c["url"] for c in r["mismo_inmueble"]], ["https://x.mx/propia"])
+        self.assertNotIn("https://x.mx/propia", [c["url"] for c in r["comparables"]])
