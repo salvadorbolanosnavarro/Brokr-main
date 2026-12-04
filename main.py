@@ -669,6 +669,10 @@ from routers.acm import router as acm_router
 app.include_router(acm_router)
 from routers.acm_datos import router as acm_datos_router
 app.include_router(acm_datos_router)
+# Opinión de valor en vivo: comparativo de mercado para todo México
+# (routers/opinion_valor.py + core/opinion_valor.py).
+from routers.opinion_valor import router as opinion_valor_router
+app.include_router(opinion_valor_router)
 
 # Fase 7 · Sitio web de la inmobiliaria y del asesor: configuración, páginas,
 # dominio propio y páginas públicas renderizadas en servidor (routers/sitios.py).
