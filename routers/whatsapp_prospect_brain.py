@@ -57,6 +57,24 @@ async def _responder_conversacion_core(item: dict, numero: dict, user_id: str, *
                               datos={"tipo": "whatsapp", "conversation_id": item["conversacion_id"]})
         return
 
+    # ── Respondió a un mensaje de un grupo (o de un estado) ─────────────
+    # Meta nunca comparte qué decía ese mensaje, así que la IA no sabe de qué
+    # propiedad le hablan: no contesta nada y el chat pasa de inmediato al
+    # asesor, que sí sabe qué publicó.
+    if item.get("cita_invisible"):
+        quien = contacto.get("nombre") or item["wa_id"]
+        await sb_patch("wa2_conversaciones", {"id": f"eq.{item['conversacion_id']}"},
+                       {"ai_enabled": False, "ia_modo": "off"})
+        if _guardar_nota_sistema:
+            await _guardar_nota_sistema(user_id, item["contacto_id"], item["conversacion_id"],
+                f"⏸️ {quien} respondió a un mensaje tuyo de un grupo (o de tu estado). WhatsApp no deja ver "
+                "qué decía, así que la IA no contestó y el chat es tuyo. Enciéndela de nuevo desde el "
+                "control de IA cuando quieras.")
+        await enviar_push(user_id, f"{quien} respondió a un mensaje de un grupo",
+                          f"La IA no contestó: atiéndelo tú. Escribió: {item['texto'][:80]}",
+                          datos={"tipo": "whatsapp", "conversation_id": item["conversacion_id"]})
+        return
+
     # ── Sesión de "cliente nuevo" (para el modo global "solo_nuevos") ──────
     # Cliente nuevo = número que nunca había escrito, o que llevaba más de
     # `nuevos_meses` sin escribir. La sesión se abre aquí y se cierra en
@@ -145,14 +163,6 @@ async def _responder_conversacion_core(item: dict, numero: dict, user_id: str, *
         contexto = contexto + "\n" + await historial_previo(numero["id"], item["wa_id"], sb_get=sb_get)
     except Exception as e:
         log.warning("No se pudo leer el historial previo: %s", e)
-    if item.get("cita_invisible"):
-        # Contestó a algo del asesor que Broquer no puede ver (grupo, estado):
-        # la IA solo pregunta de qué se trata y el asesor se entera ya.
-        await enviar_push(user_id, f"{contacto.get('nombre') or item['wa_id']} respondió a una publicación tuya",
-                          "Contestó a algo que publicaste (en un grupo o tu estado) y Broquer no puede ver "
-                          f"cuál fue. Revisa el chat: {item['texto'][:80]}",
-                          datos={"tipo": "whatsapp", "conversation_id": item["conversacion_id"]})
-
     resultado = await recepcion2_responde(history, contexto, agente, entren, user_id=user_id)
 
     reply = resultado.get("reply") or "Gracias por tu mensaje."

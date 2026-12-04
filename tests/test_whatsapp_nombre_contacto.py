@@ -73,9 +73,9 @@ class _Mundo:
     async def nada(self, *a, **k):
         return None
 
-    def correr(self, texto: str):
+    def correr(self, texto: str, **extra):
         item = {"conversacion_id": "conv1", "contacto_id": self.contacto["id"],
-                "wa_id": "5214432275275", "texto": texto, "wa_message_id": "wamid.in"}
+                "wa_id": "5214432275275", "texto": texto, "wa_message_id": "wamid.in", **extra}
         asyncio.run(_responder_conversacion_core(
             item, {"id": "num1"}, "u1",
             sb_get=self.sb_get, _entrenamiento_de=self.entrenamiento, _parse_ts=lambda v: None,
@@ -90,7 +90,10 @@ class _Mundo:
             _wa_send_document_link=self.nada, _resolver_inmueble_id=self.nada, sb_post=self.sb_post,
             _fecha_hora_utc_iso=lambda *a: "", _construir_ics=lambda *a: "",
             _wa_send_document=self.nada, _alta_inmueble=self.nada, log=_Log(), _money=str,
-            _guardar_nota_sistema=self.nada))
+            _guardar_nota_sistema=self.nota))
+
+    async def nota(self, *a):
+        self.posts.append(("nota", a[-1]))
 
     def patch_contacto(self) -> dict:
         return next(d for t, d in self.patches if t == "wa2_contactos")
