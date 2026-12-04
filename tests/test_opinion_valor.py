@@ -181,6 +181,19 @@ class RouterTests(unittest.TestCase):
         self.assertEqual(lista[0]["portal"], "Lamudi")
         self.assertEqual(lista[0]["colonia"], "Chapultepec Norte")
 
+    def test_anuncios_de_firecrawl_sin_tope_y_con_liga_relativa(self):
+        from routers import opinion_valor as ov
+        s = {"colonia": "Del Valle Centro", "municipio": "Benito Juárez", "estado": "Ciudad de México",
+             "tipo": "departamento", "operacion": "venta"}
+        anuncios = [{"titulo": f"Departamento {i}", "ubicacion": "Del Valle Centro, Benito Juárez",
+                     "operacion": "venta", "precio": 4_000_000 + i, "m2_construccion": 90 + i,
+                     "url": f"/propiedades/clasificado/x-{i}.html", "foto_url": "//img.x/a.jpg"} for i in range(40)]
+        r = {"ok": True, "anuncios": anuncios, "markdown": "", "final": "https://www.inmuebles24.com/deptos.html"}
+        lista = ov._anuncios_firecrawl(r, "https://www.inmuebles24.com/deptos.html", "inmuebles24", "zona", s)
+        self.assertEqual(len(lista), 40)
+        self.assertTrue(lista[0]["url"].startswith("https://www.inmuebles24.com/propiedades/"))
+        self.assertEqual(lista[0]["foto_url"], "https://img.x/a.jpg")
+
     def test_clave_de_cache_por_zona(self):
         from routers import opinion_valor as ov
         s = {"estado": "Ciudad de México", "municipio": "Benito Juárez", "colonia": "Del Valle Centro",
