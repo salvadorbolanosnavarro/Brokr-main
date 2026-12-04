@@ -120,6 +120,7 @@ class ConsultaIn(BaseModel):
     lat: Optional[float] = None       # si la colonia vino del autocompletado
     lng: Optional[float] = None
     actualizar: bool = False          # ignora la caché de 7 días
+    excluir: List[str] = []           # ligas que el asesor quitó (p. ej. su propia casa)
 
 
 def _sujeto(body: ConsultaIn) -> Dict[str, Any]:
@@ -758,7 +759,8 @@ async def _guardar_anuncios(s: Dict[str, Any], anuncios: List[Dict[str, Any]]) -
 
 # ── Proceso completo ───────────────────────────────────────────────────────
 
-async def estimar(s: Dict[str, Any], *, descuento_pct: Optional[float] = None, actualizar: bool = False) -> Dict[str, Any]:
+async def estimar(s: Dict[str, Any], *, descuento_pct: Optional[float] = None, actualizar: bool = False,
+                  excluir: Optional[List[str]] = None) -> Dict[str, Any]:
     inicio = time.monotonic()
     fin = inicio + PRESUPUESTO_S - RESERVA_UBICAR_S
     await _ubicar_sujeto(s)
@@ -773,6 +775,12 @@ async def estimar(s: Dict[str, Any], *, descuento_pct: Optional[float] = None, a
         if anuncios:
             _en_fondo(_guardar_cache(s, anuncios, estados))
             _en_fondo(_guardar_anuncios(s, [dict(a) for a in anuncios]))
+    fuera = {calc._url_canonica(u) for u in (excluir or []) if u}
+    quitados_a_mano = 0
+    if fuera:
+        antes = len(anuncios)
+        anuncios = [a for a in anuncios if calc._url_canonica(a.get("url")) not in fuera]
+        quitados_a_mano = antes - len(anuncios)
     tc = await _a_pesos(anuncios)
     await _ubicar_anuncios(s, anuncios, (inicio + PRESUPUESTO_S) - time.monotonic())
     desc = calc.DESCUENTO_DEFECTO if descuento_pct is None else descuento_pct
@@ -783,6 +791,7 @@ async def estimar(s: Dict[str, Any], *, descuento_pct: Optional[float] = None, a
     r["portales"] = [{c: v.get(c) for c in ("portal", "estado", "anuncios", "paginas", "leidas", "desde_cache")}
                      | {"clave": k} for k, v in estados.items()]
     r["origen"] = origen
+    r["quitados_a_mano"] = quitados_a_mano
     r["tipo_cambio_usd"] = tc
     r["segundos"] = round(time.monotonic() - inicio, 1)
     r["comparables"] = [_publico(c) for c in r["comparables"]]
@@ -794,7 +803,7 @@ _CAMPOS_PUBLICOS = ("portal", "tambien_en", "url", "titulo", "foto_url", "precio
                     "m2_construccion", "m2_terreno", "m2_base", "recamaras", "banos", "antiguedad", "colonia",
                     "distancia_m", "misma_colonia", "precio_m2", "precio_m2_ajustado", "ajuste_tamano",
                     "ajuste_edad", "peso_pct", "precision_ubicacion", "base", "m2_mostrado",
-                    "precio_m2_mostrado")
+                    "precio_m2_mostrado", "edad_estimada")
 
 
 def _publico(c: Dict[str, Any]) -> Dict[str, Any]:
@@ -816,7 +825,8 @@ async def estimar_endpoint(body: ConsultaIn, request: Request):
     exigir_cupo(request, uid)
     s = _sujeto(body)
     try:
-        r = await asyncio.wait_for(estimar(s, descuento_pct=body.descuento_pct, actualizar=body.actualizar),
+        r = await asyncio.wait_for(estimar(s, descuento_pct=body.descuento_pct, actualizar=body.actualizar,
+                                           excluir=body.excluir[:200]),
                                    timeout=PRESUPUESTO_S + 8)
     except asyncio.TimeoutError:
         raise HTTPException(status_code=504, detail="La búsqueda tardó demasiado. Intenta de nuevo en un momento.")

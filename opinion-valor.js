@@ -15,7 +15,7 @@
     baja: ['Confianza baja', 'bk-badge--danger'], sin_datos: ['Sin datos suficientes', ''] };
   var EST_PORTAL = { ok: 'respondió', sin_anuncios: 'sin anuncios útiles', sin_paginas: 'sin resultados',
     fallo: 'no respondió', sin_tiempo: 'no alcanzó a responder', bloqueado_pruebas: 'apagado en pruebas' };
-  var S = { op: 'venta', lat: null, lng: null, ultimo: null };
+  var S = { op: 'venta', lat: null, lng: null, ultimo: null, excluir: [] };
 
   function g(id) { return document.getElementById(id); }
   function num(v) { var n = parseFloat(String(v == null ? '' : v).replace(/[^0-9.]/g, '')); return isFinite(n) && n > 0 ? n : null; }
@@ -79,7 +79,7 @@
         } catch (e) { g('f-sugs').hidden = true; }
       }, 350);
     });
-    g('ov-form').addEventListener('submit', function (e) { e.preventDefault(); calcular(false); });
+    g('ov-form').addEventListener('submit', function (e) { e.preventDefault(); S.excluir = []; calcular(false); });
   }
 
   function datos() {
@@ -100,6 +100,7 @@
   async function calcular(actualizar) {
     var body = datos();
     body.actualizar = !!actualizar;
+    body.excluir = S.excluir.slice();
     var res = g('ov-res'), btn = g('f-ir');
     btn.disabled = true;
     var t0 = Date.now(), seg = 0;
@@ -150,27 +151,37 @@
       '<div class="ov-portales">' + (r.portales || []).map(chipPortal).join('') + '</div>' +
       '<div class="ov-pie">' + limpieza + origen + ' Ya incluye ' + r.descuento_pct + ' % de descuento de negociación sobre precios de anuncio. ' +
       'Cuando un anuncio no trae m² de construcción se compara por m² de lote. ' +
+      'Si escribes la edad, se ajusta contra la edad o el estado que diga cada anuncio (si no dice, se toma como de 15 años). ' +
       'Es una opinión de valor comercial con anuncios públicos, no un avalúo.</div></div>';
-    html += '<div class="ov-sec"><h2>Comparables usados (' + r.n_comparables + ')</h2>' + tabla(r.comparables) + '</div>';
+    html += '<div class="ov-sec"><h2>Comparables usados (' + r.n_comparables + ')</h2>' +
+      '<p class="ov-sub" style="margin-bottom:var(--sp-3)">Si uno no se parece o es la misma propiedad que estás valuando, dale «Quitar» y se recalcula.' +
+      (r.quitados_a_mano ? ' Quitaste ' + r.quitados_a_mano + '. <a href="#" id="ov-reincluir">Volver a incluirlos</a>' : '') + '</p>' +
+      tabla(r.comparables, true) + '</div>';
     if (r.atipicos && r.atipicos.length) {
       html += '<div class="ov-sec"><h2>Descartados por precio fuera de rango (' + r.atipicos.length + ')</h2>' + tabla(r.atipicos) + '</div>';
     }
     g('ov-res').innerHTML = html;
+    g('ov-res').querySelectorAll('[data-quitar]').forEach(function (b) {
+      b.addEventListener('click', function () { S.excluir.push(b.getAttribute('data-quitar')); calcular(false); });
+    });
+    var reinc = g('ov-reincluir');
+    if (reinc) reinc.addEventListener('click', function (e) { e.preventDefault(); S.excluir = []; calcular(false); });
     var act = g('ov-actualizar');
     if (act) act.addEventListener('click', function (e) { e.preventDefault(); calcular(true); });
     g('ov-res').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
-  function tabla(lista) {
+  function tabla(lista, quitar) {
     if (!lista || !lista.length) return '<div class="ov-sub">Ninguno.</div>';
-    return '<table class="ov-tabla"><thead><tr><th></th><th>Anuncio</th><th class="num">Precio</th><th class="num">m²</th><th class="num">Precio/m²</th><th class="num">Distancia</th></tr></thead><tbody>' +
+    return '<table class="ov-tabla"><thead><tr><th></th><th>Anuncio</th><th class="num">Precio</th><th class="num">m²</th><th class="num">Precio/m²</th><th class="num">Distancia</th>' + (quitar ? '<th></th>' : '') + '</tr></thead><tbody>' +
       lista.map(function (c) {
         var foto = c.foto_url
           ? '<img class="ov-foto" loading="lazy" referrerpolicy="no-referrer" src="' + esc(c.foto_url) + '" alt="" onerror="this.outerHTML=\'<div class=&quot;ov-foto ov-foto--vacia&quot;>Sin foto</div>\'"/>'
           : '<div class="ov-foto ov-foto--vacia">Sin foto</div>';
         var tit = esc(c.titulo || 'Anuncio');
         var liga = c.url ? '<a href="' + esc(c.url) + '" target="_blank" rel="noopener">' + tit + '</a>' : tit;
-        var sub = esc([c.portal].concat(c.tambien_en || []).join(' · ')) + (c.colonia ? ' · ' + esc(c.colonia) : '');
+        var sub = esc([c.portal].concat(c.tambien_en || []).join(' · ')) + (c.colonia ? ' · ' + esc(c.colonia) : '') +
+          (c.edad_estimada != null ? ' · ' + (c.edad_estimada === 0 ? 'nueva' : '≈ ' + Math.round(c.edad_estimada) + ' años') : '');
         var lote = c.base === 'terreno' && S.ultimo && S.ultimo.sujeto.tipo !== 'terreno';
         var precio = dinero(c.precio) + (c.moneda && c.moneda !== 'MXN' ? ' ' + esc(c.moneda) : '');
         return '<tr><td class="ov-c-foto">' + foto + '</td>' +
@@ -178,7 +189,8 @@
           '<td class="num" data-l="Precio">' + precio + '</td>' +
           '<td class="num" data-l="Superficie">' + m2(c.m2_mostrado || c.m2_base) + (lote ? ' de lote' : '') + '</td>' +
           '<td class="num" data-l="Precio/m²">' + dinero(c.precio_m2_mostrado || c.precio_m2) + (lote ? ' de lote' : '') + '</td>' +
-          '<td class="num" data-l="Distancia">' + esc(dist(c)) + '</td></tr>';
+          '<td class="num" data-l="Distancia">' + esc(dist(c)) + '</td>' +
+          (quitar && c.url ? '<td><button type="button" class="bk-btn bk-btn--ghost bk-btn--sm" data-quitar="' + esc(c.url) + '">Quitar</button></td>' : (quitar ? '<td></td>' : '')) + '</tr>';
       }).join('') + '</tbody></table>';
   }
 
