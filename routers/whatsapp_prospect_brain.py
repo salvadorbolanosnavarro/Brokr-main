@@ -7,7 +7,6 @@ from routers.whatsapp_identidad import (
     clase_de_contacto, contexto_para_ia, es_prospecto, nombre_autopresentado, nombre_crm,
     quitar_nombre_no_confirmado, sin_ia,
 )
-from routers.whatsapp_media_storage import publicar_foto
 
 
 async def _responder_conversacion_core(item: dict, numero: dict, user_id: str, *,
@@ -22,7 +21,7 @@ async def _responder_conversacion_core(item: dict, numero: dict, user_id: str, *
                                        _wa_send_document_link, _resolver_inmueble_id,
                                        sb_post, _fecha_hora_utc_iso, _construir_ics,
                                        _wa_send_document, _alta_inmueble, log, _money,
-                                       _guardar_nota_sistema=None):
+                                       _guardar_nota_sistema=None, _abrir_tanda_alta=None):
     conv_rows = await sb_get("wa2_conversaciones", {"id": f"eq.{item['conversacion_id']}", "select": "*", "limit": "1"})
     conv = conv_rows[0] if conv_rows else {}
     contacto_rows = await sb_get("wa2_contactos", {"id": f"eq.{item['contacto_id']}", "select": "*", "limit": "1"})
@@ -334,58 +333,23 @@ async def _responder_conversacion_core(item: dict, numero: dict, user_id: str, *
                                   datos={"tipo": "whatsapp", "conversation_id": item["conversacion_id"]})
 
         elif tipo == "registrar_inmueble":
+            # Ya NO se crea nada en Mis Inmuebles desde aquí. En las cuentas con
+            # el alta automática encendida se abre la tanda del colega (se
+            # evalúa a los 15 min, completa o pidiendo lo que falta); en las
+            # demás solo se le avisa al asesor.
             datos = accion.get("datos") or {}
-            # Se recuperan las fotos que el remitente mandó EN ESTA conversación
-            # para adjuntarlas al inmueble. Los medios de WhatsApp son privados
-            # (chats de clientes), así que cada foto se COPIA al bucket público
-            # de fotos de inmuebles en vez de ligar la del chat.
-            fotos_rows = await sb_get("wa2_mensajes", {
-                "conversacion_id": f"eq.{item['conversacion_id']}", "direction": "eq.in",
-                "media_url": "not.is.null", "select": "body,media_url,media_path",
-                "order": "created_at.desc", "limit": "20"})
-            fotos_chat = [f for f in fotos_rows if (f.get("body") or "").lower().startswith("[foto")]
-            fotos_chat.reverse()
-            copias = await asyncio.gather(*(publicar_foto(f.get("media_path")) for f in fotos_chat))
-            fotos = [c for c in copias if c]
-
-            inmueble_id = await _alta_inmueble(user_id, datos, item["wa_id"], fotos)
-            if inmueble_id:
-                # Quien mandó el inmueble queda vinculado como su Propietario en
-                # el CRM (contactos_propiedades), para que al abrirlo en Mis
-                # Inmuebles se sepa de inmediato de quién es y cómo contactarlo.
-                crm_id_prop = contacto.get("contacto_crm_id")
-                if crm_id_prop:
-                    vinculo = await sb_post("contactos_propiedades", {
-                        "user_id": user_id, "contacto_id": crm_id_prop,
-                        "propiedad_id": inmueble_id, "relacion": "propietario"})
-                    if not vinculo:
-                        log.warning("No se pudo vincular al propietario %s con el inmueble %s",
-                                    crm_id_prop, inmueble_id)
-                # Al remitente NADA de promesas: un "gracias" y punto. Si se le
-                # dijera "ya quedó registrada" creería que está publicada.
-                gracias = "¡Muchas gracias!"
-                wamid3 = await _wa_send_text(numero, item["wa_id"], gracias)
-                await _guardar_mensaje(user_id, item["contacto_id"], item["conversacion_id"],
-                                       wamid3, "out", "ia", gracias)
-                await sb_patch("wa2_contactos", {"id": f"eq.{item['contacto_id']}"},
-                               {"etapa": "Propietario"})
-                etiqueta = " · ".join(x for x in [datos.get("tipo"), datos.get("colonia"),
-                                                  _money(datos.get("precio"))] if x)
-                await enviar_push(user_id, "Te mandaron un inmueble",
-                                  f"{contacto.get('nombre') or item['wa_id']}: {etiqueta or 'un inmueble'}. "
-                                  "Quedó guardado como No activo — revísalo en Mis Inmuebles.",
-                                  datos={"tipo": "whatsapp", "conversation_id": item["conversacion_id"]})
-            else:
-                await sb_patch("wa2_conversaciones", {"id": f"eq.{item['conversacion_id']}"},
-                               {"ai_enabled": False, "ia_modo": "off"})
-                if _guardar_nota_sistema:
-                    await _guardar_nota_sistema(user_id, item["contacto_id"], item["conversacion_id"],
-                        "⏸️ La IA se apagó en este chat: te mandaron un inmueble y no se pudo "
-                        "registrar. Entra a la conversación tú.")
-                await enviar_push(user_id, "No se pudo guardar un inmueble",
-                                  f"{contacto.get('nombre') or item['wa_id']} te mandó una propiedad y "
-                                  "no se pudo registrar. Entra a la conversación.",
-                                  datos={"tipo": "whatsapp", "conversation_id": item["conversacion_id"]})
+            if _abrir_tanda_alta:
+                await _abrir_tanda_alta({**item, "numero": numero})
+            gracias = "¡Muchas gracias!"
+            wamid3 = await _wa_send_text(numero, item["wa_id"], gracias)
+            await _guardar_mensaje(user_id, item["contacto_id"], item["conversacion_id"],
+                                   wamid3, "out", "ia", gracias)
+            etiqueta = " · ".join(x for x in [datos.get("tipo"), datos.get("colonia"),
+                                              _money(datos.get("precio"))] if x)
+            await enviar_push(user_id, "Te ofrecieron un inmueble por WhatsApp",
+                              f"{contacto.get('nombre') or item['wa_id']}: {etiqueta or 'un inmueble'}. "
+                              "Revisa la conversación.",
+                              datos={"tipo": "whatsapp", "conversation_id": item["conversacion_id"]})
 
         elif tipo == "pasar_a_humano":
             await sb_patch("wa2_conversaciones", {"id": f"eq.{item['conversacion_id']}"},

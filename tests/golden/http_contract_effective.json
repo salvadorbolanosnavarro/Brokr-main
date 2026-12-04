@@ -1,5 +1,5 @@
 {
-  "count": 375,
+  "count": 378,
   "operations": [
     {
       "body": false,
@@ -3536,6 +3536,39 @@
       "method": "POST",
       "params": [],
       "path": "/whatsapp2/agendar",
+      "responses": [
+        "200",
+        "422"
+      ]
+    },
+    {
+      "body": false,
+      "method": "GET",
+      "params": [],
+      "path": "/whatsapp2/alta-colegas/pendientes",
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "body": false,
+      "method": "POST",
+      "params": [
+        "path:borrador_id!"
+      ],
+      "path": "/whatsapp2/alta-colegas/{borrador_id}/crear",
+      "responses": [
+        "200",
+        "422"
+      ]
+    },
+    {
+      "body": false,
+      "method": "POST",
+      "params": [
+        "path:borrador_id!"
+      ],
+      "path": "/whatsapp2/alta-colegas/{borrador_id}/descartar",
       "responses": [
         "200",
         "422"
