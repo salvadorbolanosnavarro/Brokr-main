@@ -173,6 +173,17 @@ def base_comparable(sujeto: Dict[str, Any], c: Dict[str, Any]) -> Optional[Tuple
     return None
 
 
+# Remates bancarios, cesiones de derechos y litigios se anuncian a una
+# fracción del valor de mercado: no son comparables de una venta normal.
+_REMATE = re.compile(
+    r"\b(remates?|rematamos|cesion(es)? de derechos?|adjudicad[ao]s?|recuperacion (bancaria|hipotecaria)|"
+    r"litigio(so)?s?|juicio hipotecario|subasta|cartera vencida|derechos litigiosos|recuperacion de cartera)\b")
+
+
+def es_remate(c: Dict[str, Any]) -> bool:
+    return bool(_REMATE.search(normalizar(f'{c.get("titulo") or ""} {c.get("descripcion") or ""}')))
+
+
 # ── 1. Limpieza ────────────────────────────────────────────────────────────
 
 def limpiar(sujeto: Dict[str, Any], anuncios: Iterable[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], Dict[str, int]]:
@@ -180,11 +191,15 @@ def limpiar(sujeto: Dict[str, Any], anuncios: Iterable[Dict[str, Any]]) -> Tuple
     de tamaño parecido. Devuelve también cuántos se fueron por cada motivo."""
     tipo, op = sujeto["tipo"], sujeto["operacion"]
     s_area = superficie(sujeto, tipo)
-    motivos = {"otro_tipo_u_operacion": 0, "sin_precio": 0, "sin_m2": 0, "tamano": 0, "precio_imposible": 0}
+    motivos = {"otro_tipo_u_operacion": 0, "remate": 0, "sin_precio": 0, "sin_m2": 0, "tamano": 0,
+               "precio_imposible": 0}
     salida = []
     for a in anuncios:
         if a.get("tipo") != tipo or a.get("operacion") != op:
             motivos["otro_tipo_u_operacion"] += 1
+            continue
+        if es_remate(a):
+            motivos["remate"] += 1
             continue
         precio = numero(a["precio_mxn"]) if "precio_mxn" in a else numero(a.get("precio"))
         if not precio:

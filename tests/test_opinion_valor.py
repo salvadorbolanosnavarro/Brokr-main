@@ -306,3 +306,14 @@ class TarjetasTests(unittest.TestCase):
         self.assertEqual(c["precision_ubicacion"], "exacta")
         self.assertAlmostEqual(c["lng"], -101.1673128)
         self.assertEqual(c["colonia"], "Altozano")
+
+
+class RemateTests(unittest.TestCase):
+    def test_remates_y_cesiones_no_son_comparables(self):
+        lista = [anuncio(4_000_000 + i * 20_000, 200, url=f"https://x.mx/{i}") for i in range(9)] + [
+            anuncio(520_000, 199, url="https://x.mx/r1", titulo="Casa remate bancario"),
+            anuncio(900_000, 200, url="https://x.mx/r2", descripcion="Se vende por cesión de derechos, solo contado"),
+        ]
+        r = calc.calcular(SUJETO, lista)
+        self.assertEqual(r["conteo"]["descartados"]["remate"], 2)
+        self.assertEqual(r["n_comparables"], 9)

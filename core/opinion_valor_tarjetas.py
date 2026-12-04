@@ -114,6 +114,7 @@ def navent(html: str, base: str) -> List[Dict[str, Any]]:
         a["ubicacion"] = ", ".join(p for p in partes if p)
         desc = _uno(card, './/*[@data-qa="POSTING_CARD_DESCRIPTION"]')
         a["titulo"] = (_texto(desc)[:120] if desc is not None else "") or (partes[0] if partes else "")
+        a["descripcion"] = (_texto(desc) if desc is not None else "")[:600]
         img = _uno(card, './/img')
         if img is not None:
             src = img.get("src") or img.get("data-src") or ""
@@ -138,7 +139,8 @@ def lamudi(html: str, base: str) -> List[Dict[str, Any]]:
         moneda, precio = _moneda_precio(slot("price"))
         if not precio:
             continue
-        a: Dict[str, Any] = {"precio": precio, "moneda": moneda, "titulo": slot("title"), "ubicacion": slot("address")}
+        a: Dict[str, Any] = {"precio": precio, "moneda": moneda, "titulo": slot("title"), "ubicacion": slot("address"),
+                             "descripcion": f'{slot("tags")} {slot("description")}'.strip()[:600]}
         for am in s.xpath('.//*[@data-test]'):
             dt = am.get("data-test") or ""
             v = am.get("value") or _texto(am)

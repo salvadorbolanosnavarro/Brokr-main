@@ -53,11 +53,15 @@ PRESUPUESTO_S = 50.0          # reloj total de la búsqueda (la respuesta < 60 s
 LIMITE_BUSQUEDA_S = 9.0       # buscador web
 RESERVA_UBICAR_S = 5.0        # geocodificar colonias de los anuncios
 CACHE_DIAS = 7
-CACHE_ESTADO = "opinion_valor_v1"
+CACHE_ESTADO = "opinion_valor_v2"
 MAX_PAGINAS_ZONA = 2          # por portal
 MAX_PAGINAS_MUNICIPIO = 1     # por portal
-FIRECRAWL_SIMULTANEAS = 12
+FIRECRAWL_SIMULTANEAS = 5
 APIFY_ACTOR = "azzouzana~inmuebles24-scraper-pro-by-search-url"
+# Apagado: la cuenta de Apify es gratuita (5 corridas al día y 5 anuncios por
+# corrida). Firecrawl ya lee 30 anuncios por página de Inmuebles24. Con un
+# plan de pago de Apify basta con poner esto en True.
+USAR_APIFY = False
 APIFY_MAX_ANUNCIOS = 40
 TIPO_CAMBIO_RESPALDO = 18.0
 
@@ -348,7 +352,7 @@ def _anuncios_de_texto(texto: str, url: str, portal: str, nivel: str, s: Dict[st
     return salida
 
 
-PAGINA_CACHE_ESTADO = "opinion_valor_pagina_v2"
+PAGINA_CACHE_ESTADO = "opinion_valor_pagina_v3"
 FIRECRAWL_TIMEOUT_S = 32.0
 # Portales cuyas tarjetas se leen del HTML sin IA (core/opinion_valor_tarjetas.py).
 PORTALES_CON_TARJETAS = {"inmuebles24", "vivanuncios", "lamudi"}
@@ -379,13 +383,17 @@ async def _leer_firecrawl(url: str, sem: asyncio.Semaphore, portal: str = "", ti
     payload = {"url": url, "formats": formatos, "onlyMainContent": False, "proxy": "auto",
                "timeout": int(FIRECRAWL_TIMEOUT_S * 1000), "location": {"country": "MX", "languages": ["es-MX"]}}
     async with sem:
-        try:
-            async with httpx.AsyncClient(timeout=FIRECRAWL_TIMEOUT_S + 5) as client:
-                r = await client.post(avm.FIRECRAWL_SCRAPE_URL, json=payload,
-                                      headers={"Authorization": f"Bearer {avm.FIRECRAWL_API_KEY}",
-                                               "Content-Type": "application/json"})
-        except httpx.HTTPError as exc:
-            return {"ok": False, "error": type(exc).__name__}
+        for intento in range(3):
+            try:
+                async with httpx.AsyncClient(timeout=FIRECRAWL_TIMEOUT_S + 5) as client:
+                    r = await client.post(avm.FIRECRAWL_SCRAPE_URL, json=payload,
+                                          headers={"Authorization": f"Bearer {avm.FIRECRAWL_API_KEY}",
+                                                   "Content-Type": "application/json"})
+            except httpx.HTTPError as exc:
+                return {"ok": False, "error": type(exc).__name__}
+            if r.status_code != 429:
+                break
+            await asyncio.sleep(2 + 2 * intento)   # Firecrawl: demasiadas a la vez
     if r.status_code != 200:
         return {"ok": False, "error": f"http_{r.status_code}"}
     try:
@@ -438,6 +446,7 @@ def _anuncios_firecrawl(r: Dict[str, Any], url: str, portal: str, nivel: str, s:
         vistos.add(clave)
         c["portal_clave"] = portal
         c["nivel"] = nivel
+        c["descripcion"] = str(a.get("descripcion") or "")[:600] or None
         c["foto_url"] = c.get("foto_url") or (a.get("foto_url") if str(a.get("foto_url", "")).startswith("http") else None)
         if isinstance(a.get("lat"), (int, float)) and isinstance(a.get("lng"), (int, float)):
             c["lat"], c["lng"] = float(a["lat"]), float(a["lng"])
@@ -551,7 +560,7 @@ async def buscar_en_vivo(s: Dict[str, Any], fin: float) -> Tuple[List[Dict[str, 
                 estados[clave]["estado"] = "bloqueado_pruebas"
                 continue
             estados[clave]["paginas"] += 1
-            if clave == "inmuebles24" and settings.apify_api_key and _es_busqueda_i24(url):
+            if USAR_APIFY and clave == "inmuebles24" and settings.apify_api_key and _es_busqueda_i24(url):
                 tareas.append((clave, nivel, url, "apify", asyncio.create_task(_leer_apify(url, restante(), s, nivel))))
             tareas.append((clave, nivel, url, "firecrawl",
                            asyncio.create_task(_leer_firecrawl(url, sem, clave, s["tipo"]))))
@@ -663,7 +672,7 @@ async def _leer_cache(s: Dict[str, Any]) -> Optional[Dict[str, Any]]:
 async def _guardar_cache(s: Dict[str, Any], anuncios: List[Dict[str, Any]], estados: Dict[str, Any]) -> None:
     campos = ("portal", "portal_clave", "nivel", "url", "titulo", "tipo", "operacion", "precio", "moneda",
               "m2_construccion", "m2_terreno", "recamaras", "banos", "estacionamientos", "antiguedad", "colonia",
-              "foto_url", "lat", "lng", "precision_ubicacion")
+              "foto_url", "lat", "lng", "precision_ubicacion", "descripcion")
     datos = {"anuncios": [{k: a.get(k) for k in campos} for a in anuncios], "portales": estados}
     try:
         await upsert_rows("avm_scrape_cache", {
@@ -798,7 +807,7 @@ async def estimar_endpoint(body: ConsultaIn, request: Request):
 # Corre una sola vez por ID al arrancar en staging y deja el resultado en los
 # logs y en avm_scrape_cache. Sirve para validar las 7 ciudades sin sesión.
 
-PRUEBA_ID = "2026-12-04d"
+PRUEBA_ID = "2026-12-04e"
 PRUEBA_CASOS = (
     {"colonia": "Chapultepec Norte", "municipio": "Morelia", "estado": "Michoacán", "tipo": "casa",
      "operacion": "venta", "m2_construccion": 200, "m2_terreno": 180, "recamaras": 3, "banos": 3, "edad": 20},
