@@ -40,7 +40,7 @@ from core import acm_mercado as mercado
 from core import opinion_valor as calc
 from core.cache import cache_get, cache_set
 from core.config import settings
-from core.database import get_rows, upsert_rows
+from core.database import get_rows, post_rows, upsert_rows
 from core.side_effects import is_staging, market_read_blocked
 from core.subscriptions import require_paid_feature_access
 from limites import exigir_cupo
@@ -55,7 +55,7 @@ CACHE_DIAS = 7
 CACHE_ESTADO = "opinion_valor_v1"
 MAX_PAGINAS_ZONA = 2          # por portal
 MAX_PAGINAS_MUNICIPIO = 1     # por portal
-FIRECRAWL_SIMULTANEAS = 8
+FIRECRAWL_SIMULTANEAS = 12
 APIFY_ACTOR = "azzouzana~inmuebles24-scraper-pro-by-search-url"
 APIFY_MAX_ANUNCIOS = 40
 TIPO_CAMBIO_RESPALDO = 18.0
@@ -246,56 +246,85 @@ def _del_portal(url: str, dominio: str) -> bool:
     return host == dominio or host.endswith("." + dominio) or (dominio.startswith("inmuebles.") and host.endswith("mercadolibre.com.mx"))
 
 
-def _urls_respaldo(s: Dict[str, Any]) -> Dict[str, str]:
-    """Página de resultados del municipio armada a mano, para el portal al
-    que el buscador no le encontró nada."""
+_VIVA = {  # (slug, categoría) de Vivanuncios
+    ("casa", "venta"): ("casas-en-venta", 1293), ("departamento", "venta"): ("departamentos-en-venta", 1294),
+    ("terreno", "venta"): ("venta-terrenos", 31), ("local", "venta"): ("venta-locales-comerciales", 1112),
+    ("casa", "renta"): ("casas-en-renta", 1299), ("departamento", "renta"): ("departamentos-en-renta", 1300),
+    ("local", "renta"): ("renta-locales-comerciales", 1276),
+}
+# Mercado Libre y Lamudi llaman «Distrito Federal» a la Ciudad de México.
+_ESTADO_PORTAL = {"ciudad de mexico": "distrito-federal", "cdmx": "distrito-federal", "df": "distrito-federal",
+                  "distrito federal": "distrito-federal"}
+
+
+def urls_de_resultados(s: Dict[str, Any]) -> Dict[str, List[Tuple[str, str]]]:
+    """Páginas de resultados de cada portal, armadas con el formato de liga
+    de cada uno (verificado en los sitios): una de la colonia y una del
+    municipio. Cada página trae de 20 a 30 anuncios."""
     t, op = s["tipo"], s["operacion"]
-    mun, edo = _slug(s["municipio"]), _slug(s["estado"])
+    col, mun = _slug(s.get("colonia") or ""), _slug(s["municipio"])
+    edo = _ESTADO_PORTAL.get(calc.normalizar(s["estado"]), _slug(s["estado"]))
     op_en = "for-sale" if op == "venta" else "for-rent"
-    return {
-        "inmuebles24": f"https://www.inmuebles24.com/{_SLUG_I24[t]}-en-{op}-en-{mun}.html",
-        "lamudi": f"https://www.lamudi.com.mx/{edo}/{mun}/{_SLUG_LAMUDI[t]}/{op_en}/",
-        "propiedades": f"https://propiedades.com/{mun}/{_SLUG_PROP[t]}-{op}",
-        "mercadolibre": f"https://inmuebles.mercadolibre.com.mx/{_SLUG_ML[t]}/{op}/{edo}/{mun}/",
-    }
+    out: Dict[str, List[Tuple[str, str]]] = {k: [] for k, _, _ in PORTALES}
+
+    def agrega(portal: str, zona: Optional[str], municipio: str) -> None:
+        if zona and col:
+            out[portal].append((zona, "zona"))
+        out[portal].append((municipio, "municipio"))
+
+    i24 = f"{_SLUG_I24[t]}-en-{op}-en"
+    agrega("inmuebles24", f"https://www.inmuebles24.com/{i24}-{col}.html",
+           f"https://www.inmuebles24.com/{i24}-{mun}.html")
+    viva = _VIVA.get((t, op))
+    if viva:
+        agrega("vivanuncios", f"https://www.vivanuncios.com.mx/s-{viva[0]}/{col}-{mun}/v1c{viva[1]}q0p1",
+               f"https://www.vivanuncios.com.mx/s-{viva[0]}/{mun}/v1c{viva[1]}q0p1")
+    lam = f"{_SLUG_LAMUDI[t]}/{op_en}/"
+    agrega("lamudi", f"https://www.lamudi.com.mx/{edo}/{mun}/{col}/{lam}", f"https://www.lamudi.com.mx/{edo}/{mun}/{lam}")
+    agrega("propiedades", f"https://propiedades.com/{col}-{mun}/{_SLUG_PROP[t]}-{op}",
+           f"https://propiedades.com/{mun}/{_SLUG_PROP[t]}-{op}")
+    ml = f"https://inmuebles.mercadolibre.com.mx/{_SLUG_ML[t]}/{op}/{edo}/{mun}/"
+    agrega("mercadolibre", f"{ml}{col}/", ml)
+    return out
 
 
 async def _paginas_por_portal(s: Dict[str, Any]) -> Dict[str, List[Tuple[str, str]]]:
-    """{portal: [(url, nivel)]} con nivel 'zona' o 'municipio'."""
+    """{portal: [(url, nivel)]}. Base: las páginas de resultados armadas;
+    el buscador web agrega EasyBroker (no tiene liga de búsqueda pública) y
+    una página extra por portal cuando encuentra una de la colonia."""
+    salida = urls_de_resultados(s)
     tipo_p = _TIPO_PLURAL[s["tipo"]]
-    op_t = f"en {s['operacion']}"
-    lugar_zona = f'"{s["colonia"]}" {s["municipio"]}' if s["colonia"] else f'{s["municipio"]} {s["estado"]}'
-    trabajos = []
-    for clave, _, dominio in PORTALES:
-        trabajos.append((clave, "zona", f"{tipo_p} {op_t} {lugar_zona} site:{dominio}"))
-        trabajos.append((clave, "municipio", f"{tipo_p} {op_t} {s['municipio']} {s['estado']} site:{dominio}"))
+    lugar = f'"{s["colonia"]}" {s["municipio"]}' if s["colonia"] else f'{s["municipio"]} {s["estado"]}'
+    trabajos = [(clave, f"{tipo_p} en {s['operacion']} {lugar} site:{dominio}") for clave, _, dominio in PORTALES]
     dominios = {k: d for k, _, d in PORTALES}
-    salida: Dict[str, List[Tuple[str, str]]] = {k: [] for k, _, _ in PORTALES}
     async with httpx.AsyncClient(timeout=LIMITE_BUSQUEDA_S, follow_redirects=True) as client:
         try:
             resultados = await asyncio.wait_for(
-                asyncio.gather(*[_buscar_web(client, q) for _, _, q in trabajos], return_exceptions=True),
+                asyncio.gather(*[_buscar_web(client, q) for _, q in trabajos], return_exceptions=True),
                 timeout=LIMITE_BUSQUEDA_S + 1)
         except asyncio.TimeoutError:
             resultados = [[] for _ in trabajos]
-    vistos = set()
-    for (clave, nivel, _), lote in zip(trabajos, resultados):
-        tope = MAX_PAGINAS_ZONA if nivel == "zona" else MAX_PAGINAS_MUNICIPIO
-        n = 0
+    vistos = {mercado.url_canonica(u) for lista in salida.values() for u, _ in lista}
+    for (clave, _), lote in zip(trabajos, resultados):
+        tope = 2 if clave == "easybroker" else 1
         for item in lote if isinstance(lote, list) else []:
             url = str(item.get("url") or "")
             canon = mercado.url_canonica(url)
             if not canon or canon in vistos or not _del_portal(url, dominios[clave]):
                 continue
+            if clave != "easybroker" and not _es_listado(url):
+                continue  # un anuncio suelto rinde 1 comparable; una página de resultados, 20-30
             vistos.add(canon)
-            salida[clave].append((url, nivel))
-            n += 1
-            if n >= tope:
+            salida[clave].append((url, "zona"))
+            tope -= 1
+            if tope <= 0:
                 break
-    for clave, url in _urls_respaldo(s).items():
-        if not any(nivel == "municipio" for _, nivel in salida[clave]):
-            salida[clave].append((url, "municipio"))
     return salida
+
+
+def _es_listado(url: str) -> bool:
+    u = url.lower()
+    return not any(p in u for p in ("/propiedades/clasificado/", "/detalle/", "/inmueble/", "/mlm-", "/a-", "-mlm"))
 
 
 # ── Lectura de páginas ─────────────────────────────────────────────────────
@@ -355,7 +384,9 @@ def _anuncio_apify(item: Dict[str, Any], s: Dict[str, Any]) -> Optional[Dict[str
         if isinstance(v, (int, float)) and v > 0 and ("total" in kl and ("area" in kl or "superficie" in kl or "surface" in kl)):
             m2t = float(v)
     if not m2c and not m2t and m2s:
-        if tipo == "terreno":
+        # Inmuebles24 pone en el título la superficie total (el lote) en
+        # casas y terrenos; en departamentos y locales es la construida.
+        if tipo in ("terreno", "casa"):
             m2t = m2s[0]
         else:
             m2c = m2s[0]
@@ -387,7 +418,7 @@ def _es_busqueda_i24(url: str) -> bool:
     return "inmuebles24.com" in u and "/propiedades/" not in u and u.split("?")[0].endswith(".html")
 
 
-async def _leer_apify(url: str, limite_s: float, s: Dict[str, Any]) -> Dict[str, Any]:
+async def _leer_apify(url: str, limite_s: float, s: Dict[str, Any], nivel: str = "zona") -> Dict[str, Any]:
     if not settings.apify_api_key:
         return {"ok": False, "error": "sin_llave"}
     espera = int(max(10, min(45, limite_s - 2)))
@@ -409,7 +440,9 @@ async def _leer_apify(url: str, limite_s: float, s: Dict[str, Any]) -> Dict[str,
     except ValueError:
         return {"ok": False, "error": "respuesta_invalida"}
     anuncios = [a for a in (_anuncio_apify(f, s) for f in filas if isinstance(f, dict)) if a]
-    return {"ok": True, "anuncios": anuncios}
+    for a in anuncios:
+        a["nivel"] = nivel
+    return {"ok": True, "anuncios": anuncios, "filas": len(filas) if isinstance(filas, list) else 0}
 
 
 async def buscar_en_vivo(s: Dict[str, Any], fin: float) -> Tuple[List[Dict[str, Any]], Dict[str, Dict[str, Any]]]:
@@ -423,16 +456,14 @@ async def buscar_en_vivo(s: Dict[str, Any], fin: float) -> Tuple[List[Dict[str, 
     def restante() -> float:
         return fin - time.monotonic()
 
-    apify_usado = False
     for clave, lista in paginas.items():
         for url, nivel in lista:
             if market_read_blocked(url):
                 estados[clave]["estado"] = "bloqueado_pruebas"
                 continue
             estados[clave]["paginas"] += 1
-            if clave == "inmuebles24" and not apify_usado and settings.apify_api_key and _es_busqueda_i24(url):
-                apify_usado = True
-                tareas.append((clave, nivel, url, "apify", asyncio.create_task(_leer_apify(url, restante(), s))))
+            if clave == "inmuebles24" and settings.apify_api_key and _es_busqueda_i24(url):
+                tareas.append((clave, nivel, url, "apify", asyncio.create_task(_leer_apify(url, restante(), s, nivel))))
             tareas.append((clave, nivel, url, "firecrawl", asyncio.create_task(_leer_firecrawl(url, sem))))
 
     if tareas:
@@ -450,18 +481,24 @@ async def buscar_en_vivo(s: Dict[str, Any], fin: float) -> Tuple[List[Dict[str, 
         except Exception as exc:  # pragma: no cover - defensivo
             r = {"ok": False, "error": type(exc).__name__}
         if not r.get("ok"):
-            e.setdefault("errores", []).append(f"{via}:{r.get('error')}")
+            e.setdefault("errores", []).append(f"{via}:{r.get('error')}:{url[:90]}")
             continue
         e["leidas"] = e.get("leidas", 0) + 1
         if r.get("cache"):
             e["desde_cache"] = e.get("desde_cache", 0) + 1
+        texto = r.get("page_text") or ""
         if via == "apify":
             lote = r.get("anuncios") or []
-            e["apify"] = len(lote)
+            e["apify"] = e.get("apify", 0) + len(lote)
         else:
-            lote = _anuncios_de_texto(r.get("page_text") or "", url, clave, nivel, s)
+            lote = _anuncios_de_texto(texto, url, clave, nivel, s)
         anuncios.extend(lote)
         e["anuncios"] += len(lote)
+        e.setdefault("detalle", []).append({
+            "url": url[:160], "via": via, "n": len(lote), "filas": r.get("filas"),
+            "bloque": "ANUNCIOS ESTRUCTURADOS" in texto, "largo": len(texto),
+            "muestra": (texto.split("\n")[1][:220] if "ANUNCIOS ESTRUCTURADOS" in texto and "\n" in texto else texto[:160]),
+        })
     for e in estados.values():
         if e["estado"] == "bloqueado_pruebas":
             continue
@@ -624,7 +661,9 @@ async def estimar(s: Dict[str, Any], *, descuento_pct: Optional[float] = None, a
     r = calc.calcular(s, anuncios, desc)
     r["sujeto"] = {k: s.get(k) for k in ("direccion", "colonia", "municipio", "estado", "tipo", "operacion",
                                          "m2_construccion", "m2_terreno", "recamaras", "banos", "edad", "lat", "lng")}
-    r["portales"] = [dict(v, clave=k) for k, v in estados.items()]
+    r["diagnostico"] = {k: {c: v.get(c) for c in ("detalle", "errores") if v.get(c)} for k, v in estados.items()}
+    r["portales"] = [{c: v.get(c) for c in ("portal", "estado", "anuncios", "paginas", "leidas", "desde_cache")}
+                     | {"clave": k} for k, v in estados.items()]
     r["origen"] = origen
     r["tipo_cambio_usd"] = tc
     r["segundos"] = round(time.monotonic() - inicio, 1)
@@ -636,12 +675,13 @@ async def estimar(s: Dict[str, Any], *, descuento_pct: Optional[float] = None, a
 _CAMPOS_PUBLICOS = ("portal", "tambien_en", "url", "titulo", "foto_url", "precio", "moneda", "precio_mxn",
                     "m2_construccion", "m2_terreno", "m2_base", "recamaras", "banos", "antiguedad", "colonia",
                     "distancia_m", "misma_colonia", "precio_m2", "precio_m2_ajustado", "ajuste_tamano",
-                    "ajuste_edad", "peso_pct", "precision_ubicacion")
+                    "ajuste_edad", "peso_pct", "precision_ubicacion", "base", "m2_mostrado",
+                    "precio_m2_mostrado")
 
 
 def _publico(c: Dict[str, Any]) -> Dict[str, Any]:
     out = {k: c.get(k) for k in _CAMPOS_PUBLICOS if c.get(k) is not None}
-    for k in ("precio_m2", "precio_m2_ajustado", "precio_mxn"):
+    for k in ("precio_m2", "precio_m2_ajustado", "precio_mxn", "precio_m2_mostrado"):
         if k in out:
             out[k] = round(out[k])
     return out
@@ -657,6 +697,7 @@ async def estimar_endpoint(body: ConsultaIn, request: Request):
                                    timeout=PRESUPUESTO_S + 8)
     except asyncio.TimeoutError:
         raise HTTPException(status_code=504, detail="La búsqueda tardó demasiado. Intenta de nuevo en un momento.")
+    r.pop("diagnostico", None)
     log.info("[opinion-valor] %s/%s %s %s: %s comparables (%s), %ss, cache=%s",
              s["colonia"], s["municipio"], s["tipo"], s["operacion"], r["n_comparables"], r["anillo"],
              r["segundos"], r["origen"]["cache"])
@@ -667,7 +708,7 @@ async def estimar_endpoint(body: ConsultaIn, request: Request):
 # Corre una sola vez por ID al arrancar en staging y deja el resultado en los
 # logs y en avm_scrape_cache. Sirve para validar las 7 ciudades sin sesión.
 
-PRUEBA_ID = "2026-12-04a"
+PRUEBA_ID = "2026-12-04b"
 PRUEBA_CASOS = (
     {"colonia": "Chapultepec Norte", "municipio": "Morelia", "estado": "Michoacán", "tipo": "casa",
      "operacion": "venta", "m2_construccion": 200, "m2_terreno": 180, "recamaras": 3, "banos": 3, "edad": 20},
@@ -688,12 +729,17 @@ PRUEBA_CASOS = (
 
 async def correr_prueba() -> Dict[str, Any]:
     marca = f"opinion-valor://prueba/{PRUEBA_ID}"
+    # Se aparta la marca ANTES de correr: con varias réplicas sólo una gana.
     try:
-        hecha = await get_rows("avm_scrape_cache", {"url": f"eq.{marca}", "select": "url", "limit": "1"})
-    except Exception:
-        hecha = []
-    if hecha:
-        return {"omitida": True}
+        await post_rows("avm_scrape_cache", {
+            "url": marca, "host": "opinion-valor", "fetch_status": "prueba_en_curso", "page_text": "[]",
+        }, prefer="return=minimal")
+    except httpx.HTTPStatusError as exc:
+        if exc.response.status_code == 409:   # otra réplica ya la está corriendo
+            return {"omitida": True}
+        log.warning("[opinion-valor][prueba] sin marca (%s); corre igual", exc.response.status_code)
+    except Exception as exc:
+        log.warning("[opinion-valor][prueba] sin marca (%s); corre igual", exc)
     resumen = []
     for caso in PRUEBA_CASOS:
         try:
@@ -706,7 +752,10 @@ async def correr_prueba() -> Dict[str, Any]:
                 "precio_m2": r["precio_m2"],
                 "portales": {p["clave"]: f"{p['estado']}:{p['anuncios']}" for p in r["portales"]},
                 "ligas": [c.get("url") for c in r["comparables"][:3]],
+                "descartados": r["conteo"],
             }
+            log.warning("[opinion-valor][diagnostico] %s %s", fila["caso"],
+                        json.dumps(r.get("diagnostico"), ensure_ascii=False, default=str)[:6000])
         except Exception as exc:
             fila = {"caso": f"{caso['colonia']}, {caso['municipio']}", "error": f"{type(exc).__name__}: {exc}"[:300]}
         resumen.append(fila)

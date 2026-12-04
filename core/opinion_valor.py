@@ -150,6 +150,29 @@ def redondear(valor: Optional[float], operacion: str) -> Optional[float]:
     return round(valor / paso) * paso
 
 
+def base_comparable(sujeto: Dict[str, Any], c: Dict[str, Any]) -> Optional[Tuple[float, float, float, str]]:
+    """(m² equivalentes para el cálculo, m² del anuncio con que se mide el
+    tamaño, m² del sujeto en esa misma medida, "construccion"|"terreno").
+
+    Muchos portales sólo muestran el lote en la lista de casas. Si la casa
+    no trae m² de construcción pero sí de lote, y el sujeto tiene ambos, se
+    compara por lote: sus m² equivalentes de construcción salen de la misma
+    proporción construcción/lote del sujeto (es lo mismo que valuar por
+    precio de m² de lote)."""
+    tipo = sujeto["tipo"]
+    s_area = superficie(sujeto, tipo)
+    if not s_area:
+        return None
+    area = superficie(c, tipo)
+    if area:
+        return area, area, s_area, ("terreno" if tipo == "terreno" else "construccion")
+    if tipo in ("casa", "local"):
+        s_m2t, c_m2t = numero(sujeto.get("m2_terreno")), numero(c.get("m2_terreno"))
+        if s_m2t and c_m2t:
+            return c_m2t * s_area / s_m2t, c_m2t, s_m2t, "terreno"
+    return None
+
+
 # ── 1. Limpieza ────────────────────────────────────────────────────────────
 
 def limpiar(sujeto: Dict[str, Any], anuncios: Iterable[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], Dict[str, int]]:
@@ -167,11 +190,12 @@ def limpiar(sujeto: Dict[str, Any], anuncios: Iterable[Dict[str, Any]]) -> Tuple
         if not precio:
             motivos["sin_precio"] += 1
             continue
-        area = superficie(a, tipo)
-        if not area:
+        base = base_comparable(sujeto, a)
+        if not base:
             motivos["sin_m2"] += 1
             continue
-        if s_area and abs(area / s_area - 1) > TOLERANCIA_TAMANO:
+        area, area_vs, area_suj, tipo_base = base
+        if abs(area_vs / area_suj - 1) > TOLERANCIA_TAMANO:
             motivos["tamano"] += 1
             continue
         ppm2 = precio / area
@@ -181,7 +205,10 @@ def limpiar(sujeto: Dict[str, Any], anuncios: Iterable[Dict[str, Any]]) -> Tuple
         c = dict(a)
         c["precio_mxn"] = precio
         c["m2_base"] = area
+        c["base"] = tipo_base
+        c["m2_mostrado"] = area_vs
         c["precio_m2"] = ppm2
+        c["precio_m2_mostrado"] = precio / area_vs
         salida.append(c)
     return salida, motivos
 
