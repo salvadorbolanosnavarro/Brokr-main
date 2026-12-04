@@ -149,6 +149,9 @@ def build(output):
     allowed_changes.update({'routers/whatsapp_herramientas.py','routers/whatsapp_ia_propia.py',
         'routers/whatsapp_brain.py','routers/whatsapp_prospect_brain.py','routers/whatsapp_test_property.py',
         'whatsapp.py','tests/test_whatsapp_herramientas.py'})
+    # Recepción searches EasyBroker live when the organization connected it (backend only).
+    allowed_changes.update({'routers/whatsapp_herramientas_eb.py','routers/whatsapp_brain.py','whatsapp.py',
+        'tests/test_whatsapp_herramientas.py'})
     changed=set(git('diff','--name-only',BASE_REF,'HEAD').decode().splitlines())
     # Backend-only API, MCP and Zapier app of Cecil (cecil_api/, zapier/cecil/,
     # their tests, SQL and the api.cecilapp.co Worker): never part of the artifact.
