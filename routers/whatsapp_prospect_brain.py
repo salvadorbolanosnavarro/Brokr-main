@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from routers.whatsapp_cambios_ia import registrar_cambio_ia
+from routers.whatsapp_contexto import historial_previo
 from routers.whatsapp_identidad import (
     clase_de_contacto, contexto_para_ia, es_prospecto, nombre_autopresentado, nombre_crm,
     quitar_nombre_no_confirmado, sin_ia,
@@ -137,6 +138,20 @@ async def _responder_conversacion_core(item: dict, numero: dict, user_id: str, *
         f"{(' en ' + agente['zona']) if agente['zona'] else ''}. "
         "Si no sabes por qué propiedad escribe, pregúntale qué busca.")
     contexto = contexto + "\n" + contexto_para_ia(contacto, fila_crm)
+    # Lo que ya platicaban antes de conectar el número a Broquer (Meta lo
+    # manda al conectar): sin esto la IA trata como desconocido a un cliente
+    # de meses.
+    try:
+        contexto = contexto + "\n" + await historial_previo(numero["id"], item["wa_id"], sb_get=sb_get)
+    except Exception as e:
+        log.warning("No se pudo leer el historial previo: %s", e)
+    if item.get("cita_invisible"):
+        # Contestó a algo del asesor que Broquer no puede ver (grupo, estado):
+        # la IA solo pregunta de qué se trata y el asesor se entera ya.
+        await enviar_push(user_id, f"{contacto.get('nombre') or item['wa_id']} respondió a una publicación tuya",
+                          "Contestó a algo que publicaste (en un grupo o tu estado) y Broquer no puede ver "
+                          f"cuál fue. Revisa el chat: {item['texto'][:80]}",
+                          datos={"tipo": "whatsapp", "conversation_id": item["conversacion_id"]})
 
     resultado = await recepcion2_responde(history, contexto, agente, entren, user_id=user_id)
 
