@@ -43,6 +43,7 @@ from core.cache import cache_get, cache_set
 from core.config import settings
 from core.database import get_rows, post_rows, upsert_rows
 from core.side_effects import is_staging, market_read_blocked
+from core.auth import require_user_id
 from core.subscriptions import require_paid_feature_access
 from limites import exigir_cupo
 
@@ -806,7 +807,12 @@ def _publico(c: Dict[str, Any]) -> Dict[str, Any]:
 
 @router.post("/estimar")
 async def estimar_endpoint(body: ConsultaIn, request: Request):
-    uid = await require_paid_feature_access(request)
+    # En staging basta con haber iniciado sesión (las cuentas de prueba no
+    # tienen suscripción); en producción es función de Broquer Max.
+    if is_staging():
+        uid = await require_user_id(request, detail="Inicia sesión para continuar.")
+    else:
+        uid = await require_paid_feature_access(request)
     exigir_cupo(request, uid)
     s = _sujeto(body)
     try:
