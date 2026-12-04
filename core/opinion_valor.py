@@ -295,6 +295,22 @@ def deduplicar(comps: List[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], int]:
     return salida, quitados
 
 
+# Piso y techo contra todo lo leído del municipio: los remates suelen venir
+# en racimo en una colonia (el IQR de esa colonia no los ve) pero quedan muy
+# por debajo del precio por m² típico de la ciudad.
+PISO_MERCADO = 0.35
+TECHO_MERCADO = 3.0
+
+
+def filtrar_fuera_de_mercado(comps: List[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+    if len(comps) < MIN_COMPARABLES:
+        return comps, []
+    ref = percentil_ponderado([(c["precio_m2"], 1.0) for c in comps], 0.5)
+    dentro = [c for c in comps if PISO_MERCADO * ref <= c["precio_m2"] <= TECHO_MERCADO * ref]
+    fuera = [c for c in comps if not (PISO_MERCADO * ref <= c["precio_m2"] <= TECHO_MERCADO * ref)]
+    return dentro, fuera
+
+
 # ── 3. Zona ────────────────────────────────────────────────────────────────
 
 def misma_colonia(sujeto: Dict[str, Any], c: Dict[str, Any]) -> bool:
@@ -403,6 +419,7 @@ def calcular(sujeto: Dict[str, Any], anuncios: List[Dict[str, Any]],
     s_area = superficie(sujeto, tipo)
     limpios, motivos = limpiar(sujeto, anuncios)
     unicos, duplicados = deduplicar(limpios)
+    unicos, fuera_mercado = filtrar_fuera_de_mercado(unicos)
     ubicar(sujeto, unicos)
     anillo, usados, atipicos = elegir_anillo(unicos)
 
@@ -451,6 +468,7 @@ def calcular(sujeto: Dict[str, Any], anuncios: List[Dict[str, Any]],
             "anuncios_leidos": len(anuncios),
             "utiles": len(limpios),
             "duplicados": duplicados,
+            "fuera_de_mercado": len(fuera_mercado),
             "atipicos": len(atipicos),
             "descartados": motivos,
         },
