@@ -329,3 +329,17 @@ class FueraDeMercadoTests(unittest.TestCase):
         self.assertEqual(r["conteo"]["fuera_de_mercado"], 9)
         self.assertEqual(r["anillo"], "colonia")
         self.assertGreater(r["valor"], 3_500_000)
+
+
+class MunicipioTests(unittest.TestCase):
+    def test_anuncio_de_otra_ciudad_se_va(self):
+        from routers import opinion_valor as ov
+        s = {"municipio": "Morelia", "estado": "Michoacán"}
+        self.assertTrue(ov.fuera_del_municipio("Chapultepec, Cuernavaca, Morelos", s))
+        self.assertFalse(ov.fuera_del_municipio("Morelia, Michoacán, Kinyeti", s))
+        self.assertFalse(ov.fuera_del_municipio("Altozano, Morelia, Michoacán de Ocampo", s))
+        self.assertFalse(ov.fuera_del_municipio("Chapultepec Norte", s))
+        cdmx = {"municipio": "Benito Juárez", "estado": "Ciudad de México"}
+        self.assertFalse(ov.fuera_del_municipio("Del Valle Centro, Benito Juárez", cdmx))
+        self.assertFalse(ov.fuera_del_municipio("Del Valle, CDMX", cdmx))
+        self.assertTrue(ov.fuera_del_municipio("Del Valle, San Pedro Garza García", cdmx))
