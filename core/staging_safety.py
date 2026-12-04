@@ -37,6 +37,8 @@ _READ_ONLY_PROVIDERS = {
     'api.anthropic.com','api.groq.com','generativelanguage.googleapis.com','api.firecrawl.dev',
     'api.tavily.com','api.search.brave.com','serpapi.com','www.googleapis.com','maps.googleapis.com',
     'places.googleapis.com','www.banxico.org.mx','api.easybroker.com',
+    # Apify sólo corre lectores de anuncios públicos (Opinión de valor).
+    'api.apify.com',
 }
 _GRAPH_SETUP_PATHS = ('/register','/subscribed_apps','/message_templates','/media')
 
