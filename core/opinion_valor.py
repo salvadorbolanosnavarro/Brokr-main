@@ -257,6 +257,13 @@ def _huellas(c: Dict[str, Any]) -> List[str]:
     return [f"{base}|{b}", f"{base}|{b - 1}", f"{base}|{b + 1}"]
 
 
+def _llave_gemela(c: Dict[str, Any]) -> Optional[str]:
+    col = normalizar(c.get("colonia"))
+    if not col or not c.get("m2_base"):
+        return None
+    return f'{col}|{round(c["m2_base"])}|{round(math.log(c["precio_mxn"]) / math.log(1.004))}'
+
+
 def _riqueza(c: Dict[str, Any]) -> int:
     return sum(1 for k in ("lat", "foto_url", "recamaras", "banos", "antiguedad", "colonia", "m2_terreno")
                if c.get(k) not in (None, "", 0))
@@ -268,6 +275,7 @@ def deduplicar(comps: List[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], int]:
     orden = sorted(comps, key=lambda c: -_riqueza(c))
     vistos_url: Dict[str, Dict[str, Any]] = {}
     vistos_huella: Dict[str, Dict[str, Any]] = {}
+    vistos_gemela: Dict[str, Dict[str, Any]] = {}
     salida: List[Dict[str, Any]] = []
     quitados = 0
     for c in orden:
@@ -291,13 +299,25 @@ def deduplicar(comps: List[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], int]:
                 if otro_portal or mismo_portal:
                     previo = cand
                     break
+        if previo is None:
+            # La misma casa con datos capturados distinto (una inmobiliaria pone
+            # el terreno o las recámaras y otra no): misma colonia, mismos m²
+            # de comparación y el mismo precio.
+            llave = _llave_gemela(c)
+            if llave and llave in vistos_gemela:
+                previo = vistos_gemela[llave]
         if previo is not None:
             quitados += 1
+            if u and u == _url_canonica(previo.get("url")):
+                continue  # la misma liga leída dos veces (página de colonia y de municipio)
             otros = previo.setdefault("tambien_en", [])
             etiqueta = c.get("portal") if c.get("portal") != previo.get("portal") else f'otro anuncio en {c.get("portal")}'
             if etiqueta and etiqueta not in otros:
                 otros.append(etiqueta)
             continue
+        llave = _llave_gemela(c)
+        if llave:
+            vistos_gemela[llave] = c
         if u:
             vistos_url[u] = c
         vistos_huella[_huellas(c)[0]] = c
