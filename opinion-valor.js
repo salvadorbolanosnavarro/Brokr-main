@@ -141,11 +141,14 @@
     var origen = r.origen && r.origen.cache
       ? 'Búsqueda guardada del ' + new Date(r.origen.fecha).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' }) + ' (se guarda 7 días). <a href="#" id="ov-actualizar">Buscar de nuevo</a>'
       : 'Buscado hoy en ' + r.segundos + ' s.';
+    var k = r.conteo || {}, d = k.descartados || {};
+    var limpieza = 'Se leyeron ' + (k.anuncios_leidos || 0) + ' anuncios; se quitaron ' + (k.duplicados || 0) + ' repetidos, ' +
+      ((d.remate || 0) + (k.fuera_de_mercado || 0)) + ' remates o precios fuera de mercado y ' + (k.atipicos || 0) + ' fuera de rango. ';
     var html = '<div class="bk-card bk-card--pad bk-card--raise ov-res">' +
       '<div class="bk-cluster" style="justify-content:space-between;align-items:flex-start"><div>' + cab + '</div>' +
       '<span class="bk-badge bk-badge--dot ' + conf[1] + '">' + conf[0] + '</span></div>' + kpis +
       '<div class="ov-portales">' + (r.portales || []).map(chipPortal).join('') + '</div>' +
-      '<div class="ov-pie">' + origen + ' Ya incluye ' + r.descuento_pct + ' % de descuento de negociación sobre precios de anuncio. ' +
+      '<div class="ov-pie">' + limpieza + origen + ' Ya incluye ' + r.descuento_pct + ' % de descuento de negociación sobre precios de anuncio. ' +
       'Cuando un anuncio no trae m² de construcción se compara por m² de lote. ' +
       'Es una opinión de valor comercial con anuncios públicos, no un avalúo.</div></div>';
     html += '<div class="ov-sec"><h2>Comparables usados (' + r.n_comparables + ')</h2>' + tabla(r.comparables) + '</div>';

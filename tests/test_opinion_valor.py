@@ -317,3 +317,15 @@ class RemateTests(unittest.TestCase):
         r = calc.calcular(SUJETO, lista)
         self.assertEqual(r["conteo"]["descartados"]["remate"], 2)
         self.assertEqual(r["n_comparables"], 9)
+
+
+class FueraDeMercadoTests(unittest.TestCase):
+    def test_racimo_de_remates_en_la_colonia_se_va(self):
+        ciudad = [anuncio(4_000_000 + i * 50_000, 200, colonia="Otra", lat=19.75, lng=-101.25, url=f"https://x.mx/c{i}")
+                  for i in range(20)]
+        remates = [anuncio(520_000 + i * 10_000, 200, url=f"https://x.mx/r{i}") for i in range(9)]
+        buenos = [anuncio(4_200_000 + i * 30_000, 200, url=f"https://x.mx/b{i}") for i in range(8)]
+        r = calc.calcular(SUJETO, ciudad + remates + buenos)
+        self.assertEqual(r["conteo"]["fuera_de_mercado"], 9)
+        self.assertEqual(r["anillo"], "colonia")
+        self.assertGreater(r["valor"], 3_500_000)
