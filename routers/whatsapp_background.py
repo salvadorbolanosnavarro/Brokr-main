@@ -5,7 +5,8 @@ async def _procesar_en_segundo_plano_core(item: dict, *, sb_get, enviar_push,
                                            _flujo_estado_de, _flujo_continuar,
                                            log, _correr_automatizaciones,
                                            WA2_DEBOUNCE, asyncio, _lock_conv,
-                                           _broq_asesor, _responder_conversacion):
+                                           _broq_asesor, _responder_conversacion,
+                                           _alta_colegas=None):
     numero = item["numero"]
     user_id = numero["user_id"]
 
@@ -31,6 +32,17 @@ async def _procesar_en_segundo_plano_core(item: dict, *, sb_get, enviar_push,
         await avisar_asignado(item, user_id,
                               (contacto_push[0].get("nombre") if contacto_push else None) or "Nuevo mensaje de WhatsApp",
                               sb_get=sb_get, enviar_push=enviar_push)
+
+    # ── ALTA AUTOMÁTICA DESDE WHATSAPP (solo cuentas con el flag) ─────────
+    # Un colega compartiendo inventario no es un prospecto: sus mensajes se
+    # juntan en una tanda y se evalúan 15 min después del último. Ni flujos
+    # ni la IA de prospectos le contestan mientras tanto.
+    if _alta_colegas and not item.get("es_asesor") and not item.get("cita_invisible"):
+        try:
+            if await _alta_colegas(item):
+                return
+        except Exception as e:
+            log.warning("Alta de colegas falló (se sigue normal): %s", e)
 
     # ── FLUJO EN CURSO ───────────────────────────────────────────────────
     # Si esta conversación tiene un flujo esperando respuesta (una pregunta
