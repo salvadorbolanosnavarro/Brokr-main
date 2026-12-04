@@ -18,7 +18,9 @@ async def _procesar_en_segundo_plano_core(item: dict, *, sb_get, enviar_push,
 
     # El aviso al celular del agente va ANTES de agrupar: aunque esta tarea se
     # retire por ráfaga, el agente tiene que enterarse de TODOS los mensajes.
-    if not item.get("es_asesor"):  # avisarle al asesor de su propio mensaje no tiene caso
+    # Respuesta a un grupo: el aviso especial ("respondió a un mensaje de un
+    # grupo") lo manda Recepción; aquí no se duplica.
+    if not item.get("es_asesor") and not item.get("cita_invisible"):
         contacto_push = await sb_get("wa2_contactos", {"id": f"eq.{item['contacto_id']}",
                                                        "select": "nombre", "limit": "1"})
         await enviar_push(user_id,
@@ -34,7 +36,7 @@ async def _procesar_en_segundo_plano_core(item: dict, *, sb_get, enviar_push,
     # Si esta conversación tiene un flujo esperando respuesta (una pregunta
     # o un menú de opciones), este mensaje ES esa respuesta: la consume el
     # flujo, no la IA. Es la garantía de que un flujo jamás se corta a medias.
-    if not item.get("es_asesor"):
+    if not item.get("es_asesor") and not item.get("cita_invisible"):
         try:
             estado = await _flujo_estado_de(item["conversacion_id"])
             if estado and await _flujo_continuar(estado, item, numero, user_id):
@@ -47,7 +49,7 @@ async def _procesar_en_segundo_plano_core(item: dict, *, sb_get, enviar_push,
     # un flujo que responde, pregunta o pasa el chat (a ti o a la IA), ese
     # flujo manda y la IA ya no dice nada encima. Si el flujo solo pone
     # etiquetas, el camino normal (IA incluida) sigue igual.
-    if not item.get("es_asesor"):
+    if not item.get("es_asesor") and not item.get("cita_invisible"):
         try:
             if await _correr_automatizaciones(item, numero, user_id):
                 return
