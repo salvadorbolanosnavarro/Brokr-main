@@ -236,3 +236,73 @@ class RouterTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+NAVENT = """<html><body>
+<div class="postingCardLayout" data-qa="posting PROPERTY" data-id="150757572" data-posting-type="PROPERTY"
+     data-to-posting="/propiedades/clasificado/casa-en-venta-en-altozano-150757572.html">
+  <div data-qa="POSTING_CARD_GALLERY"><img src="https://img10.naventcdn.com/avisos/18/360x266/1624817744.jpg?isFirstImage=true"/></div>
+  <div data-qa="POSTING_CARD_PRICE">MN 6,990,000</div><div data-qa="expensas">MN 1,000 Mantenimiento</div>
+  <h3 data-qa="POSTING_CARD_FEATURES"><span>203 m² lote</span><span>3 rec.</span><span>3 baños</span><span>2 estac.</span></h3>
+  <h2 class="postingLocations-module__location-block"><span>Kinyeti</span><span> </span>
+     <span data-qa="POSTING_CARD_LOCATION">Morelia, Michoacán</span></h2>
+  <h3 data-qa="POSTING_CARD_DESCRIPTION">Residencia ubicada al sur de Morelia</h3>
+</div>
+<div data-qa="posting PROPERTY" data-posting-type="PROPERTY" data-to-posting="/propiedades/clasificado/depto-1.html">
+  <div data-qa="POSTING_CARD_PRICE">USD 250,000</div>
+  <h3 data-qa="POSTING_CARD_FEATURES"><span>95 m² tot.</span><span>88 m² cub.</span><span>2 rec.</span></h3>
+  <h2><span>Insurgentes Sur 1000</span><span data-qa="POSTING_CARD_LOCATION">Del Valle Centro, Benito Juárez</span></h2>
+</div>
+</body></html>"""
+
+LAMUDI = """<html><body><div id="listings-content">
+<a href="/detalle/41032-73-90feef7b881f" data-test="snippet-link">
+<ds-snippet-multidevice-desktop data-idanuncio="01a1" data-alternateid="41032-73-90feef7b881f"
+   data-serp-map-hover-listing='{"latitude":19.6497106,"longitude":-101.1673128,"exactLocation":true}'>
+  <img slot="image" src="https://img.lamudi.com.mx/abc.jpg"/>
+  <span slot="title">Casa en Venta en Altozano</span><span slot="price">$ 6,450,000 MXN</span>
+  <span slot="address">Altozano, Morelia, Michoacán de Ocampo</span>
+  <ds-amenity value="3" data-test="bedrooms-value"><span slot="value">3</span></ds-amenity>
+  <ds-amenity value="3" data-test="full-bathrooms-value"><span slot="value">3</span></ds-amenity>
+  <ds-amenity value="210 m²" data-test="area-value"><span slot="value">210 m²</span></ds-amenity>
+</ds-snippet-multidevice-desktop></a></div></body></html>"""
+
+
+class TarjetasTests(unittest.TestCase):
+    def test_navent(self):
+        from core import opinion_valor_tarjetas as t
+        lista = t.leer("vivanuncios", NAVENT, "https://www.vivanuncios.com.mx/s-casas-en-venta/morelia/v1c1293p1", "casa")
+        self.assertEqual(len(lista), 2)
+        a = lista[0]
+        self.assertEqual(a["precio"], 6_990_000)
+        self.assertEqual(a["m2_terreno"], 203)
+        self.assertNotIn("m2_construccion", a)
+        self.assertEqual(a["recamaras"], 3)
+        self.assertEqual(a["ubicacion"], "Morelia, Michoacán, Kinyeti")
+        self.assertEqual(a["url"], "https://www.vivanuncios.com.mx/propiedades/clasificado/casa-en-venta-en-altozano-150757572.html")
+        self.assertEqual(a["foto_url"], "https://img10.naventcdn.com/avisos/18/360x266/1624817744.jpg")
+        self.assertEqual(lista[1]["moneda"], "USD")
+        d = t.leer("inmuebles24", NAVENT, "https://www.inmuebles24.com/x.html", "departamento")[1]
+        self.assertEqual(d["m2_construccion"], 88)
+
+    def test_lamudi(self):
+        from core import opinion_valor_tarjetas as t
+        lista = t.leer("lamudi", LAMUDI, "https://www.lamudi.com.mx/michoacan-de-ocampo/morelia/casa/for-sale/", "casa")
+        self.assertEqual(len(lista), 1)
+        a = lista[0]
+        self.assertEqual(a["precio"], 6_450_000)
+        self.assertEqual(a["m2_construccion"], 210)
+        self.assertEqual((a["recamaras"], a["banos"]), (3, 3))
+        self.assertAlmostEqual(a["lat"], 19.6497106)
+        self.assertTrue(a["ubicacion_exacta"])
+        self.assertEqual(a["url"], "https://www.lamudi.com.mx/detalle/41032-73-90feef7b881f")
+
+    def test_comparables_desde_tarjetas_conservan_coordenadas(self):
+        from core import opinion_valor_tarjetas as t
+        from routers import opinion_valor as ov
+        s = {"colonia": "Altozano", "municipio": "Morelia", "estado": "Michoacán", "tipo": "casa", "operacion": "venta"}
+        r = {"anuncios": t.leer("lamudi", LAMUDI, "https://www.lamudi.com.mx/x/", "casa"), "final": "https://www.lamudi.com.mx/x/"}
+        c = ov._anuncios_firecrawl(r, "https://www.lamudi.com.mx/x/", "lamudi", "municipio", s)[0]
+        self.assertEqual(c["precision_ubicacion"], "exacta")
+        self.assertAlmostEqual(c["lng"], -101.1673128)
+        self.assertEqual(c["colonia"], "Altozano")

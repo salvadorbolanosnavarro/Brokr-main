@@ -38,6 +38,7 @@ from pydantic import BaseModel
 
 from core import acm_mercado as mercado
 from core import opinion_valor as calc
+from core import opinion_valor_tarjetas as tarjetas
 from core.cache import cache_get, cache_set
 from core.config import settings
 from core.database import get_rows, post_rows, upsert_rows
@@ -347,13 +348,17 @@ def _anuncios_de_texto(texto: str, url: str, portal: str, nivel: str, s: Dict[st
     return salida
 
 
-PAGINA_CACHE_ESTADO = "opinion_valor_pagina_v1"
+PAGINA_CACHE_ESTADO = "opinion_valor_pagina_v2"
+FIRECRAWL_TIMEOUT_S = 32.0
+# Portales cuyas tarjetas se leen del HTML sin IA (core/opinion_valor_tarjetas.py).
+PORTALES_CON_TARJETAS = {"inmuebles24", "vivanuncios", "lamudi"}
 
 
-async def _leer_firecrawl(url: str, sem: asyncio.Semaphore) -> Dict[str, Any]:
-    """Lee una página de resultados con Firecrawl: anuncios estructurados
-    (sin el tope de 30 del AVM anterior) y el markdown completo. Caché de
-    7 días por liga en avm_scrape_cache."""
+async def _leer_firecrawl(url: str, sem: asyncio.Semaphore, portal: str = "", tipo: str = "casa") -> Dict[str, Any]:
+    """Lee una página de resultados con Firecrawl (pasa los muros anti-bot) y
+    saca los anuncios: de Inmuebles24, Vivanuncios y Lamudi se leen las
+    tarjetas del HTML sin IA; de los demás, con la extracción estructurada de
+    Firecrawl. Caché de 7 días por liga en avm_scrape_cache."""
     from routers import avm_websearch as avm
     corte = (_ahora() - timedelta(days=CACHE_DIAS)).isoformat()
     try:
@@ -367,10 +372,16 @@ async def _leer_firecrawl(url: str, sem: asyncio.Semaphore) -> Dict[str, Any]:
         pass
     if not avm.FIRECRAWL_API_KEY:
         return {"ok": False, "error": "sin_llave"}
+    con_tarjetas = portal in PORTALES_CON_TARJETAS
+    formatos: List[Any] = [{"type": "rawHtml"}]
+    if not con_tarjetas and avm.FIRECRAWL_STRUCTURED_EXTRACT:
+        formatos.append({"type": "json", "prompt": avm._FIRECRAWL_LISTING_PROMPT, "schema": avm._FIRECRAWL_LISTING_SCHEMA})
+    payload = {"url": url, "formats": formatos, "onlyMainContent": False, "proxy": "auto",
+               "timeout": int(FIRECRAWL_TIMEOUT_S * 1000), "location": {"country": "MX", "languages": ["es-MX"]}}
     async with sem:
         try:
-            async with httpx.AsyncClient(timeout=avm.FIRECRAWL_TIMEOUT + 5) as client:
-                r = await client.post(avm.FIRECRAWL_SCRAPE_URL, json=avm.firecrawl_scrape_payload(url),
+            async with httpx.AsyncClient(timeout=FIRECRAWL_TIMEOUT_S + 5) as client:
+                r = await client.post(avm.FIRECRAWL_SCRAPE_URL, json=payload,
                                       headers={"Authorization": f"Bearer {avm.FIRECRAWL_API_KEY}",
                                                "Content-Type": "application/json"})
         except httpx.HTTPError as exc:
@@ -384,10 +395,11 @@ async def _leer_firecrawl(url: str, sem: asyncio.Semaphore) -> Dict[str, Any]:
     if not cuerpo.get("success"):
         return {"ok": False, "error": str(cuerpo.get("error") or "no_success")[:60]}
     data = cuerpo.get("data") or {}
-    datos = {"anuncios": avm._anuncios_estructurados(data.get("json") or {}),
-             "markdown": (data.get("markdown") or "")[:120_000],
-             "final": (data.get("metadata") or {}).get("url") or url}
-    if datos["anuncios"] or len(datos["markdown"]) > 2000:
+    final = (data.get("metadata") or {}).get("url") or (data.get("metadata") or {}).get("sourceURL") or url
+    html = data.get("rawHtml") or data.get("html") or ""
+    anuncios = tarjetas.leer(portal, html, final, tipo) + avm._anuncios_estructurados(data.get("json") or {})
+    datos = {"anuncios": anuncios, "final": final, "largo_html": len(html)}
+    if anuncios:
         _en_fondo(_guardar_pagina(url, datos))
     return {"ok": True, **datos}
 
@@ -403,12 +415,11 @@ async def _guardar_pagina(url: str, datos: Dict[str, Any]) -> None:
 
 
 def _anuncios_firecrawl(r: Dict[str, Any], url: str, portal: str, nivel: str, s: Dict[str, Any]) -> List[Dict[str, Any]]:
-    """Anuncios de la extracción estructurada más los que el lector de
-    tarjetas encuentre en el markdown (sin IA); se unen por liga."""
+    """Anuncios leídos de la página en la forma del comparable, sin repetir."""
     from urllib.parse import urljoin
     salida, vistos = [], set()
     base = r.get("final") or url
-    for a in list(r.get("anuncios") or []) + leer_tarjetas(r.get("markdown") or "", portal):
+    for a in list(r.get("anuncios") or []):
         a = dict(a)
         liga = str(a.get("url") or "")
         if liga and not liga.startswith("http"):
@@ -428,14 +439,11 @@ def _anuncios_firecrawl(r: Dict[str, Any], url: str, portal: str, nivel: str, s:
         c["portal_clave"] = portal
         c["nivel"] = nivel
         c["foto_url"] = c.get("foto_url") or (a.get("foto_url") if str(a.get("foto_url", "")).startswith("http") else None)
+        if isinstance(a.get("lat"), (int, float)) and isinstance(a.get("lng"), (int, float)):
+            c["lat"], c["lng"] = float(a["lat"]), float(a["lng"])
+            c["precision_ubicacion"] = "exacta" if a.get("ubicacion_exacta") else "colonia"
         salida.append(c)
     return salida
-
-
-def leer_tarjetas(markdown: str, portal: str) -> List[Dict[str, Any]]:
-    """Lector de tarjetas sin IA para el markdown de las páginas de
-    resultados. Se completa por portal con el formato real de cada uno."""
-    return []
 
 
 _M2 = re.compile(r"(\d[\d,\.]*)\s*m(?:²|2)\b", re.I)
@@ -521,7 +529,9 @@ async def _leer_apify(url: str, limite_s: float, s: Dict[str, Any], nivel: str =
     anuncios = [a for a in (_anuncio_apify(f, s) for f in filas if isinstance(f, dict)) if a]
     for a in anuncios:
         a["nivel"] = nivel
-    return {"ok": True, "anuncios": anuncios, "filas": len(filas) if isinstance(filas, list) else 0}
+    muestra = json.dumps(filas[0], ensure_ascii=False, default=str)[:600] if isinstance(filas, list) and filas else ""
+    return {"ok": True, "anuncios": anuncios, "filas": len(filas) if isinstance(filas, list) else 0,
+            "muestra_apify": muestra if not anuncios else ""}
 
 
 async def buscar_en_vivo(s: Dict[str, Any], fin: float) -> Tuple[List[Dict[str, Any]], Dict[str, Dict[str, Any]]]:
@@ -543,7 +553,8 @@ async def buscar_en_vivo(s: Dict[str, Any], fin: float) -> Tuple[List[Dict[str, 
             estados[clave]["paginas"] += 1
             if clave == "inmuebles24" and settings.apify_api_key and _es_busqueda_i24(url):
                 tareas.append((clave, nivel, url, "apify", asyncio.create_task(_leer_apify(url, restante(), s, nivel))))
-            tareas.append((clave, nivel, url, "firecrawl", asyncio.create_task(_leer_firecrawl(url, sem))))
+            tareas.append((clave, nivel, url, "firecrawl",
+                           asyncio.create_task(_leer_firecrawl(url, sem, clave, s["tipo"]))))
 
     if tareas:
         await asyncio.wait([t for *_, t in tareas], timeout=max(1.0, restante()))
@@ -565,7 +576,7 @@ async def buscar_en_vivo(s: Dict[str, Any], fin: float) -> Tuple[List[Dict[str, 
         e["leidas"] = e.get("leidas", 0) + 1
         if r.get("cache"):
             e["desde_cache"] = e.get("desde_cache", 0) + 1
-        texto = r.get("markdown") or ""
+        texto = ""
         if via == "apify":
             lote = r.get("anuncios") or []
             e["apify"] = e.get("apify", 0) + len(lote)
@@ -575,8 +586,8 @@ async def buscar_en_vivo(s: Dict[str, Any], fin: float) -> Tuple[List[Dict[str, 
         e["anuncios"] += len(lote)
         e.setdefault("detalle", []).append({
             "url": url[:160], "via": via, "n": len(lote), "filas": r.get("filas"),
-            "json": len(r.get("anuncios") or []) if via == "firecrawl" else None, "largo": len(texto),
-            "muestra": texto[:2500] if via == "firecrawl" else "",
+            "crudos": len(r.get("anuncios") or []) if via == "firecrawl" else None,
+            "largo": r.get("largo_html"), "muestra": r.get("muestra_apify") or "",
         })
     for e in estados.values():
         if e["estado"] == "bloqueado_pruebas":
@@ -787,7 +798,7 @@ async def estimar_endpoint(body: ConsultaIn, request: Request):
 # Corre una sola vez por ID al arrancar en staging y deja el resultado en los
 # logs y en avm_scrape_cache. Sirve para validar las 7 ciudades sin sesión.
 
-PRUEBA_ID = "2026-12-04c"
+PRUEBA_ID = "2026-12-04d"
 PRUEBA_CASOS = (
     {"colonia": "Chapultepec Norte", "municipio": "Morelia", "estado": "Michoacán", "tipo": "casa",
      "operacion": "venta", "m2_construccion": 200, "m2_terreno": 180, "recamaras": 3, "banos": 3, "edad": 20},
