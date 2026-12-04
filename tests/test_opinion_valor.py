@@ -365,3 +365,19 @@ class MismaCasaYEdadTests(unittest.TestCase):
         nueva = calc.calcular(dict(SUJETO, m2_construccion=300, edad=None), [dict(x) for x in lista])
         vieja = calc.calcular(dict(SUJETO, m2_construccion=300, edad=40), [dict(x) for x in lista])
         self.assertLess(vieja["valor"], nueva["valor"] * 0.88)
+
+
+class GemelasTests(unittest.TestCase):
+    def test_misma_casa_con_datos_distintos(self):
+        a = anuncio(4_735_000, 342, colonia="Chapultepec Oriente", url="https://lamudi.com.mx/detalle/a", portal="Lamudi")
+        b = dict(anuncio(4_735_000, 342, colonia="Chapultepec Oriente", url="https://lamudi.com.mx/detalle/b",
+                         portal="Lamudi"), recamaras=4, m2_terreno=None)
+        limpios, _ = calc.limpiar(dict(SUJETO, m2_construccion=342), [a, b])
+        unicos, _ = calc.deduplicar(limpios)
+        self.assertEqual(len(unicos), 1)
+
+    def test_misma_liga_dos_veces_no_se_anota_como_otro_anuncio(self):
+        a = anuncio(4_000_000, 200, url="https://lamudi.com.mx/detalle/a", portal="Lamudi")
+        limpios, _ = calc.limpiar(SUJETO, [a, dict(a)])
+        unicos, _ = calc.deduplicar(limpios)
+        self.assertEqual(unicos[0].get("tambien_en"), None)
