@@ -422,6 +422,22 @@ async def _guardar_pagina(url: str, datos: Dict[str, Any]) -> None:
         log.info("[opinion-valor] no se guardó la página en caché: %s", exc)
 
 
+def fuera_del_municipio(ubicacion: str, s: Dict[str, Any]) -> bool:
+    """Un anuncio cuya ubicación nombra ciudad y no es la nuestra (p. ej. el
+    buscador de un portal confundió «Chapultepec Norte, Morelia» con
+    Chapultepec, Cuernavaca). Sólo se decide cuando la ubicación trae al
+    menos dos partes (colonia, ciudad)."""
+    partes = [calc.normalizar(p) for p in str(ubicacion or "").split(",") if calc.normalizar(p)]
+    if len(partes) < 2:
+        return False
+    texto = " ".join(partes)
+    claves = {calc.normalizar(s.get("municipio")), calc.normalizar(s.get("estado"))}
+    claves |= {"cdmx", "ciudad de mexico", "distrito federal"} if calc.normalizar(s.get("estado")) in (
+        "ciudad de mexico", "cdmx") else set()
+    claves |= {calc.normalizar(s.get("estado")).split(" de ")[0]}
+    return not any(k and k in texto for k in claves)
+
+
 def _anuncios_firecrawl(r: Dict[str, Any], url: str, portal: str, nivel: str, s: Dict[str, Any]) -> List[Dict[str, Any]]:
     """Anuncios leídos de la página en la forma del comparable, sin repetir."""
     from urllib.parse import urljoin
@@ -429,6 +445,8 @@ def _anuncios_firecrawl(r: Dict[str, Any], url: str, portal: str, nivel: str, s:
     base = r.get("final") or url
     for a in list(r.get("anuncios") or []):
         a = dict(a)
+        if fuera_del_municipio(a.get("ubicacion"), s):
+            continue
         liga = str(a.get("url") or "")
         if liga and not liga.startswith("http"):
             a["url"] = urljoin(base, liga)
@@ -807,7 +825,7 @@ async def estimar_endpoint(body: ConsultaIn, request: Request):
 # Corre una sola vez por ID al arrancar en staging y deja el resultado en los
 # logs y en avm_scrape_cache. Sirve para validar las 7 ciudades sin sesión.
 
-PRUEBA_ID = "2026-12-04f"
+PRUEBA_ID = "2026-12-04g"
 PRUEBA_CASOS = (
     {"colonia": "Chapultepec Norte", "municipio": "Morelia", "estado": "Michoacán", "tipo": "casa",
      "operacion": "venta", "m2_construccion": 200, "m2_terreno": 180, "recamaras": 3, "banos": 3, "edad": 20},
