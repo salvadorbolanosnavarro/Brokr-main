@@ -7,7 +7,8 @@ from __future__ import annotations
 
 from core.paises import contexto_whatsapp
 from routers.whatsapp_contexto import REGLAS_CONTEXTO
-from routers.whatsapp_ia_propia import es_falla_de_llave, llamar_modelo
+from routers.whatsapp_herramientas import DEFINICIONES, REGLAS_HERRAMIENTAS
+from routers.whatsapp_ia_propia import conversar, es_falla_de_llave
 
 
 # Owner's exact wording (2026-12-03). Also checked by tests.
@@ -41,6 +42,7 @@ async def _recepcion2_responde_core(
     log,
     llave=None,
     on_llave_falla=None,
+    ejecutar_herramienta=None,
 ) -> dict:
     quien = agente.get("nombre") or "tu asesor inmobiliario"
     zona = agente.get("zona") or ""
@@ -73,7 +75,7 @@ async def _recepcion2_responde_core(
         "Si el prospecto pide explícitamente hablar con una persona, se molesta, o el caso se sale de tus manos, "
         "pon 'accion' como pasar_a_humano con un motivo breve; el sistema apaga la IA de esta conversación y "
         "avisa al asesor de inmediato.\n"
-        + REGLAS_NOMBRES + REGLAS_CONTEXTO +
+        + REGLAS_NOMBRES + REGLAS_CONTEXTO + (REGLAS_HERRAMIENTAS if ejecutar_herramienta else "") +
         "NO TODO EL QUE ESCRIBE ES COMPRADOR. Antes de calificar, entiende con quién hablas: hay propietarios "
         "que quieren VENDER o RENTAR su inmueble, y colegas que traen una propiedad. A ésos no les preguntes "
         "presupuesto ni forma de pago — eso es absurdo y se nota. A ellos pídeles los datos del inmueble.\n"
@@ -92,7 +94,8 @@ async def _recepcion2_responde_core(
         '"score":0-100,"presupuesto":"texto o null","forma_pago":"crédito|contado|por definir",'
         '"busca":"1 frase o null","resumen":"1 frase para el agente","nota":"1 frase para la bitácora o null",'
         '"accion":null}\n'
-        "El campo 'accion' es null casi siempre. Para mostrar propiedades: "
+        "El campo 'accion' es null casi siempre. Para mandarle fichas de inmuebles que ya consultaste: "
+        '{"tipo":"enviar_inmuebles","ids":["id1","id2"]}. Si no consultaste, con filtros: '
         '{"tipo":"enviar_inmuebles","filtros":{"operacion":"venta|renta|null",'
         '"tipo":"casa|departamento|terreno u otro texto, o null",'
         '"colonia":"la colonia o fraccionamiento exacto que mencionó, o null",'
@@ -151,7 +154,9 @@ async def _recepcion2_responde_core(
     destino = llave or broquer
     for intento in (1, 2, 3):
         try:
-            status, text, err = await llamar_modelo(destino, system, msgs, 1600, httpx=httpx)
+            status, text, err = await conversar(
+                destino, system, msgs, 1600, httpx=httpx,
+                herramientas=DEFINICIONES if ejecutar_herramienta else None, ejecutar=ejecutar_herramienta)
             if destino is not broquer and status >= 400 and es_falla_de_llave(status, err):
                 if on_llave_falla:
                     await on_llave_falla(destino, status, err)

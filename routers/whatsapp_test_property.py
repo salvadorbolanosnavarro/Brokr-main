@@ -41,7 +41,7 @@ async def wa2_probar_core(
                 f"{(' en ' + agente['zona']) if agente['zona'] else ''}. "
                 "Si no sabes por qué propiedad escribe, pregúntale qué busca.")
 
-    resultado = await recepcion2_responde(history, contexto, agente, entren)
+    resultado = await recepcion2_responde(history, contexto, agente, entren, user_id=dueño)
 
     # Si la IA quiso mandar propiedades, se hace la MISMA búsqueda real contra
     # el catálogo, para que se vea si de verdad encuentra lo que debería.
@@ -53,7 +53,9 @@ async def wa2_probar_core(
             respaldo = _parsear_presupuesto(resultado.get("presupuesto") or "")
             if respaldo:
                 filtros = {**filtros, "precio_max": respaldo}
-        props, sin_resultados = await _buscar_inmuebles(dueño, filtros)
+        from routers.whatsapp_herramientas import por_ids
+        elegidos = await por_ids(dueño, accion.get("ids") or [], sb_get=sb_get) if accion.get("ids") else []
+        props, sin_resultados = (elegidos, False) if elegidos else await _buscar_inmuebles(dueño, filtros)
         propiedades = [{"id": p.get("id"), "titulo": p.get("titulo") or p.get("tipo"),
                         "resumen": _texto_inmueble(p).replace("\n", " · ")} for p in props[:3]]
         if sin_resultados:
