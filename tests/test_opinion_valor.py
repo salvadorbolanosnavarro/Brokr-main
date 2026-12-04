@@ -63,20 +63,20 @@ class LimpiezaTests(unittest.TestCase):
 
 class ZonaTests(unittest.TestCase):
     def test_amplia_hasta_juntar_8(self):
-        en_colonia = [anuncio(4_000_000 + i * 10_000, 200) for i in range(3)]
-        a_2km = [anuncio(4_100_000 + i * 10_000, 200, colonia="Otra", lat=19.70 + 0.018, lng=-101.18)
+        en_colonia = [anuncio(4_000_000 + i * 60_000, 200) for i in range(3)]
+        a_2km = [anuncio(4_100_000 + i * 60_000, 200, colonia="Otra", lat=19.70 + 0.018, lng=-101.18)
                  for i in range(6)]
         r = calc.calcular(SUJETO, en_colonia + a_2km)
         self.assertEqual(r["anillo"], "3km")
         self.assertEqual(r["n_comparables"], 9)
 
     def test_misma_colonia_basta_si_hay_8(self):
-        lista = [anuncio(4_000_000 + i * 10_000, 200) for i in range(9)]
+        lista = [anuncio(4_000_000 + i * 60_000, 200) for i in range(9)]
         r = calc.calcular(SUJETO, lista)
         self.assertEqual(r["anillo"], "colonia")
 
     def test_sin_coordenadas_solo_entra_en_municipio(self):
-        lista = [anuncio(4_000_000 + i * 10_000, 200, colonia="Lejana", lat=None, lng=None) for i in range(5)]
+        lista = [anuncio(4_000_000 + i * 60_000, 200, colonia="Lejana", lat=None, lng=None) for i in range(5)]
         r = calc.calcular(SUJETO, lista)
         self.assertEqual(r["anillo"], "municipio")
         self.assertEqual(r["n_comparables"], 5)
@@ -85,7 +85,7 @@ class ZonaTests(unittest.TestCase):
 class CalculoTests(unittest.TestCase):
     def test_valor_es_m2_por_mediana_menos_descuento(self):
         lista = [anuncio(4_000_000, 200) for _ in range(1)] + [
-            anuncio(4_000_000 + i, 200, url=f"https://x.mx/{i}", recamaras=3 + (i % 2)) for i in range(1, 10)]
+            anuncio(4_000_000 + i * 1_000, 200 + i % 3, url=f"https://x.mx/{i}", recamaras=3 + (i % 2)) for i in range(1, 10)]
         # Todos ≈ 20,000 $/m² → valor oferta 4 M, con −5 % = 3.8 M.
         r = calc.calcular(SUJETO, lista, descuento_pct=5)
         self.assertTrue(r["emitido"])
@@ -108,7 +108,7 @@ class CalculoTests(unittest.TestCase):
         self.assertEqual(r["confianza"], "sin_datos")
 
     def test_confianza(self):
-        parejos = [anuncio(4_000_000 + i * 20_000, 200, url=f"https://x.mx/{i}") for i in range(12)]
+        parejos = [anuncio(4_000_000 + i * 50_000, 200, url=f"https://x.mx/{i}") for i in range(12)]
         self.assertEqual(calc.calcular(SUJETO, parejos)["confianza"], "alta")
         dispersos = [anuncio(2_800_000 + i * 230_000, 200, url=f"https://x.mx/{i}") for i in range(6)]
         self.assertIn(calc.calcular(SUJETO, dispersos)["confianza"], ("media", "baja"))
@@ -119,7 +119,7 @@ class CalculoTests(unittest.TestCase):
         self.assertLessEqual(calc.ajuste_tamano(100, 1000), 1.10)
         self.assertLess(calc.ajuste_edad(20, 2), 1.0)           # comparable más nuevo: baja
         self.assertEqual(calc.ajuste_edad(None, 5), 1.0)
-        self.assertGreaterEqual(calc.ajuste_edad(40, 0), 0.90)
+        self.assertGreaterEqual(calc.ajuste_edad(40, 0), 0.80)
 
     def test_renta_redondea_a_cientos(self):
         s = dict(SUJETO, operacion="renta", tipo="departamento", m2_construccion=80)
@@ -131,11 +131,11 @@ class CalculoTests(unittest.TestCase):
 
     def test_terreno_usa_m2_de_terreno(self):
         s = {"tipo": "terreno", "operacion": "venta", "m2_terreno": 300, "colonia": "Juriquilla", "lat": 20.7, "lng": -100.4}
-        lista = [{"tipo": "terreno", "operacion": "venta", "precio": 1_500_000 + i * 10_000, "m2_terreno": 300,
+        lista = [{"tipo": "terreno", "operacion": "venta", "precio": 1_500_000 + i * 60_000, "m2_terreno": 300,
                   "colonia": "Juriquilla", "lat": 20.7, "lng": -100.4, "url": f"https://x.mx/{i}"} for i in range(9)]
         r = calc.calcular(s, lista)
         self.assertTrue(r["emitido"])
-        self.assertAlmostEqual(r["precio_m2"], 5_133, delta=200)
+        self.assertAlmostEqual(r["precio_m2"], 5_800, delta=200)
 
 
 class RouterTests(unittest.TestCase):
@@ -310,7 +310,7 @@ class TarjetasTests(unittest.TestCase):
 
 class RemateTests(unittest.TestCase):
     def test_remates_y_cesiones_no_son_comparables(self):
-        lista = [anuncio(4_000_000 + i * 20_000, 200, url=f"https://x.mx/{i}") for i in range(9)] + [
+        lista = [anuncio(4_000_000 + i * 60_000, 200, url=f"https://x.mx/{i}") for i in range(9)] + [
             anuncio(520_000, 199, url="https://x.mx/r1", titulo="Casa remate bancario"),
             anuncio(900_000, 200, url="https://x.mx/r2", descripcion="Se vende por cesión de derechos, solo contado"),
         ]
@@ -323,8 +323,8 @@ class FueraDeMercadoTests(unittest.TestCase):
     def test_racimo_de_remates_en_la_colonia_se_va(self):
         ciudad = [anuncio(4_000_000 + i * 50_000, 200, colonia="Otra", lat=19.75, lng=-101.25, url=f"https://x.mx/c{i}")
                   for i in range(20)]
-        remates = [anuncio(520_000 + i * 10_000, 200, url=f"https://x.mx/r{i}") for i in range(9)]
-        buenos = [anuncio(4_200_000 + i * 30_000, 200, url=f"https://x.mx/b{i}") for i in range(8)]
+        remates = [anuncio(520_000 + i * 60_000, 200, url=f"https://x.mx/r{i}") for i in range(9)]
+        buenos = [anuncio(4_200_000 + i * 60_000, 200, url=f"https://x.mx/b{i}") for i in range(8)]
         r = calc.calcular(SUJETO, ciudad + remates + buenos)
         self.assertEqual(r["conteo"]["fuera_de_mercado"], 9)
         self.assertEqual(r["anillo"], "colonia")
@@ -343,3 +343,25 @@ class MunicipioTests(unittest.TestCase):
         self.assertFalse(ov.fuera_del_municipio("Del Valle Centro, Benito Juárez", cdmx))
         self.assertFalse(ov.fuera_del_municipio("Del Valle, CDMX", cdmx))
         self.assertTrue(ov.fuera_del_municipio("Del Valle, San Pedro Garza García", cdmx))
+
+
+class MismaCasaYEdadTests(unittest.TestCase):
+    def test_misma_casa_de_dos_inmobiliarias_en_el_mismo_portal(self):
+        a = anuncio(4_735_000, 342, colonia="Chapultepec Oriente", url="https://lamudi.com.mx/detalle/a", portal="Lamudi")
+        b = anuncio(4_735_000, 342, colonia="Chapultepec Oriente", url="https://lamudi.com.mx/detalle/b", portal="Lamudi")
+        limpios, _ = calc.limpiar(dict(SUJETO, m2_construccion=342), [a, b])
+        unicos, quitados = calc.deduplicar(limpios)
+        self.assertEqual((len(unicos), quitados), (1, 1))
+        self.assertEqual(unicos[0]["tambien_en"], ["otro anuncio en Lamudi"])
+
+    def test_edad_del_anuncio(self):
+        self.assertEqual(calc.edad_del_anuncio({"descripcion": "Casa para remodelar en zona céntrica"}), 40)
+        self.assertEqual(calc.edad_del_anuncio({"titulo": "Casa nueva a estrenar"}), 0)
+        self.assertEqual(calc.edad_del_anuncio({"descripcion": "Construida en 1998, buen estado"}), 28)
+        self.assertIsNone(calc.edad_del_anuncio({"titulo": "Casa en venta"}))
+
+    def test_casa_de_40_anios_contra_anuncios_sin_edad_se_ajusta(self):
+        lista = [anuncio(6_000_000 + i * 60_000, 300, url=f"https://x.mx/{i}") for i in range(9)]
+        nueva = calc.calcular(dict(SUJETO, m2_construccion=300, edad=None), [dict(x) for x in lista])
+        vieja = calc.calcular(dict(SUJETO, m2_construccion=300, edad=40), [dict(x) for x in lista])
+        self.assertLess(vieja["valor"], nueva["valor"] * 0.88)

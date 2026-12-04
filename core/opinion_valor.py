@@ -45,9 +45,11 @@ ANILLOS = (
 # precio_m2 ∝ superficie^(−ELASTICIDAD). Tope ±10 %.
 ELASTICIDAD_TAMANO = 0.12
 TOPE_TAMANO = 0.10
-# Ajuste por edad: 0.5 % por año de diferencia, tope ±10 %.
-PCT_POR_ANIO = 0.005
-TOPE_EDAD = 0.10
+# Ajuste por edad: 0.6 % por año de diferencia, tope ±20 %. Si el anuncio no
+# dice su edad ni su estado, se supone EDAD_TIPICA.
+PCT_POR_ANIO = 0.006
+TOPE_EDAD = 0.20
+EDAD_TIPICA = 15
 
 # Rango de precio por m² que se considera posible (MXN). Sirve sólo para
 # tirar basura evidente (un precio de renta capturado como venta, un m² mal
@@ -277,16 +279,24 @@ def deduplicar(comps: List[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], int]:
                 # Sólo entre portales distintos: dentro de un mismo portal la
                 # liga ya distingue, y en un fraccionamiento hay casas
                 # idénticas al mismo precio que sí son inmuebles diferentes.
-                if (cand is not None and cand.get("portal") != c.get("portal")
-                        and abs(cand["precio_mxn"] / c["precio_mxn"] - 1) <= 0.03
-                        and (not cand.get("colonia") or not c.get("colonia") or misma_colonia(cand, c))):
+                if cand is None:
+                    continue
+                dif = abs(cand["precio_mxn"] / c["precio_mxn"] - 1)
+                otro_portal = (cand.get("portal") != c.get("portal") and dif <= 0.03
+                               and (not cand.get("colonia") or not c.get("colonia") or misma_colonia(cand, c)))
+                # En el mismo portal, la misma casa publicada por dos
+                # inmobiliarias: mismos m², misma colonia y mismo precio.
+                mismo_portal = (cand.get("portal") == c.get("portal") and dif <= 0.005
+                                and bool(cand.get("colonia")) and misma_colonia(cand, c))
+                if otro_portal or mismo_portal:
                     previo = cand
                     break
         if previo is not None:
             quitados += 1
             otros = previo.setdefault("tambien_en", [])
-            if c.get("portal") and c.get("portal") != previo.get("portal") and c["portal"] not in otros:
-                otros.append(c["portal"])
+            etiqueta = c.get("portal") if c.get("portal") != previo.get("portal") else f'otro anuncio en {c.get("portal")}'
+            if etiqueta and etiqueta not in otros:
+                otros.append(etiqueta)
             continue
         if u:
             vistos_url[u] = c
@@ -374,6 +384,31 @@ def ajuste_tamano(s_area: float, c_area: float) -> float:
     return max(1 - TOPE_TAMANO, min(1 + TOPE_TAMANO, f))
 
 
+_NUEVA = re.compile(r"\b(a estrenar|para estrenar|nueva|nuevas|preventa|recien construida|obra nueva)\b")
+_REMODELADA = re.compile(r"\b(remodelada|recien remodelada|totalmente remodelada|renovada|remodelacion reciente)\b")
+_POR_REMODELAR = re.compile(r"\b(para remodelar|a remodelar|por remodelar|requiere remodelacion|necesita remodelacion|"
+                            r"para demoler|ideal para remodelar|original|requiere mantenimiento|para reparar)\b")
+_ANIO = re.compile(r"\b(?:construida|construccion|construido|edificada|ano de construccion)\D{0,12}((?:19|20)\d\d)\b")
+
+
+def edad_del_anuncio(c: Dict[str, Any], anio_actual: int = 2026) -> Optional[float]:
+    """Edad que declara el anuncio, o la que se deduce de su estado."""
+    n = numero(c.get("antiguedad"))
+    if n is not None and n < 150:
+        return n
+    texto = normalizar(f'{c.get("titulo") or ""} {c.get("descripcion") or ""}')
+    m = _ANIO.search(texto)
+    if m and 1900 <= int(m.group(1)) <= anio_actual:
+        return float(anio_actual - int(m.group(1)))
+    if _POR_REMODELAR.search(texto):
+        return 40.0
+    if _REMODELADA.search(texto):
+        return 5.0
+    if _NUEVA.search(texto):
+        return 0.0
+    return None
+
+
 def ajuste_edad(s_edad: Any, c_edad: Any) -> float:
     """Un comparable más nuevo que el sujeto vale de más: se le baja."""
     if s_edad is None or c_edad is None:
@@ -425,7 +460,9 @@ def calcular(sujeto: Dict[str, Any], anuncios: List[Dict[str, Any]],
 
     for c in usados:
         f_t = ajuste_tamano(s_area, c["m2_base"]) if s_area else 1.0
-        f_e = ajuste_edad(sujeto.get("edad"), c.get("antiguedad"))
+        c_edad = edad_del_anuncio(c)
+        c["edad_estimada"] = c_edad
+        f_e = ajuste_edad(sujeto.get("edad"), EDAD_TIPICA if c_edad is None else c_edad)
         c["ajuste_tamano"] = round(f_t, 4)
         c["ajuste_edad"] = round(f_e, 4)
         c["precio_m2_ajustado"] = c["precio_m2"] * f_t * f_e
