@@ -45,7 +45,9 @@
       '<div class="bk-field"><label class="bk-label" for="f-edo">Estado</label><select class="bk-select" id="f-edo" required><option value="">Elige el estado</option>' + opts(ESTADOS, '') + '</select></div></div>' +
       '<div class="ov-grid4">' + campo('f-m2c', 'm² de construcción', 'inputmode="decimal"') + campo('f-m2t', 'm² de terreno', 'inputmode="decimal"') +
       campo('f-rec', 'Recámaras', 'inputmode="numeric"') + campo('f-ban', 'Baños', 'inputmode="decimal"') + '</div>' +
-      '<div class="ov-grid2">' + campo('f-edad', 'Edad en años (opcional)', 'inputmode="numeric"') +
+      '<div class="ov-grid3">' + campo('f-edad', 'Edad en años (opcional)', 'inputmode="numeric"') +
+      '<div class="bk-field"><label class="bk-label" for="f-cons">Estado de conservación</label><select class="bk-select" id="f-cons">' +
+      opts([['excelente', 'Excelente / remodelada'], ['bueno', 'Bueno'], ['regular', 'Regular'], ['remodelar', 'Para remodelar']], 'bueno') + '</select></div>' +
       campo('f-desc', 'Descuento de negociación (%)', 'inputmode="decimal" value="5"') + '</div>' +
       '<div class="bk-cluster" style="justify-content:flex-end"><button class="bk-btn bk-btn--forest" type="submit" id="f-ir">Calcular valor</button></div>' +
       '</form><div id="ov-res"></div>';
@@ -93,6 +95,7 @@
       recamaras: num(g('f-rec').value), banos: num(g('f-ban').value),
       edad: g('f-edad').value.trim() === '' ? null : parseFloat(g('f-edad').value),
       descuento_pct: g('f-desc').value.trim() === '' ? 5 : parseFloat(g('f-desc').value),
+      conservacion: g('f-cons').value,
       lat: S.lat, lng: S.lng,
     };
   }
@@ -149,7 +152,8 @@
       '<div class="bk-cluster" style="justify-content:space-between;align-items:flex-start"><div>' + cab + '</div>' +
       '<span class="bk-badge bk-badge--dot ' + conf[1] + '">' + conf[0] + '</span></div>' + kpis +
       '<div class="ov-portales">' + (r.portales || []).map(chipPortal).join('') + '</div>' +
-      '<div class="ov-pie">' + limpieza + origen + ' Ya incluye ' + r.descuento_pct + ' % de descuento de negociación sobre precios de anuncio. ' +
+      '<div class="ov-pie">' + limpieza + origen + ' Ya incluye ' + r.descuento_pct + ' % de descuento de negociación sobre precios de anuncio' +
+      (r.conservacion_pct ? ' y ' + (r.conservacion_pct > 0 ? '+' : '') + r.conservacion_pct + ' % por estado de conservación' : '') + '. ' +
       'Cuando un anuncio no trae m² de construcción se compara por m² de lote. ' +
       'Si escribes la edad, se ajusta contra la edad o el estado que diga cada anuncio (si no dice, se toma como de 15 años). ' +
       'Es una opinión de valor comercial con anuncios públicos, no un avalúo.</div></div>';
