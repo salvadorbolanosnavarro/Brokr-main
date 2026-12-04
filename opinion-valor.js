@@ -153,6 +153,11 @@
       'Cuando un anuncio no trae m² de construcción se compara por m² de lote. ' +
       'Si escribes la edad, se ajusta contra la edad o el estado que diga cada anuncio (si no dice, se toma como de 15 años). ' +
       'Es una opinión de valor comercial con anuncios públicos, no un avalúo.</div></div>';
+    if (r.mismo_inmueble && r.mismo_inmueble.length) {
+      html += '<div class="bk-alert bk-alert--info ov-res">Parece que esta misma propiedad ya está anunciada en ' +
+        r.mismo_inmueble.map(function (c) { return (c.url ? '<a href="' + esc(c.url) + '" target="_blank" rel="noopener">' : '') + dinero(c.precio) + ' (' + esc(c.portal || '') + ')' + (c.url ? '</a>' : ''); }).join(', ') +
+        '. No se usó como comparable de sí misma. Si no es la misma, cambia un poco los m² y vuelve a calcular.</div>';
+    }
     html += '<div class="ov-sec"><h2>Comparables usados (' + r.n_comparables + ')</h2>' +
       '<p class="ov-sub" style="margin-bottom:var(--sp-3)">Si uno no se parece o es la misma propiedad que estás valuando, dale «Quitar» y se recalcula.' +
       (r.quitados_a_mano ? ' Quitaste ' + r.quitados_a_mano + '. <a href="#" id="ov-reincluir">Volver a incluirlos</a>' : '') + '</p>' +
