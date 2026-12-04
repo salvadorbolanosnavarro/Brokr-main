@@ -768,7 +768,7 @@ async def _persistir_entrantes(payload: dict):
         datetime=datetime, timezone=timezone, _descargar_media=_descargar_media,
         _transcribir_audio=_transcribir_audio, _describir_imagen=_describir_imagen,
         re=re, _guardar_archivo=_guardar_archivo, _OPT_OUT_PALABRAS=_OPT_OUT_PALABRAS,
-        _revisar_token=_revisar_token, enviar_push=enviar_push,
+        _revisar_token=_revisar_token, enviar_push=enviar_push, sb_post=sb_post,
     )
 
 

@@ -139,6 +139,10 @@ def build(output):
         'whatsapp-estados.js','whatsapp-seguimiento.js','whatsapp-ia-propia.js','migracion-ia-propia.sql',
         'tests/test_whatsapp_ia_propia.py','tests/test_whatsapp_seguimiento.py',
         'tests/test_whatsapp_nombre_contacto.py','tests/golden/http_contract_effective.json'})
+    # Recepción reads context (quoted messages, ads, prior history, echoes): backend only.
+    allowed_changes.update({'routers/whatsapp_contexto.py','routers/whatsapp_webhook_ingest.py',
+        'routers/whatsapp_brain.py','routers/whatsapp_prospect_brain.py','whatsapp.py',
+        'migracion-whatsapp-historial-previo.sql','tests/test_whatsapp_contexto.py'})
     changed=set(git('diff','--name-only',BASE_REF,'HEAD').decode().splitlines())
     # Backend-only API, MCP and Zapier app of Cecil (cecil_api/, zapier/cecil/,
     # their tests, SQL and the api.cecilapp.co Worker): never part of the artifact.

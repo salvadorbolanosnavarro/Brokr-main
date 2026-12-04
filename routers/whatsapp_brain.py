@@ -6,6 +6,7 @@ implementation does not change monkeypatch/runtime dependency semantics.
 from __future__ import annotations
 
 from core.paises import contexto_whatsapp
+from routers.whatsapp_contexto import REGLAS_CONTEXTO
 from routers.whatsapp_ia_propia import es_falla_de_llave, llamar_modelo
 
 
@@ -72,7 +73,7 @@ async def _recepcion2_responde_core(
         "Si el prospecto pide explícitamente hablar con una persona, se molesta, o el caso se sale de tus manos, "
         "pon 'accion' como pasar_a_humano con un motivo breve; el sistema apaga la IA de esta conversación y "
         "avisa al asesor de inmediato.\n"
-        + REGLAS_NOMBRES +
+        + REGLAS_NOMBRES + REGLAS_CONTEXTO +
         "NO TODO EL QUE ESCRIBE ES COMPRADOR. Antes de calificar, entiende con quién hablas: hay propietarios "
         "que quieren VENDER o RENTAR su inmueble, y colegas que traen una propiedad. A ésos no les preguntes "
         "presupuesto ni forma de pago — eso es absurdo y se nota. A ellos pídeles los datos del inmueble.\n"
