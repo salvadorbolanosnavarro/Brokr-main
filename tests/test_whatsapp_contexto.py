@@ -57,6 +57,7 @@ class Citas(unittest.TestCase):
 
     def test_las_reglas_le_dicen_a_la_ia_que_no_califique(self):
         self.assertIn("no le hagas preguntas de calificación", REGLAS_CONTEXTO)
+        self.assertIn("ni le preguntes de qué propiedad", REGLAS_CONTEXTO)
         self.assertIn(CITA_DESCONOCIDA[:40], REGLAS_CONTEXTO)
 
 
@@ -177,3 +178,22 @@ class EntradaCompleta(unittest.TestCase):
             "text": {"body": "Me interesa"}, "referral": {"source_type": "ad", "headline": "Casa en Altozano"}}])
         self.assertTrue(any("property_ctx" in d and "Casa en Altozano" in d["property_ctx"] for t, d in patches))
         self.assertEqual(len(trabajo), 1)
+
+
+class RespuestaAGrupo(unittest.TestCase):
+    def test_la_ia_no_contesta_y_pasa_el_chat_al_asesor(self):
+        from tests.test_whatsapp_nombre_contacto import _Mundo
+        mundo = _Mundo({"id": "w1", "nombre": "Machiko Terada", "name_source": "whatsapp_profile"}, None,
+                       {"reply": "¿De qué propiedad se trata?"})
+        mundo.correr("Hola me podrás mandar inf", cita_invisible=True)
+        self.assertEqual(mundo.enviados, [])                       # al cliente no le llega nada de la IA
+        self.assertIn(("wa2_conversaciones", {"ai_enabled": False, "ia_modo": "off"}), mundo.patches)
+        self.assertEqual(mundo.pushes, ["Machiko Terada respondió a un mensaje de un grupo"])
+        self.assertTrue(any(t == "nota" and "de un grupo" in n for t, n in mundo.posts))
+
+    def test_sin_cita_la_ia_sigue_normal(self):
+        from tests.test_whatsapp_nombre_contacto import _Mundo
+        mundo = _Mundo({"id": "w1", "nombre": "Ana", "name_source": "whatsapp_profile"}, None,
+                       {"reply": "¡Hola! ¿En qué te ayudo?"})
+        mundo.correr("Hola")
+        self.assertEqual(mundo.enviados, ["¡Hola! ¿En qué te ayudo?"])

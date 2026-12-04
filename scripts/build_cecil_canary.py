@@ -143,6 +143,8 @@ def build(output):
     allowed_changes.update({'routers/whatsapp_contexto.py','routers/whatsapp_webhook_ingest.py',
         'routers/whatsapp_brain.py','routers/whatsapp_prospect_brain.py','whatsapp.py',
         'migracion-whatsapp-historial-previo.sql','tests/test_whatsapp_contexto.py'})
+    # Replies to group messages go straight to the advisor (backend only).
+    allowed_changes.update({'routers/whatsapp_background.py','tests/test_whatsapp_nombre_contacto.py'})
     changed=set(git('diff','--name-only',BASE_REF,'HEAD').decode().splitlines())
     # Backend-only API, MCP and Zapier app of Cecil (cecil_api/, zapier/cecil/,
     # their tests, SQL and the api.cecilapp.co Worker): never part of the artifact.
