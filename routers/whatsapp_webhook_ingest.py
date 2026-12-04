@@ -5,6 +5,7 @@ legacy wrappers and monkeypatch semantics remain under whatsapp.py.
 """
 
 from core.telefonos import variantes_wa
+from routers.whatsapp_contexto import anuncio, cita, filas_de_historial, reaccion, texto_de_eco
 from routers.whatsapp_send_errors import cambio_por_acuse
 
 
@@ -14,7 +15,7 @@ async def _persistir_entrantes_core(
     _entrenamiento_de, _pausar_por_respuesta_manual, sb_patch, _now,
     _agenda_upsert, datetime, timezone, _descargar_media, _transcribir_audio,
     _describir_imagen, re, _guardar_archivo, _OPT_OUT_PALABRAS,
-    _revisar_token, enviar_push,
+    _revisar_token, enviar_push, sb_post=None,
 ):
     trabajo = []
     entradas = payload.get("entry", [])
@@ -66,10 +67,12 @@ async def _persistir_entrantes_core(
                                                    "select": "id", "limit": "1"})
                 if ya:
                     continue
-                if eco.get("type") == "text":
-                    cuerpo = (eco.get("text") or {}).get("body", "")
-                else:
-                    cuerpo = f"[{eco.get('type') or 'mensaje'} enviado por el asesor desde su celular]"
+                # Documentos y fotos con su nombre o pie (la IA necesita saber
+                # QUÉ mandó el asesor); mensajes borrados y reacciones no se
+                # guardan como si fueran texto.
+                cuerpo = texto_de_eco(eco)
+                if cuerpo is None:
+                    continue
                 # Eco hacia el NÚMERO PERSONAL del asesor: es él mismo
                 # tecleando desde su celular de negocio dentro de su chat con
                 # Broq. Se guarda para que la conversación quede completa, pero
@@ -141,11 +144,22 @@ async def _persistir_entrantes_core(
             # (campo history). No se importan esos mensajes: solo sirve para
             # marcar a esas personas como CONOCIDAS del asesor, para que la
             # recepcionista jamás les caiga en frío como a un prospecto nuevo.
+            # Además se guardan sus últimos mensajes APARTE (wa2_historial, no
+            # en la bandeja): la IA los lee antes de contestar para no tratar
+            # como desconocido a quien ya platicaba con el asesor.
             for bloque_h in (val.get("history") or []):
                 for hilo in (bloque_h.get("threads") or []):
                     tel_h = _solo_digitos(str(hilo.get("id") or ""))
                     if tel_h:
                         await _agenda_upsert(numero["user_id"], numero["id"], tel_h, conocido=True)
+                if sb_post:
+                    filas_h = filas_de_historial(numero, bloque_h)
+                    for i in range(0, len(filas_h), 500):
+                        try:
+                            await sb_post("wa2_historial", filas_h[i:i + 500],
+                                          prefer="resolution=ignore-duplicates,return=minimal")
+                        except Exception as e:  # nunca tumba el webhook
+                            log.warning("No se guardó parte del historial previo: %s", e)
 
             for msg in val.get("messages", []):
                 wa_id = msg.get("from")
@@ -227,8 +241,16 @@ async def _persistir_entrantes_core(
                              or (inter.get("button_reply") or {}).get("title")
                              or (inter.get("list_reply") or {}).get("title")
                              or "[respuesta a un botón]")
+                elif tipo_msg == "reaction":
+                    texto = reaccion(msg) or "[reacción]"
                 else:
                     texto = f"[mensaje de tipo {tipo_msg or 'desconocido'}]"
+
+                # De qué habla: mensaje citado y anuncio de origen. Se guarda
+                # en el mensaje para que la IA (y el asesor) lo vean siempre.
+                linea_cita, cita_invisible = await cita(msg, numero, sb_get=sb_get)
+                de_anuncio = anuncio(msg)
+                cuerpo_msg = "\n".join(x for x in [de_anuncio[0] if de_anuncio else None, linea_cita, texto] if x)
 
                 es_asesor = _es_asesor(numero, wa_id)
                 if es_asesor:
@@ -250,7 +272,14 @@ async def _persistir_entrantes_core(
                         numero["user_id"], conv["id"], media_bytes, media_mime, media_sufijo)
 
                 await _guardar_mensaje(numero["user_id"], contacto["id"], conv["id"], msg.get("id"),
-                                      "in", "agente" if es_asesor else "lead", texto, media_url, media_path)
+                                      "in", "agente" if es_asesor else "lead", cuerpo_msg, media_url, media_path)
+                # Una reacción (👍, ❤️) se ve en el chat pero no es algo que
+                # haya que contestar: la IA no responde a emojis sueltos.
+                if tipo_msg == "reaction":
+                    continue
+                if de_anuncio and not es_asesor and not conv.get("property_ctx"):
+                    await sb_patch("wa2_conversaciones", {"id": f"eq.{conv['id']}"},
+                                   {"property_ctx": de_anuncio[1]})
                 if not es_asesor:
                     await sb_patch("wa2_conversaciones", {"id": f"eq.{conv['id']}"},
                                   {"unread_count": (conv.get("unread_count") or 0) + 1})
@@ -271,6 +300,7 @@ async def _persistir_entrantes_core(
                 trabajo.append({"numero": numero, "contacto_id": contacto["id"],
                                "conversacion_id": conv["id"], "wa_id": wa_id, "texto": texto,
                                "wa_message_id": msg.get("id"), "es_asesor": es_asesor,
+                               "cita_invisible": cita_invisible,
                                # Cuándo había escrito ANTES de este mensaje (ya con el
                                # mensaje guardado, last_inbound_at apunta a ahorita y no
                                # serviría para saber si es un cliente nuevo).
