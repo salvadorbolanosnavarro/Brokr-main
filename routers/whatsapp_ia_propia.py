@@ -100,6 +100,69 @@ async def llamar_modelo(cfg: dict, system: str, msgs: list, max_tokens: int, *, 
         return r.status_code, texto.strip(), ""
 
 
+async def conversar(cfg: dict, system: str, msgs: list, max_tokens: int, *, httpx, herramientas=None,
+                    ejecutar=None, max_rondas: int = 4) -> tuple[int, str, str]:
+    """Como llamar_modelo, pero la IA puede consultar herramientas (varias
+    rondas) antes de dar su respuesta final. Sin herramientas es una sola llamada."""
+    if not herramientas or not ejecutar:
+        return await llamar_modelo(cfg, system, msgs, max_tokens, httpx=httpx)
+    import json as _json
+    openai = cfg.get("proveedor") == "openai"
+    if openai:
+        mensajes = [{"role": "system", "content": system}] + list(msgs)
+        tools = [{"type": "function", "function": {"name": h["name"], "description": h["description"],
+                                                   "parameters": h["input_schema"]}} for h in herramientas]
+    else:
+        mensajes = list(msgs)
+    async with httpx.AsyncClient(timeout=60) as c:
+        for ronda in range(max_rondas + 1):
+            ultima = ronda == max_rondas      # en la última ya no se vale consultar: tiene que contestar
+            if openai:
+                r = await c.post(f"{OPENAI_BASE}/chat/completions",
+                                 headers={"Authorization": f"Bearer {cfg['llave']}", "Content-Type": "application/json"},
+                                 json={"model": cfg["modelo"], "max_completion_tokens": max_tokens,
+                                       "messages": mensajes, "tools": tools,
+                                       "tool_choice": "none" if ultima else "auto"})
+            else:
+                r = await c.post(f"{cfg.get('base') or ANTHROPIC_BASE_DEFAULT}/messages",
+                                 headers={"x-api-key": cfg["llave"], "anthropic-version": "2023-06-01",
+                                          "Content-Type": "application/json"},
+                                 json={"model": cfg["modelo"], "max_tokens": max_tokens, "system": system,
+                                       "messages": mensajes, "tools": herramientas,
+                                       "tool_choice": {"type": "none" if ultima else "auto"}})
+            if r.status_code >= 400:
+                return r.status_code, "", r.text[:300]
+            d = r.json()
+            if openai:
+                try:
+                    msg = d["choices"][0]["message"]
+                except Exception:
+                    return r.status_code, "", "respuesta sin mensaje"
+                llamadas = msg.get("tool_calls") or []
+                if not llamadas:
+                    return r.status_code, (msg.get("content") or "").strip(), ""
+                mensajes.append({"role": "assistant", "content": msg.get("content"), "tool_calls": llamadas})
+                for ll in llamadas:
+                    fn = ll.get("function") or {}
+                    try:
+                        args = _json.loads(fn.get("arguments") or "{}")
+                    except Exception:
+                        args = {}
+                    mensajes.append({"role": "tool", "tool_call_id": ll.get("id"),
+                                     "content": await ejecutar(fn.get("name"), args)})
+            else:
+                bloques = d.get("content") or []
+                usos = [b for b in bloques if b.get("type") == "tool_use"]
+                if not usos:
+                    texto = "".join(b.get("text", "") for b in bloques if b.get("type") == "text")
+                    return r.status_code, texto.strip(), ""
+                mensajes.append({"role": "assistant", "content": bloques})
+                mensajes.append({"role": "user", "content": [
+                    {"type": "tool_result", "tool_use_id": u.get("id"),
+                     "content": await ejecutar(u.get("name"), u.get("input") or {})} for u in usos]})
+    return 200, "", "la IA no terminó de contestar"
+
+
 async def probar_llave(proveedor: str, llave: str, *, httpx, preferido: str = "") -> tuple[str | None, str]:
     """Prueba la llave pidiendo la lista de modelos. Devuelve (modelo, error)."""
     try:
