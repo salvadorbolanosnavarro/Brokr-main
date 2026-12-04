@@ -146,6 +146,7 @@
       '<span class="bk-badge bk-badge--dot ' + conf[1] + '">' + conf[0] + '</span></div>' + kpis +
       '<div class="ov-portales">' + (r.portales || []).map(chipPortal).join('') + '</div>' +
       '<div class="ov-pie">' + origen + ' Ya incluye ' + r.descuento_pct + ' % de descuento de negociación sobre precios de anuncio. ' +
+      'Cuando un anuncio no trae m² de construcción se compara por m² de lote. ' +
       'Es una opinión de valor comercial con anuncios públicos, no un avalúo.</div></div>';
     html += '<div class="ov-sec"><h2>Comparables usados (' + r.n_comparables + ')</h2>' + tabla(r.comparables) + '</div>';
     if (r.atipicos && r.atipicos.length) {
@@ -167,12 +168,13 @@
         var tit = esc(c.titulo || 'Anuncio');
         var liga = c.url ? '<a href="' + esc(c.url) + '" target="_blank" rel="noopener">' + tit + '</a>' : tit;
         var sub = esc([c.portal].concat(c.tambien_en || []).join(' · ')) + (c.colonia ? ' · ' + esc(c.colonia) : '');
+        var lote = c.base === 'terreno' && S.ultimo && S.ultimo.sujeto.tipo !== 'terreno';
         var precio = dinero(c.precio) + (c.moneda && c.moneda !== 'MXN' ? ' ' + esc(c.moneda) : '');
         return '<tr><td class="ov-c-foto">' + foto + '</td>' +
           '<td><div class="ov-tit">' + liga + '</div><div class="ov-sub">' + sub + '</div></td>' +
           '<td class="num" data-l="Precio">' + precio + '</td>' +
-          '<td class="num" data-l="Superficie">' + m2(c.m2_base) + '</td>' +
-          '<td class="num" data-l="Precio/m²">' + dinero(c.precio_m2) + '</td>' +
+          '<td class="num" data-l="Superficie">' + m2(c.m2_mostrado || c.m2_base) + (lote ? ' de lote' : '') + '</td>' +
+          '<td class="num" data-l="Precio/m²">' + dinero(c.precio_m2_mostrado || c.precio_m2) + (lote ? ' de lote' : '') + '</td>' +
           '<td class="num" data-l="Distancia">' + esc(dist(c)) + '</td></tr>';
       }).join('') + '</tbody></table>';
   }

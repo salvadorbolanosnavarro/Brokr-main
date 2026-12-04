@@ -162,7 +162,7 @@ class RouterTests(unittest.TestCase):
                 "postingLocation_postingGeolocation_geolocation_longitude": -100.4}
         c = ov._anuncio_apify(item, {"operacion": "venta", "municipio": "Monterrey", "estado": "Nuevo León"})
         self.assertEqual(c["tipo"], "casa")
-        self.assertEqual(c["m2_construccion"], 180)
+        self.assertEqual(c["m2_terreno"], 180)   # Inmuebles24 pone el lote en el título de casas
         self.assertEqual(c["recamaras"], 3)
         self.assertEqual(c["lat"], 25.7)
         self.assertEqual(c["foto_url"], "https://img10.naventcdn.com/a.jpg")
@@ -188,11 +188,28 @@ class RouterTests(unittest.TestCase):
         self.assertEqual(ov.clave_cache(s),
                          "opinion-valor://mx/ciudad-de-mexico/benito-juarez/del-valle-centro/departamento/venta")
 
-    def test_urls_de_respaldo(self):
+    def test_paginas_de_resultados_por_portal(self):
         from routers import opinion_valor as ov
-        u = ov._urls_respaldo({"tipo": "casa", "operacion": "venta", "municipio": "Morelia", "estado": "Michoacán"})
-        self.assertEqual(u["inmuebles24"], "https://www.inmuebles24.com/casas-en-venta-en-morelia.html")
-        self.assertEqual(u["mercadolibre"], "https://inmuebles.mercadolibre.com.mx/casas/venta/michoacan/morelia/")
+        u = ov.urls_de_resultados({"tipo": "departamento", "operacion": "venta", "colonia": "Del Valle Centro",
+                                   "municipio": "Benito Juárez", "estado": "Ciudad de México"})
+        self.assertIn(("https://www.inmuebles24.com/departamentos-en-venta-en-del-valle-centro.html", "zona"),
+                      u["inmuebles24"])
+        self.assertIn(("https://inmuebles.mercadolibre.com.mx/departamentos/venta/distrito-federal/benito-juarez/",
+                       "municipio"), u["mercadolibre"])
+        self.assertIn(("https://www.vivanuncios.com.mx/s-departamentos-en-venta/benito-juarez/v1c1294q0p1",
+                       "municipio"), u["vivanuncios"])
+        self.assertIn(("https://propiedades.com/del-valle-centro-benito-juarez/departamentos-venta", "zona"),
+                      u["propiedades"])
+        self.assertEqual(u["easybroker"], [])
+
+    def test_casa_sin_construccion_se_compara_por_lote(self):
+        s = dict(SUJETO, m2_construccion=200, m2_terreno=160)
+        lista = [dict(anuncio(4_000_000 + i * 20_000, None, url=f"https://x.mx/{i}"), m2_terreno=160)
+                 for i in range(9)]
+        r = calc.calcular(s, lista)
+        self.assertTrue(r["emitido"])
+        self.assertEqual(r["comparables"][0]["base"], "terreno")
+        self.assertAlmostEqual(r["valor_oferta"], 4_080_000, delta=60_000)
 
     def test_validacion_de_entrada(self):
         from fastapi import HTTPException
