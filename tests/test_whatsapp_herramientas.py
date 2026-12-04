@@ -168,3 +168,86 @@ def _deps(h):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class EasyBrokerEnVivo(unittest.TestCase):
+    LISTA = [
+        {"public_id": "EB-AA1", "title": "Casa con alberca en Tres Marías", "property_type": "Casa",
+         "location": "Tres Marías, Morelia, Michoacán", "bedrooms": 4, "bathrooms": 3, "construction_size": 300,
+         "operations": [{"type": "sale", "amount": 6500000, "currency": "mxn"}]},
+        {"public_id": "EB-BB2", "title": "Depa en renta", "property_type": "Departamento",
+         "location": "Juriquilla, Querétaro", "bedrooms": 2,
+         "operations": [{"type": "rental", "amount": 18000, "currency": "MXN"}]},
+        {"public_id": "EB-CC3", "title": "Casa barata", "property_type": "Casa", "location": "Centro, Morelia",
+         "bedrooms": 2, "show_prices": False, "operations": [{"type": "sale", "amount": 1500000}]},
+    ]
+    DETALLE = {"public_id": "EB-AA1", "title": "Casa con alberca", "status": "published",
+               "property_type": "Casa", "location": {"name": "Tres Marías, Morelia", "street": "Calle Secreta 5"},
+               "operations": [{"type": "sale", "amount": 6500000, "currency": "MXN"}], "description": "Vista al lago.",
+               "features": [{"name": "Alberca"}, "Jardín"], "key_code": "LLAVE-9", "internal_id": "INT-77",
+               "agent": {"full_name": "Pepe", "email": "pepe@x.com"}, "expenses": 3000,
+               "public_url": "https://www.easybroker.com/mx/inmueble/EB-AA1"}
+
+    def _ejecutor(self, propias=()):
+        from routers.whatsapp_herramientas_eb import ejecutor_con_eb
+        llamadas = []
+
+        async def eb_get(ruta, params):
+            llamadas.append((ruta, params))
+            if ruta == "/properties":
+                return {"content": self.LISTA, "pagination": {"next_page": None}}
+            return self.DETALLE if ruta == "/properties/EB-AA1" else None
+
+        class Db(_Db):
+            async def sb_get(s, tabla, params):
+                s.consultas.append((tabla, params))
+                if tabla == "propiedades" and "eb_public_id" in params:
+                    return [{"id": b, "eb_public_id": e} for e, b in propias if e in params["eb_public_id"]]
+                return await super().sb_get(tabla, params)
+        db = Db([dict(CASA, eb_public_id="EB-BB2")] if propias else [])
+        return ejecutor_con_eb("u1", {}, sb_get=db.sb_get, log=_Log(), eb_get=eb_get), llamadas
+
+    def test_busca_solo_publicadas_y_filtra(self):
+        correr, llamadas = self._ejecutor()
+        r = json.loads(asyncio.run(correr("buscar_en_easybroker", {"operacion": "venta", "zona": "tres marias",
+                                                                    "recamaras_min": 3})))
+        self.assertEqual([x["id"] for x in r["resultados"]], ["EB-AA1"])
+        self.assertEqual(r["resultados"][0]["precio"], "$6,500,000 MXN")
+        self.assertIn(("search[statuses][]", "published"), llamadas[0][1])
+        r = json.loads(asyncio.run(correr("buscar_en_easybroker", {"operacion": "venta", "precio_max": 2000000})))
+        self.assertEqual(r["resultados"][0]["precio"], "precio no público (el asesor lo da directamente)")
+
+    def test_si_ya_esta_en_broquer_da_su_id(self):
+        correr, _ = self._ejecutor(propias=[("EB-BB2", "p1")])
+        r = json.loads(asyncio.run(correr("buscar_en_easybroker", {"operacion": "renta"})))
+        self.assertEqual(r["resultados"][0]["id_broquer"], "p1")
+
+    def test_detalle_en_vivo_sin_datos_privados(self):
+        correr, _ = self._ejecutor()
+        texto = asyncio.run(correr("ver_inmueble", {"id": "EB-AA1"}))
+        for privado in ("LLAVE-9", "INT-77", "Pepe", "pepe@", "Calle Secreta"):
+            self.assertNotIn(privado, texto)
+        d = json.loads(texto)
+        self.assertEqual(d["amenidades"], ["Alberca", "Jardín"])
+        self.assertEqual(d["liga"], "https://www.easybroker.com/mx/inmueble/EB-AA1")
+        self.assertEqual(d["mantenimiento"], "$3,000 al mes")
+
+    def test_las_demas_herramientas_siguen_igual(self):
+        correr, llamadas = self._ejecutor()
+        self.assertIn("error", json.loads(asyncio.run(correr("ver_inmueble", {"id": "p9"}))))
+        self.assertEqual(llamadas, [])
+        nombres = [d["name"] for d in correr.definiciones]
+        self.assertEqual(nombres[-1], "buscar_en_easybroker")
+        self.assertIn("liga", correr.reglas)
+
+    def test_sin_llave_de_easybroker_no_aparece(self):
+        from unittest import mock
+
+        from routers.whatsapp_herramientas_eb import herramientas_de
+
+        async def sin_llave(_):
+            return None
+        with mock.patch("routers.easybroker_config.get_eb_key_for_user", sin_llave):
+            correr = asyncio.run(herramientas_de("u1", {}, sb_get=_Db().sb_get, log=_Log()))
+        self.assertFalse(hasattr(correr, "definiciones"))
+        self.assertIsNone(asyncio.run(herramientas_de(None, {}, sb_get=_Db().sb_get, log=_Log())))

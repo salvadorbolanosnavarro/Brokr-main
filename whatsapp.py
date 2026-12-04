@@ -356,7 +356,7 @@ async def _entrenamiento_de(user_id: str, numero_id: str) -> dict:
 # =============================================================================
 from routers.whatsapp_brain import _recepcion2_responde_core
 from routers.whatsapp_ia_propia import llave_de as _ia_llave_de, marcar_falla as _ia_marcar_falla
-from routers.whatsapp_herramientas import ejecutor as _herramientas_de
+from routers.whatsapp_herramientas_eb import herramientas_de as _herramientas_de
 
 
 async def _ia_propia_falla(cfg: dict, status: int, err: str) -> None:
@@ -391,8 +391,8 @@ async def recepcion2_responde(history: list, contexto: str, agente: dict, entren
         log=log,
         llave=llave,
         on_llave_falla=_ia_propia_falla,
-        # Herramientas: la IA consulta el inventario y la agenda del dueño antes de contestar.
-        ejecutar_herramienta=_herramientas_de(user_id, entren, sb_get=sb_get, log=log) if user_id else None,
+        # Herramientas: inventario, agenda y (si está conectado) EasyBroker en vivo.
+        ejecutar_herramienta=await _herramientas_de(user_id, entren, sb_get=sb_get, log=log),
     )
 
 
