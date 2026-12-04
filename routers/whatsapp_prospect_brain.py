@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from routers.whatsapp_cambios_ia import registrar_cambio_ia
 from routers.whatsapp_contexto import historial_previo
+from routers.whatsapp_herramientas import por_ids
 from routers.whatsapp_identidad import (
     clase_de_contacto, contexto_para_ia, es_prospecto, nombre_autopresentado, nombre_crm,
     quitar_nombre_no_confirmado, sin_ia,
@@ -244,7 +245,14 @@ async def _responder_conversacion_core(item: dict, numero: dict, user_id: str, *
                 respaldo = _parsear_presupuesto(resultado.get("presupuesto") or contacto.get("presupuesto") or "")
                 if respaldo:
                     filtros_ia = {**filtros_ia, "precio_max": respaldo}
-            props, zona_sin_resultados = await _buscar_inmuebles(user_id, filtros_ia)
+            # La IA ya consultó el inventario y eligió cuáles mandar: se mandan
+            # exactamente esos. Si no, la búsqueda por filtros de siempre.
+            elegidos = (await por_ids(user_id, accion.get("ids") or [], sb_get=sb_get)
+                        if accion.get("ids") else [])
+            if elegidos:
+                props, zona_sin_resultados = elegidos, False
+            else:
+                props, zona_sin_resultados = await _buscar_inmuebles(user_id, filtros_ia)
             if props:
                 enviados = []
                 # Las fichas se arman EN PARALELO. En serie eran hasta 45
