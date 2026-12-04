@@ -32,6 +32,8 @@ MIN_COMPARABLES = 8          # por debajo se amplía la zona
 MIN_PARA_VALOR = 3           # con menos no se da número
 TOLERANCIA_TAMANO = 0.40     # ±40 % del tamaño del sujeto
 DESCUENTO_DEFECTO = 5.0      # % de negociación sobre precio de oferta
+# Estado de conservación del sujeto (mismos valores que el Análisis comparativo).
+CONSERVACION_PCT = {"excelente": 5.0, "bueno": 0.0, "regular": -7.0, "remodelar": -15.0}
 
 # Anillos de búsqueda: (clave, etiqueta para la persona, radio en metros).
 ANILLOS = (
@@ -518,6 +520,8 @@ def calcular(sujeto: Dict[str, Any], anuncios: List[Dict[str, Any]],
     dispersion = (p75 - p25) / mediana if (mediana and p25 is not None and p75 is not None) else None
     confianza = _confianza(len(usados), dispersion)
     factor = 1 - max(0.0, min(30.0, float(descuento_pct))) / 100.0
+    conservacion = CONSERVACION_PCT.get(sujeto.get("conservacion") or "bueno", 0.0)
+    factor *= 1 + conservacion / 100.0
 
     emitido = confianza != "sin_datos" and bool(s_area)
     valor = rango = None
@@ -533,7 +537,8 @@ def calcular(sujeto: Dict[str, Any], anuncios: List[Dict[str, Any]],
         "valor_oferta": redondear(s_area * mediana, op) if emitido else None,
         "precio_m2": round(mediana) if mediana else None,
         "precio_m2_rango": [round(p25), round(p75)] if emitido else None,
-        "descuento_pct": round((1 - factor) * 100, 2),
+        "descuento_pct": max(0.0, min(30.0, float(descuento_pct))),
+        "conservacion_pct": conservacion,
         "dispersion_pct": round(dispersion * 100, 1) if dispersion is not None else None,
         "confianza": confianza,
         "anillo": anillo,

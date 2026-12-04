@@ -116,6 +116,7 @@ class ConsultaIn(BaseModel):
     recamaras: Optional[float] = None
     banos: Optional[float] = None
     edad: Optional[float] = None
+    conservacion: str = "bueno"       # excelente | bueno | regular | remodelar
     descuento_pct: Optional[float] = None
     lat: Optional[float] = None       # si la colonia vino del autocompletado
     lng: Optional[float] = None
@@ -141,6 +142,7 @@ def _sujeto(body: ConsultaIn) -> Dict[str, Any]:
         "m2_construccion": calc.numero(body.m2_construccion), "m2_terreno": calc.numero(body.m2_terreno),
         "recamaras": calc.numero(body.recamaras), "banos": calc.numero(body.banos),
         "edad": body.edad if body.edad is not None and 0 <= body.edad <= 150 else None,
+        "conservacion": body.conservacion if body.conservacion in calc.CONSERVACION_PCT else "bueno",
     }
     if body.lat and body.lng and -90 <= body.lat <= 90 and -180 <= body.lng <= 180:
         s["lat"], s["lng"], s["precision_ubicacion"] = body.lat, body.lng, "colonia"
