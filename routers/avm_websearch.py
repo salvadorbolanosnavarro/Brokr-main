@@ -152,7 +152,8 @@ _FIRECRAWL_LISTING_PROMPT = (
     "(colonia/calle tal como aparece), operación (venta o renta), precio (solo "
     "el número, sin símbolos de moneda ni separadores), moneda, superficie de "
     "terreno en m2, superficie de construcción en m2, recámaras, baños, "
-    "estacionamientos y la liga (URL) del anuncio individual. Si un dato no "
+    "estacionamientos, la liga (URL) del anuncio individual y la liga de su "
+    "foto principal. Si un dato no "
     "aparece explícitamente para ESE anuncio, omite el campo — nunca inventes "
     "ni adivines un valor, y nunca mezcles datos de anuncios distintos. No "
     "incluyas anuncios sin precio."
@@ -177,6 +178,7 @@ _FIRECRAWL_LISTING_SCHEMA = {
                     "banos": {"type": "number"},
                     "estacionamientos": {"type": "number"},
                     "url": {"type": "string"},
+                    "foto_url": {"type": "string"},
                 },
             },
         },
@@ -240,6 +242,11 @@ def _formatea_estructurado_firecrawl(datos: Dict[str, Any], url_pagina: str = ""
             liga = urljoin(url_pagina, liga)
         if liga.startswith(("http://", "https://")):
             partes.append(f"url={liga}")
+        foto = str(anuncio.get("foto_url") or "").strip()
+        if foto.startswith("//"):
+            foto = "https:" + foto
+        if foto.startswith(("http://", "https://")) and " " not in foto and "|" not in foto:
+            partes.append(f"foto_url={foto[:300]}")
         clave = "|".join(partes)
         if clave in vistos:
             continue
@@ -1035,6 +1042,9 @@ async def _fetch_candidate_pages(
     async def one(item: Dict[str, Any]) -> Dict[str, Any]:
         url = item.get("url", "")
         host = _host(url)
+        from core.side_effects import market_read_blocked
+        if market_read_blocked(url):
+            return {**item, "fetch_status": "skipped_staging_integration", "page_text": ""}
         if any(bad in host for bad in BLOCKED_FETCH_DOMAINS):
             return {**item, "fetch_status": "skipped_domain", "page_text": ""}
 

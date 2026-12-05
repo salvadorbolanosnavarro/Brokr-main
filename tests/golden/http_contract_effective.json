@@ -1,5 +1,5 @@
 {
-  "count": 378,
+  "count": 379,
   "operations": [
     {
       "body": false,
@@ -2452,6 +2452,16 @@
       "path": "/noticias",
       "responses": [
         "200"
+      ]
+    },
+    {
+      "body": true,
+      "method": "POST",
+      "params": [],
+      "path": "/opinion-valor/estimar",
+      "responses": [
+        "200",
+        "422"
       ]
     },
     {
