@@ -151,6 +151,26 @@ class Conversacion(unittest.TestCase):
         self.assertEqual(db.consultas[0][1]["user_id"], "eq.u1")
 
 
+    def test_si_contesta_en_prosa_pide_el_formato_y_no_se_apaga(self):
+        prosa = "¡Hola! Qué bonita casa, ¿me compartes la ubicación?"
+        h = _Httpx([_Resp(200, {"content": [{"type": "text", "text": prosa}]}),
+                    _Resp(200, {"content": [{"type": "text", "text": json.dumps(RESPUESTA)}]})])
+        import routers.whatsapp_brain as brain
+        r = asyncio.run(brain._recepcion2_responde_core(
+            [{"role": "user", "content": "Tiene 100 metros y cuesta $400,000"}], "ctx", {"nombre": "Chava"}, {},
+            **_deps(h)))
+        self.assertEqual(r["reply"], RESPUESTA["reply"])
+        self.assertIn("formato", h.llamadas[1][2]["messages"][-1]["content"])
+
+    def test_si_ni_reparando_trae_json_usa_la_prosa(self):
+        prosa = "Claro, déjame revisarlo y te aviso."
+        h = _Httpx([_Resp(200, {"content": [{"type": "text", "text": prosa}]})] * 2)
+        import routers.whatsapp_brain as brain
+        r = asyncio.run(brain._recepcion2_responde_core(
+            [{"role": "user", "content": "hola"}], "ctx", {"nombre": "Chava"}, {}, **_deps(h)))
+        self.assertEqual(r["reply"], prosa)
+
+
 def _deps(h):
     from routers.whatsapp_training import (
         TRAINING_DEFAULTS, _calificacion_para_prompt, _conocimiento_para_prompt, _reglas_para_prompt,
