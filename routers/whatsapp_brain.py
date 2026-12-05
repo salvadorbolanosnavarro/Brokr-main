@@ -5,10 +5,12 @@ implementation does not change monkeypatch/runtime dependency semantics.
 """
 from __future__ import annotations
 
+import json
+
 from core.paises import contexto_whatsapp
 from routers.whatsapp_contexto import REGLAS_CONTEXTO
 from routers.whatsapp_herramientas import DEFINICIONES, REGLAS_HERRAMIENTAS
-from routers.whatsapp_ia_propia import conversar, es_falla_de_llave
+from routers.whatsapp_ia_propia import conversar, es_falla_de_llave, llamar_modelo
 
 
 # Owner's exact wording (2026-12-03). Also checked by tests.
@@ -19,6 +21,34 @@ REGLAS_NOMBRES = (
     "- Si no conoces el nombre del contacto con certeza (CRM o perfil de WhatsApp), no uses ningún nombre.\n"
     "- Si el mensaje es ambiguo o parece de un colega, responde neutral y pásale el chat a un humano.\n"
 )
+
+
+PEDIR_FORMATO = ("(Mensaje del sistema, no del prospecto) Tu respuesta anterior no vino en el formato "
+                 "requerido. Reescríbela ÚNICAMENTE como el JSON indicado en tus instrucciones, con el mismo "
+                 "mensaje para el prospecto en 'reply'. Sin texto antes ni después.")
+
+
+def _leer_json(text: str | None) -> dict | None:
+    """El JSON de la respuesta, aunque venga envuelto en ```json o con texto alrededor."""
+    t = (text or "").replace("```json", "").replace("```", "").strip()
+    s, e = t.find("{"), t.rfind("}")
+    if s == -1 or e == -1:
+        return None
+    try:
+        salida = json.loads(t[s:e + 1])
+    except Exception:
+        return None
+    return salida if isinstance(salida, dict) else None
+
+
+def _respuesta_en_texto(text: str | None) -> dict | None:
+    """Último recurso: el modelo contestó bien pero en texto normal. Se manda ese
+    texto tal cual (sin acción) en vez de apagar la IA por "falla técnica"."""
+    t = (text or "").strip()
+    if not t or "{" in t or len(t) > 1200:
+        return None
+    return {"reply": t, "temperatura": None, "score": None, "presupuesto": None, "forma_pago": None,
+            "busca": None, "resumen": None, "nota": None, "accion": None}
 
 
 async def _recepcion2_responde_core(
@@ -175,11 +205,19 @@ async def _recepcion2_responde_core(
                 ultimo_error = "respuesta vacía de la IA"
                 await asyncio.sleep(2 * intento)
                 continue
-            t = text.replace("```json", "").replace("```", "").strip()
-            s, e = t.find("{"), t.rfind("}")
-            if s != -1 and e != -1:
-                t = t[s:e + 1]
-            salida = json.loads(t)
+            salida = _leer_json(text)
+            if salida is None:
+                # Después de consultar herramientas, el modelo a veces contesta
+                # en texto normal en vez del JSON. Antes eso se reintentaba
+                # entero (otra vez las herramientas, mismo resultado) y a la
+                # tercera se apagaba la IA con "falla técnica". Ahora se le pide
+                # que pase su propia respuesta al formato, sin herramientas.
+                st2, t2, _ = await llamar_modelo(destino, system, msgs + [
+                    {"role": "assistant", "content": text},
+                    {"role": "user", "content": PEDIR_FORMATO}], 1600, httpx=httpx)
+                salida = _leer_json(t2) if st2 < 400 else None
+                if salida is None:
+                    salida = _respuesta_en_texto(text)
             if isinstance(salida, dict) and (salida.get("reply") or "").strip():
                 return salida
             ultimo_error = "la respuesta no traía 'reply'"
