@@ -891,3 +891,11 @@
     }
   }
 })();
+
+// "Propiedades de colegas por completar" (alta automática desde WhatsApp).
+(function () {
+  var s = document.createElement('script');
+  s.src = 'colegas-pendientes.js';
+  s.defer = true;
+  document.head.appendChild(s);
+})();

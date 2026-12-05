@@ -785,7 +785,22 @@ async def _procesar_en_segundo_plano(item: dict):
         log=log, _correr_automatizaciones=_correr_automatizaciones,
         WA2_DEBOUNCE=WA2_DEBOUNCE, asyncio=asyncio, _lock_conv=_lock_conv,
         _broq_asesor=_broq_asesor, _responder_conversacion=_responder_conversacion,
+        _alta_colegas=_alta_colegas_capturar,
     )
+
+
+# Alta automática desde WhatsApp (solo cuentas con wa2_cuenta_flags.auto_alta_colegas).
+from routers.whatsapp_alta_colegas import abrir_tanda_por_ia as _abrir_tanda_core, capturar_mensaje as _capturar_core
+from routers import whatsapp_alta_colegas_api as _alta_api
+router.include_router(_alta_api.router)
+
+
+async def _alta_colegas_capturar(item: dict) -> bool:
+    return await _capturar_core(item, _alta_api.deps())
+
+
+async def _abrir_tanda_alta(item: dict) -> None:
+    await _abrir_tanda_core(item, _alta_api.deps())
 
 
 
@@ -853,7 +868,7 @@ async def _responder_conversacion(item: dict, numero: dict, user_id: str):
         _resolver_inmueble_id=_resolver_inmueble_id, sb_post=sb_post,
         _fecha_hora_utc_iso=_fecha_hora_utc_iso, _construir_ics=_construir_ics,
         _wa_send_document=_wa_send_document, _alta_inmueble=_alta_inmueble, log=log, _money=_money,
-        _guardar_nota_sistema=_guardar_nota_sistema,
+        _guardar_nota_sistema=_guardar_nota_sistema, _abrir_tanda_alta=_abrir_tanda_alta,
     )
 
 
@@ -1468,6 +1483,10 @@ async def _iniciar_seguimientos() -> None:
     # Manda mensajes reales: igual que los recordatorios, solo en UNA instancia.
     if settings.reminders_enabled:
         asyncio.create_task(_seguimientos_ciclo())
+        _alta_api.configurar(wa_send_text=_wa_send_text, guardar_mensaje=_guardar_mensaje,
+                             guardar_nota=_guardar_nota_sistema, enviar_push=enviar_push,
+                             get_org_context=get_org_context)
+        asyncio.create_task(_alta_api.ciclo())
 
 
 
