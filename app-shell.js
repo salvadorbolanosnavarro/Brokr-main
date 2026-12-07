@@ -324,7 +324,7 @@
     ['CRM', ['props','contactos','clientes','buzon','whatsapp','estadisticas']],
     ['Documentos', ['contratos','firmas','cumplimiento']],
     ['Marketing', ['facebook-ads','mi-sitio','video','ficha-manual','image-cleaner','buscador']],
-    ['Dinero', ['finanzas','isr','impuestos']],
+    ['Dinero', ['opinion-valor','finanzas','isr','impuestos']],
   ];
   const CONTEXT_LABELS = {
     'home':         'Dashboard principal — menú de módulos',
