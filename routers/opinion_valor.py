@@ -4,7 +4,7 @@ POST /opinion-valor/estimar
     El asesor captura la propiedad (colonia o dirección, municipio, estado,
     tipo, operación, m², recámaras, baños y edad). En ese momento se buscan
     anuncios en Inmuebles24, Vivanuncios, Lamudi, Propiedades.com, Mercado
-    Libre y EasyBroker; se limpian; y ``core/opinion_valor.py`` calcula el
+    Libre; se limpian; y ``core/opinion_valor.py`` calcula el
     valor con aritmética fija (la IA nunca calcula).
 
 Cómo se buscan los anuncios (todo en paralelo, con reloj de ~50 s):
@@ -73,7 +73,6 @@ PORTALES = (
     ("lamudi", "Lamudi", "lamudi.com.mx"),
     ("propiedades", "Propiedades.com", "propiedades.com"),
     ("mercadolibre", "Mercado Libre", "inmuebles.mercadolibre.com.mx"),
-    ("easybroker", "EasyBroker", "easybroker.com"),
 )
 NOMBRE_PORTAL = {k: n for k, n, _ in PORTALES}
 
@@ -299,8 +298,8 @@ def urls_de_resultados(s: Dict[str, Any]) -> Dict[str, List[Tuple[str, str]]]:
 
 async def _paginas_por_portal(s: Dict[str, Any]) -> Dict[str, List[Tuple[str, str]]]:
     """{portal: [(url, nivel)]}. Base: las páginas de resultados armadas;
-    el buscador web agrega EasyBroker (no tiene liga de búsqueda pública) y
-    una página extra por portal cuando encuentra una de la colonia."""
+    el buscador web agrega una página extra por portal cuando encuentra una
+    de la colonia."""
     salida = urls_de_resultados(s)
     tipo_p = _TIPO_PLURAL[s["tipo"]]
     lugar = f'"{s["colonia"]}" {s["municipio"]}' if s["colonia"] else f'{s["municipio"]} {s["estado"]}'
@@ -315,13 +314,13 @@ async def _paginas_por_portal(s: Dict[str, Any]) -> Dict[str, List[Tuple[str, st
             resultados = [[] for _ in trabajos]
     vistos = {mercado.url_canonica(u) for lista in salida.values() for u, _ in lista}
     for (clave, _), lote in zip(trabajos, resultados):
-        tope = 2 if clave == "easybroker" else 1
+        tope = 1
         for item in lote if isinstance(lote, list) else []:
             url = str(item.get("url") or "")
             canon = mercado.url_canonica(url)
             if not canon or canon in vistos or not _del_portal(url, dominios[clave]):
                 continue
-            if clave != "easybroker" and not _es_listado(url):
+            if not _es_listado(url):
                 continue  # un anuncio suelto rinde 1 comparable; una página de resultados, 20-30
             vistos.add(canon)
             salida[clave].append((url, "zona"))
