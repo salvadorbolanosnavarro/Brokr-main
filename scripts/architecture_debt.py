@@ -87,7 +87,7 @@ LARGE_FILE_MAX_BYTES = {
     # Bumped 1,524 bytes: "Eliminar mi cuenta" avisa antes de confirmar si
     # hay una suscripción activa y muestra por qué no se pudo eliminar
     # (cancelación fallida) — pedido del usuario, no debt.
-    "app-shell.js": 260_842,
+    "app-shell.js": 261_212,  # +370: entrada «Opinión de valor» en el menú
     "whatsapp.py": 223_594,
     "contratos.html": 156_081,
     # Bumped 5,747 bytes: los cambios de estatus, notas, comisión real y

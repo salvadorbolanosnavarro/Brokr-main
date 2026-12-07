@@ -42,7 +42,14 @@ from core import opinion_valor_tarjetas as tarjetas
 from core.cache import cache_get, cache_set
 from core.config import settings
 from core.database import get_rows, post_rows, upsert_rows
-from core.side_effects import is_staging, market_read_blocked
+try:  # staging trae el interruptor de efectos; producción no lo necesita
+    from core.side_effects import is_staging, market_read_blocked
+except ImportError:  # pragma: no cover - producción
+    def is_staging() -> bool:
+        return False
+
+    def market_read_blocked(url: str) -> bool:
+        return False
 from core.auth import require_user_id
 from core.subscriptions import require_paid_feature_access
 from limites import exigir_cupo
