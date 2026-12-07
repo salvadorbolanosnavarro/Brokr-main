@@ -20,8 +20,9 @@ ROOT = Path(__file__).resolve().parents[1]
 # mobile tab bar, transparent monogram and the Inicio/Agenda/Estadísticas/
 # Inmuebles fixes, fixed bottom sheets on phones (cecil/movil-hojas) and the
 # centered floating action (cecil/movil-fab) and the hola@cecilapp.co contact
-# (cecil/correo-cecilapp). Previous: 524b87d, 2a8a51f, 60aa01e, df49373.
-DESIGN_REF = 'f1fbffabdf38dcd6606406ed14ab71e75f888bee'
+# (cecil/correo-cecilapp), and Opinión de valor in the menu (cecil/opinion-valor,
+# eee3be9 on f1fbffa). Previous: f1fbffa, 524b87d, 2a8a51f, 60aa01e, df49373.
+DESIGN_REF = 'eee3be9dcb2c470ec26d70dcc883ab8fc27b26b9'
 BASE_REF = '2a1f4f58f9cfa6df772c8956a1dc09f5ab72c56d'
 EXTENSIONS = {'.html', '.js', '.css', '.svg', '.png', '.jpg', '.jpeg', '.webp', '.ico', '.woff', '.woff2', '.ttf', '.gif', '.mp4', '.webm'}
 FOLDERS = {'brand', 'fonts', 'ui', 'styles', 'vendor', 'videos'}
@@ -158,6 +159,11 @@ def build(output):
         'whatsapp.py','colegas-pendientes.js','propiedades-plus.js','capacitor-bridge.js',
         'migracion-whatsapp-alta-colegas.sql','reparacion-alta-colegas-2026-12-04.sql',
         'tests/test_whatsapp_alta_colegas.py','tests/test_file_validation.py','tests/test_whatsapp_herramientas.py'})
+    # Opinión de valor en vivo: backend shared through the API; its page and
+    # menu entry are already in the design snapshot (cecil/opinion-valor).
+    allowed_changes.update({'core/opinion_valor.py','core/opinion_valor_tarjetas.py','routers/opinion_valor.py',
+        'routers/avm_websearch.py','main.py','opinion-valor.html','opinion-valor.js','app-shell.js',
+        'scripts/architecture_debt.py','tests/test_opinion_valor.py','tests/golden/http_contract_effective.json'})
     changed=set(git('diff','--name-only',BASE_REF,'HEAD').decode().splitlines())
     # Backend-only API, MCP and Zapier app of Cecil (cecil_api/, zapier/cecil/,
     # their tests, SQL and the api.cecilapp.co Worker): never part of the artifact.
