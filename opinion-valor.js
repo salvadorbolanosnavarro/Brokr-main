@@ -33,7 +33,7 @@
 
   function formulario() {
     raiz.innerHTML =
-      '<p class="ov-sub" style="margin-bottom:var(--sp-4)">Busca en este momento anuncios parecidos en Inmuebles24, Vivanuncios, Lamudi, Propiedades.com, Mercado Libre y EasyBroker, y te da un valor con su rango. Funciona en todo México.</p>' +
+      '<p class="ov-sub" style="margin-bottom:var(--sp-4)">Busca en este momento anuncios parecidos en Inmuebles24, Vivanuncios, Lamudi, Propiedades.com y Mercado Libre, y te da un valor con su rango. Funciona en todo México.</p>' +
       '<form class="bk-card bk-card--pad bk-card--raise bk-stack" id="ov-form" autocomplete="off">' +
       '<div class="ov-grid2">' +
       '<div class="bk-field"><label class="bk-label" for="f-tipo">Tipo de inmueble</label><select class="bk-select" id="f-tipo">' + opts(TIPOS, 'casa') + '</select></div>' +

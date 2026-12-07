@@ -213,7 +213,7 @@ class RouterTests(unittest.TestCase):
                        "municipio"), u["vivanuncios"])
         self.assertIn(("https://propiedades.com/del-valle-centro-benito-juarez/departamentos-venta", "zona"),
                       u["propiedades"])
-        self.assertEqual(u["easybroker"], [])
+        self.assertNotIn("easybroker", u)
 
     def test_casa_sin_construccion_se_compara_por_lote(self):
         s = dict(SUJETO, m2_construccion=200, m2_terreno=160)
