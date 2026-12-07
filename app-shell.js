@@ -303,6 +303,7 @@
     // Números.
     // Oculto mientras se perfecciona; la página sigue en acm.html.
     { key:'acm',          href:'acm.html',           label:'Análisis comparativo', group:'numeros',    icon:'chart', hidden:true },
+    { key:'opinion-valor',href:'opinion-valor.html', label:'Opinión de valor',    group:'numeros',     icon:'chart' },
     { key:'isr',          href:'isr.html',           label:'ISR',                 group:'numeros',     icon:'calculator' },
     { key:'impuestos',    href:'impuestos.html',     label:'Impuestos',           group:'numeros',     icon:'calculator' },
     { key:'finanzas',     href:'finanzas.html',      label:'Finanzas',            group:'numeros',     icon:'wallet' },
@@ -342,6 +343,7 @@
     'cumplimiento': 'Cumplimiento PLD/UIF — expediente único de identificación del cliente, umbrales de aviso, acumulación de operaciones, avisos al SPPLD y bitácora',
     'firmas':       'Firma electrónica — mandar contratos a firma de las partes, código de verificación, constancia de firma y verificación pública por folio',
     'acm':          'Análisis comparativo de mercado — comparables, rango y estrategia de precio para presentar al propietario',
+    'opinion-valor':'Opinión de valor — valor sugerido en vivo con anuncios de los portales, en todo México',
     'ficha-manual': 'Ficha Técnica Manual — crear ficha sin EasyBroker',
     'isr':          'Calculadora ISR por enajenación de inmuebles',
     'impuestos':    'Calculadora de impuestos por venta de inmuebles del país de la cuenta',
@@ -368,6 +370,7 @@
     'cumplimiento':  { title:'Cumplimiento',           sub:'El expediente de identificación de cada cliente, el control de umbrales y los avisos a la UIF, en un solo lugar.' },
     'firmas':        { title:'Firma electrónica',      sub:'Manda el contrato, cada parte firma desde su celular y te regresa con constancia.', actions:'#fr-nuevo' },
     'acm':           { title:'Análisis comparativo',   sub:'Comparables, rango y estrategia de precio para presentarle al propietario.' },
+    'opinion-valor': { title:'Opinión de valor',       sub:'Valor sugerido con anuncios de los portales, buscados en este momento.' },
     'impuestos-avanzada': { title:'Calculadora avanzada', sub:'Varios titulares, usufructo y nuda propiedad, herencias y adquisiciones en distintas fechas.' },
     'ficha-manual':  { title:'Ficha técnica',          sub:'Crea fichas profesionales de tus propiedades.' },
     'isr':           { title:'ISR',         sub:'ISR por enajenación de inmuebles con el INPC vigente.' },
