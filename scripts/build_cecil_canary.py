@@ -21,8 +21,8 @@ ROOT = Path(__file__).resolve().parents[1]
 # Inmuebles fixes, fixed bottom sheets on phones (cecil/movil-hojas) and the
 # centered floating action (cecil/movil-fab) and the hola@cecilapp.co contact
 # (cecil/correo-cecilapp), and Opinión de valor in the menu (cecil/opinion-valor,
-# eee3be9 on f1fbffa). Previous: f1fbffa, 524b87d, 2a8a51f, 60aa01e, df49373.
-DESIGN_REF = 'eee3be9dcb2c470ec26d70dcc883ab8fc27b26b9'
+# 97763b9 on f1fbffa). Previous: eee3be9, f1fbffa, 524b87d, 2a8a51f, 60aa01e, df49373.
+DESIGN_REF = '97763b90ba6ebc0ac720c409f019b0288f0042f7'
 BASE_REF = '2a1f4f58f9cfa6df772c8956a1dc09f5ab72c56d'
 EXTENSIONS = {'.html', '.js', '.css', '.svg', '.png', '.jpg', '.jpeg', '.webp', '.ico', '.woff', '.woff2', '.ttf', '.gif', '.mp4', '.webm'}
 FOLDERS = {'brand', 'fonts', 'ui', 'styles', 'vendor', 'videos'}
