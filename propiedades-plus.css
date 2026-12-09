@@ -143,3 +143,26 @@
   position: absolute; left: 4px; bottom: 4px; padding: 2px 6px; border-radius: var(--r-pill);
   background: var(--warn); color: var(--bone); font-size: var(--fs-label-3); font-weight: 600; pointer-events: none;
 }
+
+/* Fecha exacta / periodo (filtro-fecha.js) */
+.filtro-fecha-rango { display: inline-flex; align-items: center; gap: 6px; color: var(--mute); font-size: var(--fs-xs); }
+.filtro-fecha-rango[hidden] { display: none; }
+.filtro-fecha-rango input {
+  height: 44px; padding: 0 12px;
+  background: var(--bone); border: 1px solid var(--line-2); border-radius: var(--r-pill);
+  color: var(--ink); font-size: var(--fs-sm); font-family: inherit;
+}
+
+/* Tipo multi-selección: mismo dropdown que estatus, con grupos y scroll */
+.props-tipo-dropdown { min-width: 240px; max-height: 360px; overflow-y: auto; }
+.props-tipo-grupo {
+  padding: 8px 16px 4px; font-size: var(--fs-xs); font-weight: 600;
+  color: var(--mute); text-transform: uppercase; letter-spacing: .04em;
+}
+/* Casillas compactas en los menús de tipo y estatus (sin el alto táctil de 44px de los inputs) */
+.props-est-dropdown .props-est-option input[type="checkbox"] { height: 15px; min-height: 0; margin: 0; padding: 0; }
+.props-tipo-grupo:not(:first-child) { border-top: 1px solid var(--line); margin-top: 4px; }
+@media (max-width: 720px) {
+  .filtro-fecha-rango { width: 100%; }
+  .filtro-fecha-rango input { flex: 1; min-width: 0; }
+}
