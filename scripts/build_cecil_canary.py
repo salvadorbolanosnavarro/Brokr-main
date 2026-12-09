@@ -157,7 +157,7 @@ def build(output):
     allowed_changes.update({'routers/whatsapp_alta_colegas.py','routers/whatsapp_alta_colegas_api.py',
         'routers/whatsapp_background.py','routers/whatsapp_prospect_brain.py','routers/whatsapp_brain.py',
         'whatsapp.py','colegas-pendientes.js','propiedades-plus.js','capacitor-bridge.js',
-        'migracion-whatsapp-alta-colegas.sql','reparacion-alta-colegas-2026-12-04.sql',
+        'migracion-whatsapp-alta-colegas.sql','reparacion-alta-colegas-2026-12-04.sql','migracion-whatsapp-alta-colegas-ciudad.sql',
         'tests/test_whatsapp_alta_colegas.py','tests/test_file_validation.py','tests/test_whatsapp_herramientas.py'})
     # What CeciliA says to colleagues (no "alta"/publishing words, filter before sending): backend only.
     allowed_changes.update({'routers/whatsapp_colegas_lenguaje.py','tests/test_whatsapp_colegas_lenguaje.py'})

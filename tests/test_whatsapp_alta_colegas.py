@@ -435,6 +435,103 @@ class AltaColegas(unittest.TestCase):
         self.assertEqual(len(m.propiedades()), 1)
 
 
+class CiudadDeLaCuenta(unittest.TestCase):
+    def test_nunca_pregunta_la_ciudad_si_la_cuenta_tiene_una(self):
+        m = _Mundo()
+        m.db.t["wa2_cuenta_flags"][0]["ciudad_default"] = "Morelia"
+        m.colega("5214431023624", "YP")
+        m.llega("5214431023624", TEXTO_MIL_CUMBRES)
+        for i in range(5):
+            m.llega("5214431023624", "[foto]", foto=True, semilla=i)
+        m.respuestas_vision.append([_casa_mil_cumbres([1, 2, 3, 4, 5], ciudad=None)])
+        m.pasan(16)
+        (p,) = m.propiedades()
+        self.assertEqual(p["ciudad"], "Morelia")
+        self.assertFalse(any("ciudad" in t for _, t in m.enviados))
+
+    def test_morelia_michoacan_queda_en_morelia_y_otra_ciudad_se_respeta(self):
+        self.assertEqual(ac.con_ciudad_de_la_cuenta({"ciudad": "Morelia, Michoacán"}, "Morelia")["ciudad"],
+                         "Morelia")
+        self.assertEqual(ac.con_ciudad_de_la_cuenta({"ciudad": "Ixtapa Zihuatanejo"}, "Morelia")["ciudad"],
+                         "Ixtapa Zihuatanejo")
+        self.assertIn("la ciudad", ac.faltantes(ac.con_ciudad_de_la_cuenta({}, None), 5, "YP", "443"))
+
+    def test_borrador_que_solo_esperaba_la_ciudad_se_sube_solo(self):
+        m = _Mundo()
+        m.colega("5214431023624", "YP")
+        m.llega("5214431023624", TEXTO_MIL_CUMBRES)
+        for i in range(5):
+            m.llega("5214431023624", "[foto]", foto=True, semilla=i)
+        m.respuestas_vision.append([_casa_mil_cumbres([1, 2, 3, 4, 5], ciudad=None)])
+        m.pasan(16)
+        self.assertEqual(m.borradores()[0]["faltantes"], ["la ciudad"])
+        m.db.t["wa2_cuenta_flags"][0]["ciudad_default"] = "Morelia"
+        r = asyncio.run(ac.revisar_pendientes(m.deps))
+        self.assertEqual(len(r["creadas"]), 1)
+        self.assertEqual(m.propiedades()[0]["ciudad"], "Morelia")
+        self.assertEqual(m.borradores()[0]["estado"], "creada")
+
+
+class ElAsesorLaSubioPorSuCuenta(unittest.TestCase):
+    def _pendiente(self):
+        m = _Mundo()
+        m.colega("5214431023624", "YP")
+        m.llega("5214431023624", TEXTO_MIL_CUMBRES)
+        m.respuestas_vision.append([_casa_mil_cumbres([])])
+        m.pasan(16)
+        self.assertEqual(len(m.enviados), 1)          # pidió las fotos una vez
+        return m
+
+    def test_cecilia_deja_de_pedir_y_no_la_sube(self):
+        m = self._pendiente()
+        m.ahora += timedelta(hours=2)
+        m.db.t["propiedades"] = [{"id": "mia", "user_id": YO, "org_id": ORG, "tipo": "casa", "precio": 2600000,
+                                  "colonia": "Lomas del Punhuato", "m2_construccion": 180, "fotos": [],
+                                  "notas": "Subida a mano", "titulo": "Casa Punhuato",
+                                  "created_at": m.ahora.isoformat()}]
+        m.ahora += timedelta(minutes=5)
+        r = asyncio.run(ac.revisar_pendientes(m.deps))
+        self.assertEqual(r["ya_subidas"], ["mia"])
+        (b,) = m.borradores()
+        self.assertEqual((b["estado"], b["propiedad_id"], b["faltantes"]), ("creada", "mia", []))
+        self.assertIn("*Corredor: YP - 443 102 3624", m.propiedades()[0]["notas"])
+        # El colega manda las fotos después: no se crea otra, no se le pregunta nada y no hay aviso.
+        enviados, pushes = len(m.enviados), len(m.pushes)
+        for i in range(5):
+            m.llega("5214431023624", "[foto]", foto=True, semilla=i)
+        m.respuestas_vision.append([_casa_mil_cumbres([1, 2, 3, 4, 5])])
+        m.pasan(16)
+        self.assertEqual(len(m.propiedades()), 1)
+        self.assertEqual(len(m.pushes), pushes)
+        self.assertTrue(all("falta" not in t for _, t in m.enviados[enviados:]))
+        # Y a las 72 h no aparece en "por completar".
+        m.ahora += timedelta(hours=73)
+        self.assertEqual(asyncio.run(ac.revisar_vencidos(m.deps)), 0)
+
+    def test_una_propiedad_vieja_parecida_no_la_cierra(self):
+        m = self._pendiente()
+        m.db.t["propiedades"] = [{"id": "vieja", "user_id": YO, "org_id": ORG, "tipo": "casa", "precio": 2600000,
+                                  "colonia": "Otra colonia", "m2_construccion": 90, "fotos": [], "notas": "",
+                                  "created_at": (T0 - timedelta(days=30)).isoformat()}]
+        r = asyncio.run(ac.revisar_pendientes(m.deps))
+        self.assertEqual(r["ya_subidas"], [])
+        self.assertEqual(m.borradores()[0]["estado"], "pendiente")
+
+
+class PreguntaElNombre(unittest.TestCase):
+    def test_con_quien_tengo_el_gusto(self):
+        casa = {"tipo": "casa", "colonia": "Altozano"}
+        self.assertEqual(ac.mensaje_faltantes([(casa, ["tu nombre"])]),
+                         "¡Gracias por compartirla! ¿Con quién tengo el gusto?")
+        self.assertEqual(ac.mensaje_faltantes([(casa, ["los m² de construcción", "tu nombre"])]),
+                         "¡Gracias por compartirla! Para poder ofrecérsela a mi cliente me faltan los m² de "
+                         "construcción. ¿Me los pasas? ¿Con quién tengo el gusto?")
+        dos = ac.mensaje_faltantes([(casa, ["las recámaras", "tu nombre"]),
+                                    ({"tipo": "terreno", "colonia": "Jesús del Monte"}, ["el precio", "tu nombre"])])
+        self.assertEqual(dos.count("tengo el gusto"), 1)
+        self.assertNotIn("tu nombre", dos)
+
+
 class IAProspectosYaNoCrea(unittest.TestCase):
     def test_registrar_inmueble_no_crea_propiedad(self):
         creadas, tandas, posts = [], [], []
