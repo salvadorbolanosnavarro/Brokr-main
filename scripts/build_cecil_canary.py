@@ -21,8 +21,10 @@ ROOT = Path(__file__).resolve().parents[1]
 # Inmuebles fixes, fixed bottom sheets on phones (cecil/movil-hojas) and the
 # centered floating action (cecil/movil-fab) and the hola@cecilapp.co contact
 # (cecil/correo-cecilapp), and Opinión de valor in the menu (cecil/opinion-valor,
-# f6bb95f on f1fbffa, also on the Inicio grid). Previous: 97763b9, eee3be9, f1fbffa, 524b87d, 2a8a51f, 60aa01e, df49373.
-DESIGN_REF = 'f6bb95fd7b26c0949407d14907f618380c7cf830'
+# f6bb95f on f1fbffa, also on the Inicio grid) and the Inmuebles filters: exact
+# date and several property types (cecil/filtros-inmuebles, 9a1f2b2 on f6bb95f).
+# Previous: f6bb95f, 97763b9, eee3be9, f1fbffa, 524b87d, 2a8a51f, 60aa01e, df49373.
+DESIGN_REF = '9a1f2b24ef3042fce56d8d4e9397e8555b7423de'
 BASE_REF = '2a1f4f58f9cfa6df772c8956a1dc09f5ab72c56d'
 EXTENSIONS = {'.html', '.js', '.css', '.svg', '.png', '.jpg', '.jpeg', '.webp', '.ico', '.woff', '.woff2', '.ttf', '.gif', '.mp4', '.webm'}
 FOLDERS = {'brand', 'fonts', 'ui', 'styles', 'vendor', 'videos'}
@@ -167,6 +169,10 @@ def build(output):
         'routers/avm_websearch.py','main.py','opinion-valor.html','opinion-valor.js','app-shell.js',
         'scripts/architecture_debt.py','tests/test_opinion_valor.py','tests/golden/http_contract_effective.json',
         'index.html'})
+    # Inmuebles filters (exact date, several property types): the same change is
+    # in the design snapshot (cecil/filtros-inmuebles).
+    allowed_changes.update({'filtro-fecha.js','propiedades.html','propiedades-plus.js','contactos.html',
+        'clientes.html','scripts/e2e/e2e_propiedades.py','scripts/build_cecil_canary.py'})
     changed=set(git('diff','--name-only',BASE_REF,'HEAD').decode().splitlines())
     # Backend-only API, MCP and Zapier app of Cecil (cecil_api/, zapier/cecil/,
     # their tests, SQL and the api.cecilapp.co Worker): never part of the artifact.
