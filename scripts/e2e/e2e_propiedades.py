@@ -88,11 +88,16 @@ with sync_playwright() as pw:
     check(page.locator(".prop-card").count() == 3, "sin tipos marcados se ven todos")
 
     # Filtro por fecha exacta de alta: p2 se creó el 2026-08-01
+    # (en el diseño de Cecil la fecha vive dentro de "Más filtros")
+    if page.locator("#props-more-btn").count():
+        page.click("#props-more-btn")
     page.select_option("#props-filter-fecha", "dia")
     page.fill("#props-filter-fecha ~ .filtro-fecha-rango input[aria-label=Fecha]", "2026-08-01")
     check(page.locator(".prop-card").count() == 1, "filtro por fecha exacta")
     page.select_option("#props-filter-fecha", "")
     check(page.locator(".prop-card").count() == 3, "quitar fecha exacta muestra todos")
+    if page.locator("#props-more-btn").count():
+        page.click("#props-more-btn")
     page.select_option("#props-filter-op", "renta")
     check(page.locator(".prop-card").count() == 2, "filtro operación renta incluye la de varias operaciones")
     page.select_option("#props-filter-op", "")
