@@ -142,25 +142,6 @@
   color: var(--ink); cursor: pointer;
 }
 
-/* Fecha exacta / periodo (filtro-fecha.js) */
-.filtro-fecha-rango { display: inline-flex; align-items: center; gap: 6px; color: var(--mute); font-size: var(--fs-xs); }
-.filtro-fecha-rango[hidden] { display: none; }
-.filtro-fecha-rango input {
-  height: 44px; padding: 0 12px;
-  background: var(--bone); border: 1px solid var(--line-2); border-radius: var(--r-pill);
-  color: var(--ink); font-size: var(--fs-sm); font-family: inherit;
-}
-
-/* Tipo multi-selección: mismo dropdown que estatus, con grupos y scroll */
-.props-tipo-dropdown { min-width: 240px; max-height: 360px; overflow-y: auto; }
-.props-tipo-grupo {
-  padding: 8px 16px 4px; font-size: var(--fs-xs); font-weight: 600;
-  color: var(--mute); text-transform: uppercase; letter-spacing: .04em;
-}
-/* Casillas compactas en los menús de tipo y estatus (sin el alto táctil de 44px de los inputs) */
-.props-est-dropdown .props-est-option input[type="checkbox"] { height: 15px; min-height: 0; margin: 0; padding: 0; }
-.props-tipo-grupo:not(:first-child) { border-top: 1px solid var(--line); margin-top: 4px; }
-
 /* Estatus multi-selección */
 .props-filter-est-wrap {
   position: relative;
@@ -558,8 +539,6 @@
   .props-price-wrap { width: 100%; }
   .props-price-wrap input { width: 80px; }
   .props-est-dropdown { width: 100%; }
-  .filtro-fecha-rango { width: 100%; }
-  .filtro-fecha-rango input { flex: 1; min-width: 0; }
 }
 
 
@@ -836,7 +815,6 @@
           <option value="venta">Venta</option>
           <option value="renta">Renta</option>
         </select>
-        <!-- Tipo multi-selección (las casillas las pinta propiedades-plus.js desde el catálogo) -->
         <div class="props-filter-est-wrap" id="props-filter-tipo-wrap">
           <button type="button" class="props-filter-est-btn" id="props-filter-tipo-btn" onclick="toggleTipoDropdown()">
             <span id="props-filter-tipo-label">Todos los tipos</span>
@@ -1528,35 +1506,6 @@ document.addEventListener('click', function(e) {
   }
 });
 
-function toggleTipoDropdown() {
-  const dd = g('props-tipo-dropdown');
-  const isOpen = dd.classList.contains('is-open');
-  dd.classList.toggle('is-open', !isOpen);
-  g('props-filter-tipo-btn').classList.toggle('is-active', !isOpen || getSelectedTipos().length > 0);
-}
-
-document.addEventListener('click', function(e) {
-  const wrap = g('props-filter-tipo-wrap');
-  if (wrap && !wrap.contains(e.target)) {
-    g('props-tipo-dropdown').classList.remove('is-open');
-    g('props-filter-tipo-btn').classList.toggle('is-active', getSelectedTipos().length > 0);
-  }
-});
-
-function getSelectedTipos() {
-  const checks = document.querySelectorAll('#props-tipo-dropdown input[type="checkbox"]:checked');
-  return Array.from(checks).map(c => c.value);
-}
-
-function updateTipoLabel() {
-  const sel = getSelectedTipos();
-  const label = g('props-filter-tipo-label');
-  if (!label) return;
-  if (sel.length === 0) label.textContent = 'Todos los tipos';
-  else if (sel.length === 1) label.textContent = window.bkCat ? bkCat.tipoLabel(sel[0]) : sel[0];
-  else label.textContent = sel.length + ' tipos';
-}
-
 function getSelectedEstatus() {
   const checks = document.querySelectorAll('#props-est-dropdown input[type="checkbox"]:checked');
   return Array.from(checks).map(c => c.value);
@@ -1598,14 +1547,13 @@ function pFechaEnRango(iso, preset) {
   }
   if (preset === 'mes') return d.getFullYear() === ahora.getFullYear() && d.getMonth() === ahora.getMonth();
   if (preset === 'anio') return d.getFullYear() === ahora.getFullYear();
-  if ((preset === 'dia' || preset === 'rango') && window.bkRangoFecha) return bkRangoFecha.contiene('props-filter-fecha', iso);
+  if (window.bkRangoFecha && bkRangoFecha.esPropio(preset)) return bkRangoFecha.contiene('props-filter-fecha', iso);
   return true;
 }
 
 function filterProps() {
   const q = g('props-search').value.toLowerCase();
   const op = g('props-filter-op').value;
-  const tipos = getSelectedTipos();
   const selectedEst = getSelectedEstatus();
   const precioMin = parsePrecio(g('props-price-min').value);
   const precioMax = parsePrecio(g('props-price-max').value);
@@ -1613,7 +1561,6 @@ function filterProps() {
   const fechaPreset = g('props-filter-fecha') ? g('props-filter-fecha').value : '';
 
   updateEstLabel();
-  updateTipoLabel();
   const tag = g('props-filter-tag') ? g('props-filter-tag').value : '';
   const agente = g('props-filter-agente') ? g('props-filter-agente').value : '';
 
@@ -1621,7 +1568,6 @@ function filterProps() {
     if (mostrandoArchivadas ? p.archivada !== true : p.archivada === true) return false;
     if (q && !(p.titulo+p.colonia+p.ciudad+p.descripcion+'').toLowerCase().includes(q)) return false;
     if (op && !(window.bkCat ? bkCat.tieneOperacion(p, op) : p.operacion === op)) return false;
-    if (tipos.length && !tipos.includes(p.subtipo || p.tipo)) return false;
     if (window.pxPasaFiltros && !pxPasaFiltros(p)) return false;
     if (selectedEst.length > 0 && !selectedEst.includes(p.estatus)) return false;
     if (precioMin !== null && (p.precio == null || Number(p.precio) < precioMin)) return false;
