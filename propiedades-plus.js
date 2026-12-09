@@ -833,8 +833,13 @@
       var sc = document.createElement('script'); sc.id = 'px-cierre-js'; sc.src = 'propiedades-cierre.js'; sc.defer = true;
       document.body.appendChild(sc);
     }
-    var selTipo = g('props-filter-tipo');
-    if (selTipo) selTipo.innerHTML = C.tiposOptions('', { vacio: 'Todos los tipos' });
+    // Tipo: varias casillas por grupo del catálogo (filtro multi-selección).
+    var ddTipo = g('props-tipo-dropdown');
+    if (ddTipo) ddTipo.innerHTML = C.data.tipos.map(function (gr) {
+      return '<div class="props-tipo-grupo">' + esc(gr.grupo) + '</div>' + gr.items.map(function (t) {
+        return '<label class="props-est-option"><input type="checkbox" value="' + esc(t.key) + '" onchange="filterProps()"> ' + esc(t.label) + '</label>';
+      }).join('');
+    }).join('');
     var selOp = g('props-filter-op');
     if (selOp) selOp.innerHTML = C.listaOptions(C.data.operaciones, '', 'Todas las operaciones');
     var f = g('prop-form');
