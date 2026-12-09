@@ -338,6 +338,8 @@
   }
 
   window.pxPasaFiltros = function (p) {
+    var ts = window.pxTiposSel || [];
+    if (ts.length && ts.indexOf(p.subtipo || p.tipo) === -1) return false;
     if (!vacio(F.rec) && n(p.recamaras) < n(F.rec)) return false;
     if (!vacio(F.ban) && n(p.banos) < n(F.ban)) return false;
     if (!vacio(F.est) && n(p.estacionamientos) < n(F.est)) return false;
@@ -837,7 +839,7 @@
     var ddTipo = g('props-tipo-dropdown');
     if (ddTipo) ddTipo.innerHTML = C.data.tipos.map(function (gr) {
       return '<div class="props-tipo-grupo">' + esc(gr.grupo) + '</div>' + gr.items.map(function (t) {
-        return '<label class="props-est-option"><input type="checkbox" value="' + esc(t.key) + '" onchange="filterProps()"> ' + esc(t.label) + '</label>';
+        return '<label class="props-est-option"><input type="checkbox" value="' + esc(t.key) + '" onchange="pxTipoCambio()"> ' + esc(t.label) + '</label>';
       }).join('');
     }).join('');
     var selOp = g('props-filter-op');
@@ -904,3 +906,40 @@
   s.defer = true;
   document.head.appendChild(s);
 })();
+
+// Filtro de tipo multi-selección de Mis Inmuebles (las casillas se pintan en init).
+var pxTiposSel = [];
+function pxTipoCambio() {
+  pxTiposSel = getSelectedTipos();
+  updateTipoLabel();
+  filterProps();
+}
+function toggleTipoDropdown() {
+  var dd = g('props-tipo-dropdown');
+  var isOpen = dd.classList.contains('is-open');
+  dd.classList.toggle('is-open', !isOpen);
+  g('props-filter-tipo-btn').classList.toggle('is-active', !isOpen || getSelectedTipos().length > 0);
+}
+
+document.addEventListener('click', function(e) {
+  var wrap = g('props-filter-tipo-wrap');
+  if (wrap && !wrap.contains(e.target)) {
+    g('props-tipo-dropdown').classList.remove('is-open');
+    g('props-filter-tipo-btn').classList.toggle('is-active', getSelectedTipos().length > 0);
+  }
+});
+
+function getSelectedTipos() {
+  var checks = document.querySelectorAll('#props-tipo-dropdown input[type="checkbox"]:checked');
+  return Array.from(checks).map(c => c.value);
+}
+
+function updateTipoLabel() {
+  var sel = getSelectedTipos();
+  var label = g('props-filter-tipo-label');
+  if (!label) return;
+  if (sel.length === 0) label.textContent = 'Todos los tipos';
+  else if (sel.length === 1) label.textContent = window.bkCat ? bkCat.tipoLabel(sel[0]) : sel[0];
+  else label.textContent = sel.length + ' tipos';
+}
+
