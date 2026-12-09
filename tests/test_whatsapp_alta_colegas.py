@@ -247,8 +247,8 @@ class ReglasPuras(unittest.TestCase):
         self.assertEqual(ac.faltantes(casa, 18, "YP", "443 102 3624"),
                          ["la colonia", "los m² de construcción"])
         self.assertEqual(ac.mensaje_faltantes([(casa, ["la colonia", "los m² de construcción"])]),
-                         "¡Gracias por compartirla! Para darla de alta me faltan la colonia y los m² de "
-                         "construcción. ¿Me los pasas?")
+                         "¡Gracias por compartirla! Para poder ofrecérsela a mi cliente me faltan la colonia "
+                         "y los m² de construcción. ¿Me los pasas?")
 
     def test_descripcion_publica_sin_telefonos_ni_nombre(self):
         limpia = ac.limpiar_descripcion("Casa con alberca. Informes 443 102 3624 con Priscila Fuentes",
@@ -301,7 +301,9 @@ class AltaColegas(unittest.TestCase):
         self.assertEqual(titulo, "CeciliA dio de alta: Casa en venta en Lomas del Punhuato, $2,600,000, de YP")
         self.assertEqual(datos, {"tipo": "propiedad", "propiedad_id": p["id"]})
         self.assertIn(f"propiedades.html?id={p['id']}", m.notas[-1])
-        self.assertEqual(m.enviados, [])          # completa: no se le pregunta nada
+        # Completa: no se le pregunta nada, solo se le agradece (sin "alta").
+        self.assertEqual(m.enviados, [("5214431023624", "Perfecto, con esto ya se la puedo compartir a mi "
+                                                        "cliente. ¡Gracias!")])
 
     def test_cliente_que_manda_foto_y_pregunta_se_suelta(self):
         m = _Mundo()
@@ -347,14 +349,14 @@ class AltaColegas(unittest.TestCase):
         self.assertEqual(m.propiedades(), [])
         (b,) = m.borradores()
         self.assertEqual(b["estado"], "pendiente")
-        self.assertEqual(m.enviados, [("5214431023624", "¡Gracias por compartirla! Para darla de alta me "
-                                                        "faltan fotos (al menos 5). ¿Me las pasas?")])
+        self.assertEqual(m.enviados, [("5214431023624", "¡Gracias por compartirla! Para poder ofrecérsela a mi "
+                                                        "cliente me faltan fotos (al menos 5). ¿Me las pasas?")])
         # Contesta con otra cosa que no completa: no se le vuelve a preguntar.
         m.llega("5214431023624", "Ahorita te las busco")
         m.respuestas_vision.append([{"borrador_id": b["id"]}])
         m.pasan(16)
         self.assertEqual(len(m.enviados), 1)
-        # Manda las fotos: el borrador se completa y sube.
+        # Manda las fotos: el borrador se completa y sube (y se le agradece).
         for i in range(5):
             m.llega("5214431023624", "[foto] Recámara", foto=True, semilla=i)
         m.respuestas_vision.append([{"borrador_id": b["id"], "fotos": [1, 2, 3, 4, 5], "fichas": []}])

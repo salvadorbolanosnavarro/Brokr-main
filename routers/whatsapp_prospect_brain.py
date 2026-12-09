@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+from routers.whatsapp_alta_colegas import alta_activa
 from routers.whatsapp_cambios_ia import registrar_cambio_ia
+from routers.whatsapp_colegas_lenguaje import INSTRUCCION_COLEGAS, bloquear_y_avisar, mensaje_seguro
 from routers.whatsapp_contexto import historial_previo
 from routers.whatsapp_herramientas import por_ids
 from routers.whatsapp_identidad import (
@@ -163,13 +165,41 @@ async def _responder_conversacion_core(item: dict, numero: dict, user_id: str, *
         contexto = contexto + "\n" + await historial_previo(numero["id"], item["wa_id"], sb_get=sb_get)
     except Exception as e:
         log.warning("No se pudo leer el historial previo: %s", e)
+    # Cuentas con el alta automática de colegas: CeciliA sabe que lo que un
+    # colega comparte es para ofrecérselo a un cliente directo, nunca para
+    # publicarlo (y hay palabras que no se le dicen).
+    lenguaje_colegas = await alta_activa(user_id, sb_get)
+    if lenguaje_colegas:
+        contexto = contexto + "\n" + INSTRUCCION_COLEGAS
     resultado = await recepcion2_responde(history, contexto, agente, entren, user_id=user_id)
 
     reply = resultado.get("reply") or "Gracias por tu mensaje."
     nombre_seguro = (contacto.get("nombre") or "") if contacto.get("name_source") else ""
     reply = quitar_nombre_no_confirmado(reply, nombre_seguro)
-    wamid = await _wa_send_text(numero, item["wa_id"], reply)
-    await _guardar_mensaje(user_id, item["contacto_id"], item["conversacion_id"], wamid, "out", "ia", reply)
+    bloqueado = False
+    if lenguaje_colegas and await _habla_con_colega(resultado, fila_crm, user_id, item, sb_get):
+        # Filtro antes de enviar: palabras prohibidas → se regenera una vez con
+        # la instrucción reforzada; si vuelve a fallar no se manda nada.
+        async def _regenerar(instruccion: str):
+            otra = await recepcion2_responde(history, contexto + "\n" + instruccion, agente, entren,
+                                             user_id=user_id)
+            if otra.get("_falla_tecnica") or not otra.get("reply"):
+                return None
+            return quitar_nombre_no_confirmado(otra["reply"], nombre_seguro)
+
+        limpio, malas = await mensaje_seguro(reply, _regenerar)
+        if limpio is None:
+            bloqueado = True
+            await bloquear_y_avisar(user_id=user_id, contacto_id=item["contacto_id"],
+                                    conversacion_id=item["conversacion_id"],
+                                    quien=contacto.get("nombre") or item["wa_id"], palabras=malas,
+                                    sb_patch=sb_patch, enviar_push=enviar_push,
+                                    guardar_nota=_guardar_nota_sistema)
+        else:
+            reply = limpio
+    if not bloqueado:
+        wamid = await _wa_send_text(numero, item["wa_id"], reply)
+        await _guardar_mensaje(user_id, item["contacto_id"], item["conversacion_id"], wamid, "out", "ia", reply)
 
     if resultado.get("_falla_tecnica"):
         # La IA no pudo pensar la respuesta (la API venía caída o saturada).
@@ -232,6 +262,8 @@ async def _responder_conversacion_core(item: dict, numero: dict, user_id: str, *
     await _sincronizar_contacto_crm(user_id, dict(contacto, **update_contacto), resultado)
 
     accion = resultado.get("accion")
+    if bloqueado and isinstance(accion, dict) and accion.get("tipo") != "registrar_inmueble":
+        accion = None   # el chat quedó en manual: la IA ya no le manda nada más
     if isinstance(accion, dict):
         tipo = accion.get("tipo")
         if tipo == "enviar_inmuebles":
@@ -340,10 +372,11 @@ async def _responder_conversacion_core(item: dict, numero: dict, user_id: str, *
             datos = accion.get("datos") or {}
             if _abrir_tanda_alta:
                 await _abrir_tanda_alta({**item, "numero": numero})
-            gracias = "¡Muchas gracias!"
-            wamid3 = await _wa_send_text(numero, item["wa_id"], gracias)
-            await _guardar_mensaje(user_id, item["contacto_id"], item["conversacion_id"],
-                                   wamid3, "out", "ia", gracias)
+            if not bloqueado:
+                gracias = "¡Muchas gracias!"
+                wamid3 = await _wa_send_text(numero, item["wa_id"], gracias)
+                await _guardar_mensaje(user_id, item["contacto_id"], item["conversacion_id"],
+                                       wamid3, "out", "ia", gracias)
             etiqueta = " · ".join(x for x in [datos.get("tipo"), datos.get("colonia"),
                                               _money(datos.get("precio"))] if x)
             await enviar_push(user_id, "Te ofrecieron un inmueble por WhatsApp",
@@ -360,3 +393,27 @@ async def _responder_conversacion_core(item: dict, numero: dict, user_id: str, *
                     f"⏸️ La IA te pasó este chat: {motivo}")
             await enviar_push(user_id, "Un prospecto necesita de ti", motivo,
                               datos={"tipo": "whatsapp", "conversation_id": item["conversacion_id"]})
+
+
+async def _habla_con_colega(resultado: dict, fila_crm: dict | None, user_id: str, item: dict, sb_get) -> bool:
+    """¿Esta respuesta va para un colega que comparte propiedades?
+
+    Sí cuando la IA detectó que le ofrecen un inmueble, el contacto es colega en
+    el CRM, o ese número ya tiene propiedades compartidas (borradores) o una
+    tanda abierta.
+    """
+    accion = resultado.get("accion")
+    if isinstance(accion, dict) and accion.get("tipo") == "registrar_inmueble":
+        return True
+    if clase_de_contacto(fila_crm) == "colega":
+        return True
+    try:
+        if await sb_get("wa2_borradores_propiedad", {"user_id": f"eq.{user_id}", "wa_id": f"eq.{item['wa_id']}",
+                                                     "select": "id", "limit": "1"}):
+            return True
+        if await sb_get("wa2_alta_tandas", {"conversacion_id": f"eq.{item['conversacion_id']}",
+                                            "estado": "eq.abierta", "select": "id", "limit": "1"}):
+            return True
+    except Exception:
+        return False
+    return False

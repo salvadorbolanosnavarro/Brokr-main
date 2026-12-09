@@ -14,6 +14,10 @@ Reglas del dueño (2026-12-04):
     en ``wa2_borradores_propiedad`` y CeciliA le manda al colega UN solo
     mensaje pidiendo exactamente lo que falta. A las 72 h sin completar pasa a
     "Propiedades de colegas por completar".
+  * Lo que se le DICE al colega (2026-12-08): la propiedad es para ofrecérsela
+    a un cliente directo, nunca para anunciarla ni publicarla. Todo mensaje al
+    colega pasa por ``whatsapp_colegas_lenguaje`` (palabras prohibidas, una
+    regeneración y, si no, chat manual + aviso). Lo interno no cambia.
   * El nombre del colega sale del CRM o del perfil de WhatsApp, NUNCA del
     texto del mensaje. El teléfono es su número de WhatsApp a 10 dígitos.
   * Antes de crear se busca un duplicado (tipo, colonia, precio ±5 %, m²,
@@ -31,6 +35,9 @@ import re
 import unicodedata
 from typing import Any, Awaitable, Callable
 
+from routers.whatsapp_colegas_lenguaje import (
+    MENSAJE_CONFIRMACION, RESPUESTA_NO_PUBLICAMOS, bloquear_y_avisar, mensaje_seguro, pregunta_si_publicamos,
+)
 from routers.whatsapp_identidad import clase_de_contacto, nombre_crm
 
 ESPERA_TANDA = timedelta(minutes=15)
@@ -152,17 +159,25 @@ def _etiqueta_inmueble(d: dict) -> str:
     return f"la {tipo}" if not lugar else f"la {tipo} en {lugar}"
 
 
-def mensaje_faltantes(pendientes: list[tuple[dict, list[str]]]) -> str:
-    """UN solo mensaje amable con lo que falta (de una o varias propiedades)."""
+def mensaje_faltantes(pendientes: list[tuple[dict, list[str]]], seguro: bool = False) -> str:
+    """UN solo mensaje amable con lo que falta (de una o varias propiedades).
+
+    Se le pide "para ofrecérsela a mi cliente": nunca "darla de alta" ni nada
+    que suene a publicarla. ``seguro=True`` es la versión de respaldo cuando el
+    filtro encuentra una palabra prohibida en un dato que mandó el colega (p. ej.
+    una colonia "Portales"): nombra las propiedades por número, sin su ubicación.
+    """
     pendientes = [(d, f) for d, f in pendientes if f]
     if not pendientes:
         return ""
     if len(pendientes) == 1:
         falta = pendientes[0][1]
         cierre = "¿Me las pasas?" if all("foto" in x for x in falta) else "¿Me los pasas?"
-        return (f"¡Gracias por compartirla! Para darla de alta me faltan {_enumera(falta)}. {cierre}")
-    partes = [f"de {_etiqueta_inmueble(d)}, {_enumera(f)}" for d, f in pendientes]
-    return ("¡Gracias por compartirlas! Para darlas de alta me faltan: " + "; ".join(partes)
+        return (f"¡Gracias por compartirla! Para poder ofrecérsela a mi cliente me faltan {_enumera(falta)}. "
+                f"{cierre}")
+    partes = [f"de {f'la propiedad {i}' if seguro else _etiqueta_inmueble(d)}, {_enumera(f)}"
+              for i, (d, f) in enumerate(pendientes, 1)]
+    return ("¡Gracias por compartirlas! Para poder ofrecérselas a mi cliente me faltan: " + "; ".join(partes)
             + ". ¿Me los pasas?")
 
 
@@ -514,6 +529,14 @@ async def capturar_mensaje(item: dict, deps: Deps) -> bool:
     abiertas = await deps.sb_get("wa2_alta_tandas", {"conversacion_id": f"eq.{item['conversacion_id']}",
                                                      "estado": "eq.abierta", "select": "*", "limit": "1"})
     ahora = _iso(deps.now())
+    if (colega or esperando or abiertas) and pregunta_si_publicamos(texto):
+        # "¿La van a subir a sus portales?": no, es solo para un cliente directo.
+        await _escribir_al_colega({"user_id": user_id, "numero_id": numero.get("id"), "wa_id": item["wa_id"],
+                                   "conversacion_id": item["conversacion_id"],
+                                   "contacto_id": item["contacto_id"]},
+                                  contacto, RESPUESTA_NO_PUBLICAMOS, deps)
+        if not abiertas:
+            return True
     if abiertas:
         tanda = abiertas[0]
         cambios = {"mensaje_ids": list(tanda.get("mensaje_ids") or []) + [mensaje["id"]],
@@ -689,32 +712,57 @@ async def evaluar_tanda(tanda: dict, deps: Deps) -> dict:
 
     texto = mensaje_faltantes(pedir)
     if texto:
-        enviado = await _escribir_al_colega(tanda, contacto, texto, deps)
+        enviado = await _escribir_al_colega(tanda, contacto, texto, deps,
+                                            respaldo=mensaje_faltantes(pedir, seguro=True))
         if enviado:
             for bid in pedir_ids:
                 await deps.sb_patch("wa2_borradores_propiedad", {"id": f"eq.{bid}"},
-                                    {"solicitud_enviada_at": _iso(deps.now()), "solicitud_texto": texto})
-            resumen["mensaje"] = texto
+                                    {"solicitud_enviada_at": _iso(deps.now()), "solicitud_texto": enviado})
+            resumen["mensaje"] = enviado
+    elif resumen["creadas"] or resumen["duplicadas"]:
+        # Ya está completa: se le agradece, sin decirle que se "dio de alta".
+        enviado = await _escribir_al_colega(tanda, contacto, MENSAJE_CONFIRMACION, deps)
+        if enviado:
+            resumen["mensaje"] = enviado
 
     await deps.sb_patch("wa2_alta_tandas", {"id": f"eq.{tanda['id']}"},
                         {"estado": "procesada", "updated_at": _iso(deps.now())})
     return resumen
 
 
-async def _escribir_al_colega(tanda: dict, contacto: dict, texto: str, deps: Deps) -> bool:
+async def _escribir_al_colega(tanda: dict, contacto: dict, texto: str, deps: Deps,
+                              respaldo: str | None = None) -> str | None:
+    """Le escribe al colega (dentro de la ventana de 24 h). Regresa el texto mandado, o None.
+
+    Antes de mandar pasa por el filtro de palabras prohibidas: si falla se
+    regenera una vez (``respaldo``); si vuelve a fallar no se manda, el chat
+    queda en manual y se avisa al asesor.
+    """
+    async def _regenerar(_instruccion: str) -> str | None:
+        return respaldo
+
+    seguro, malas = await mensaje_seguro(texto, _regenerar)
+    if seguro is None:
+        quien = (contacto or {}).get("nombre") or telefono_legible(tanda.get("wa_id"))
+        await bloquear_y_avisar(user_id=tanda["user_id"], contacto_id=tanda.get("contacto_id"),
+                                conversacion_id=tanda.get("conversacion_id"), quien=quien, palabras=malas,
+                                sb_patch=deps.sb_patch, enviar_push=deps.enviar_push,
+                                guardar_nota=deps.guardar_nota)
+        return None
+    texto = seguro
     numeros = await deps.sb_get("wa2_numeros", {"id": f"eq.{tanda.get('numero_id')}", "select": "*",
                                                 "limit": "1"})
     if not numeros:
-        return False
+        return None
     convs = await deps.sb_get("wa2_conversaciones", {"id": f"eq.{tanda['conversacion_id']}",
                                                      "select": "last_inbound_at", "limit": "1"})
     ultimo = _ts(convs[0].get("last_inbound_at")) if convs else None
     if not ultimo or deps.now() - ultimo > VENTANA_WHATSAPP:
-        return False          # fuera de la ventana gratis de 24 h: no se le escribe
+        return None           # fuera de la ventana gratis de 24 h: no se le escribe
     wamid = await deps.wa_send_text(numeros[0], tanda["wa_id"], texto)
     await deps.guardar_mensaje(tanda["user_id"], tanda["contacto_id"], tanda["conversacion_id"],
                                wamid, "out", "ia", texto)
-    return bool(wamid)
+    return texto if wamid else None
 
 
 async def _hashes_de(rutas_o_urls: list[str], descargar) -> list[int]:
