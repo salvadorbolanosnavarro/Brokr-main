@@ -130,7 +130,7 @@ LARGE_FILE_MAX_BYTES = {
     # orden de fecha, sin filtro) se reemplazó por el mismo buscador con
     # sugerencias en vivo que ya usa Tareas — arregla una usabilidad real
     # reportada, no es deuda.
-    "propiedades.html": 133_891,
+    "propiedades.html": 136_373,  # +2,482: filtro por fecha exacta y tipo múltiple (#277)
     # Bumped 1,844 bytes for the "Revisar webhook de la app" button in
     # Administrar números (fija el webhook de WhatsApp a nivel app) — a real
     # product change, not debt to pay down.

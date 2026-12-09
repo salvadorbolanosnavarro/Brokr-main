@@ -23,8 +23,9 @@ ROOT = Path(__file__).resolve().parents[1]
 # (cecil/correo-cecilapp), and Opinión de valor in the menu (cecil/opinion-valor,
 # f6bb95f on f1fbffa, also on the Inicio grid) and the Inmuebles filters: exact
 # date and several property types (cecil/filtros-inmuebles, 9a1f2b2 on f6bb95f).
-# Previous: f6bb95f, 97763b9, eee3be9, f1fbffa, 524b87d, 2a8a51f, 60aa01e, df49373.
-DESIGN_REF = '9a1f2b24ef3042fce56d8d4e9397e8555b7423de'
+# The fin icon replaces the C (cecil/icono-aleta, 4372a9b on 9a1f2b2).
+# Previous: 9a1f2b2, f6bb95f, 97763b9, eee3be9, f1fbffa, 524b87d, 2a8a51f, 60aa01e, df49373.
+DESIGN_REF = '4372a9bc843bc7d16de76a8af9c6f556ebbaec8d'
 BASE_REF = '2a1f4f58f9cfa6df772c8956a1dc09f5ab72c56d'
 EXTENSIONS = {'.html', '.js', '.css', '.svg', '.png', '.jpg', '.jpeg', '.webp', '.ico', '.woff', '.woff2', '.ttf', '.gif', '.mp4', '.webm'}
 FOLDERS = {'brand', 'fonts', 'ui', 'styles', 'vendor', 'videos'}
