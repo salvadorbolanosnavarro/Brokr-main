@@ -469,16 +469,34 @@ def _iso(dt: datetime) -> str:
     return dt.astimezone(timezone.utc).isoformat()
 
 
+async def config_cuenta(user_id: str, sb_get) -> dict:
+    """Fila de wa2_cuenta_flags de la cuenta ({} si no hay)."""
+    if not user_id:
+        return {}
+    try:
+        filas = await sb_get("wa2_cuenta_flags", {"user_id": f"eq.{user_id}", "select": "*", "limit": "1"})
+    except Exception:
+        return {}
+    return filas[0] if filas else {}
+
+
 async def alta_activa(user_id: str, sb_get) -> bool:
     """Flag por cuenta. Sin fila (o sin la tabla) = apagado."""
-    if not user_id:
-        return False
-    try:
-        filas = await sb_get("wa2_cuenta_flags", {"user_id": f"eq.{user_id}",
-                                                   "select": "auto_alta_colegas", "limit": "1"})
-    except Exception:
-        return False
-    return bool(filas and filas[0].get("auto_alta_colegas") is True)
+    return (await config_cuenta(user_id, sb_get)).get("auto_alta_colegas") is True
+
+
+def con_ciudad_de_la_cuenta(datos: dict, ciudad_default: str | None) -> dict:
+    """La cuenta trabaja en una sola ciudad: si el colega no la dijo, es esa (nunca se le pregunta).
+
+    Si la dijo con el estado ("Morelia, Michoacán") se deja solo la ciudad. Otra ciudad se respeta.
+    """
+    ciudad = (ciudad_default or "").strip()
+    if not ciudad:
+        return datos
+    actual = (datos.get("ciudad") or "").strip()
+    if not actual or _norm(actual).split(",")[0].strip() == _norm(ciudad):
+        return {**datos, "ciudad": ciudad}
+    return datos
 
 
 async def _fila_crm(contacto: dict, deps: Deps) -> dict | None:
@@ -656,6 +674,7 @@ async def evaluar_tanda(tanda: dict, deps: Deps) -> dict:
     nombre = nombre_del_colega(fila_crm, contacto)
     tel = telefono_legible(wa_id)
     org_id = ((await deps.get_org_context(user_id)) or {}).get("org_id")
+    ciudad_default = (await config_cuenta(user_id, deps.sb_get)).get("ciudad_default")
     por_id = {p["id"]: p for p in pendientes}
     historial = "\n".join(f"[{(m.get('created_at') or '')[:16]}] {m.get('body') or ''}" for m in mensajes)
 
@@ -669,7 +688,7 @@ async def evaluar_tanda(tanda: dict, deps: Deps) -> dict:
                         and i not in (p.get("fichas") or [])]
         previo = por_id.get(p.get("borrador_id")) if p.get("borrador_id") else None
         if previo:
-            datos = _fusionar(previo.get("datos") or {}, p)
+            datos = con_ciudad_de_la_cuenta(_fusionar(previo.get("datos") or {}, p), ciudad_default)
             fotos = list(dict.fromkeys(list(previo.get("fotos") or []) + fotos_nuevas))
             bid = previo["id"]
             ya_se_pidio = bool(previo.get("solicitud_enviada_at"))
@@ -680,7 +699,7 @@ async def evaluar_tanda(tanda: dict, deps: Deps) -> dict:
                 "updated_at": _iso(deps.now())})
             borrador = {**previo, "datos": datos, "fotos": fotos}
         else:
-            datos = _fusionar({}, p)
+            datos = con_ciudad_de_la_cuenta(_fusionar({}, p), ciudad_default)
             fotos = list(dict.fromkeys(fotos_nuevas))
             ya_se_pidio = False
             creado = await deps.sb_post("wa2_borradores_propiedad", {
@@ -776,7 +795,7 @@ async def _hashes_de(rutas_o_urls: list[str], descargar) -> list[int]:
 
 
 async def buscar_duplicado(user_id: str, org_id: str | None, datos: dict, fotos: list[str],
-                           deps: Deps) -> dict | None:
+                           deps: Deps, desde: str | None = None) -> dict | None:
     precio = _num(datos.get("precio"))
     if precio is None:
         return None
@@ -784,6 +803,7 @@ async def buscar_duplicado(user_id: str, org_id: str | None, datos: dict, fotos:
     candidatos = await deps.sb_get("propiedades", {
         **filtro, "precio": f"gte.{int(precio * 0.95)}", "and": f"(precio.lte.{int(precio * 1.05) + 1})",
         "select": "id,tipo,precio,colonia,m2_construccion,m2_terreno,fotos,notas,titulo",
+        **({"created_at": f"gt.{desde}"} if desde else {}),
         "limit": "30"})
     candidatos = [c for c in candidatos if _mismo_tipo(datos.get("tipo"), c.get("tipo"))]
     if not candidatos:
@@ -811,13 +831,17 @@ async def dar_de_alta(borrador: dict, datos: dict, fotos: list[str], nombre: str
     duplicada = await buscar_duplicado(user_id, org_id, datos, fotos, deps)
     if duplicada:
         notas = duplicada.get("notas") or ""
-        if re.sub(r"\D", "", tel) not in re.sub(r"\D", "", notas):
+        ya_estaba = bool(re.sub(r"\D", "", tel)) and re.sub(r"\D", "", tel) in re.sub(r"\D", "", notas)
+        if not ya_estaba:
             notas = (notas.rstrip() + "\n" if notas.strip() else "") + linea_corredor_adicional(nombre, tel)
             await deps.sb_patch("propiedades", {"id": f"eq.{duplicada['id']}"},
                                 {"notas": notas, "updated_at": ahora})
         await deps.sb_patch("wa2_borradores_propiedad", {"id": f"eq.{borrador['id']}"},
                             {"estado": "duplicada", "propiedad_id": duplicada["id"], "faltantes": [],
                              "updated_at": ahora})
+        if ya_estaba:
+            # El mismo colega reenvió algo que ya está en tu inventario con su nombre: nada que avisar.
+            return {"duplicada": True, "propiedad_id": duplicada["id"]}
         titulo = duplicada.get("titulo") or titulo_de(datos)
         await deps.enviar_push(user_id, f"{AUTOR}: {nombre or tel} también compartió una que ya tienes",
                                f"{titulo}. Lo agregué como corredor adicional.",
@@ -918,6 +942,64 @@ async def procesar_tandas_listas(deps: Deps) -> int:
                 deps.log.error("Alta de colegas: falló la tanda %s: %s", tanda["id"], e)
             await deps.sb_patch("wa2_alta_tandas", {"id": f"eq.{tanda['id']}"}, {"estado": "abierta"})
     return hechas
+
+
+async def revisar_pendientes(deps: Deps) -> dict:
+    """Revisa los borradores abiertos de las cuentas con el alta encendida.
+
+    1. Si con la ciudad de la cuenta ya no le falta nada, se da de alta.
+    2. Si el asesor ya la subió por su cuenta (aparece en su inventario una
+       propiedad que coincide, creada después del borrador), el borrador se
+       cierra como "creada" ligado a esa ficha: CeciliA ya no la sube, ya no
+       pide datos y ya no avisa a las 72 h. El colega se anota como corredor
+       si la ficha no lo tiene.
+    """
+    hechos = {"creadas": [], "ya_subidas": []}
+    abiertos = await deps.sb_get("wa2_borradores_propiedad", {
+        "estado": "in.(pendiente,por_completar)", "select": "*", "order": "created_at.asc", "limit": "200"})
+    cuentas: dict[str, dict] = {}
+    for b in abiertos:
+        uid = b["user_id"]
+        if uid not in cuentas:
+            cuentas[uid] = await config_cuenta(uid, deps.sb_get)
+        cfg = cuentas[uid]
+        if cfg.get("auto_alta_colegas") is not True:
+            continue
+        ahora = _iso(deps.now())
+        datos = con_ciudad_de_la_cuenta(b.get("datos") or {}, cfg.get("ciudad_default"))
+        fotos = list(b.get("fotos") or [])
+        nombre, tel = b.get("colega_nombre") or "", b.get("colega_telefono") or ""
+        falta = faltantes(datos, len(fotos), nombre, tel)
+        if datos != (b.get("datos") or {}) or falta != (b.get("faltantes") or []):
+            await deps.sb_patch("wa2_borradores_propiedad", {"id": f"eq.{b['id']}"},
+                                {"datos": datos, "faltantes": falta, "updated_at": ahora})
+        b = {**b, "datos": datos, "faltantes": falta}
+        if not falta:
+            r = await dar_de_alta(b, datos, fotos, nombre, tel, deps)
+            if r.get("propiedad_id"):
+                hechos["creadas"].append(r["propiedad_id"])
+                continue
+
+        desde = max(str(b.get("created_at") or ""), str(b.get("conciliado_at") or ""))
+        org_id = b.get("org_id") or ((await deps.get_org_context(uid)) or {}).get("org_id")
+        suya = await buscar_duplicado(uid, org_id, datos, fotos, deps, desde=desde or None)
+        await deps.sb_patch("wa2_borradores_propiedad", {"id": f"eq.{b['id']}"}, {"conciliado_at": ahora})
+        if not suya:
+            continue
+        notas = suya.get("notas") or ""
+        digitos = re.sub(r"\D", "", tel)
+        if digitos and digitos not in re.sub(r"\D", "", notas):
+            linea = f"*Corredor: {nombre or tel} - {tel}"
+            await deps.sb_patch("propiedades", {"id": f"eq.{suya['id']}"},
+                                {"notas": (notas.rstrip() + "\n" if notas.strip() else "") + linea,
+                                 "updated_at": ahora})
+        await deps.sb_patch("wa2_borradores_propiedad", {"id": f"eq.{b['id']}"},
+                            {"estado": "creada", "propiedad_id": suya["id"], "faltantes": [], "updated_at": ahora})
+        await _nota_en_chat(b, f"✅ Ya subiste esta propiedad ({suya.get('titulo') or titulo_de(datos)}). "
+                            f"{AUTOR} ya no la dará de alta ni le pedirá más datos al colega. "
+                            f"Ficha: propiedades.html?id={suya['id']}", deps)
+        hechos["ya_subidas"].append(suya["id"])
+    return hechos
 
 
 async def revisar_vencidos(deps: Deps) -> int:
