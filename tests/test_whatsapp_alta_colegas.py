@@ -518,6 +518,20 @@ class ElAsesorLaSubioPorSuCuenta(unittest.TestCase):
         self.assertEqual(m.borradores()[0]["estado"], "pendiente")
 
 
+class PreguntaElNombre(unittest.TestCase):
+    def test_con_quien_tengo_el_gusto(self):
+        casa = {"tipo": "casa", "colonia": "Altozano"}
+        self.assertEqual(ac.mensaje_faltantes([(casa, ["tu nombre"])]),
+                         "¡Gracias por compartirla! ¿Con quién tengo el gusto?")
+        self.assertEqual(ac.mensaje_faltantes([(casa, ["los m² de construcción", "tu nombre"])]),
+                         "¡Gracias por compartirla! Para poder ofrecérsela a mi cliente me faltan los m² de "
+                         "construcción. ¿Me los pasas? ¿Con quién tengo el gusto?")
+        dos = ac.mensaje_faltantes([(casa, ["las recámaras", "tu nombre"]),
+                                    ({"tipo": "terreno", "colonia": "Jesús del Monte"}, ["el precio", "tu nombre"])])
+        self.assertEqual(dos.count("tengo el gusto"), 1)
+        self.assertNotIn("tu nombre", dos)
+
+
 class IAProspectosYaNoCrea(unittest.TestCase):
     def test_registrar_inmueble_no_crea_propiedad(self):
         creadas, tandas, posts = [], [], []

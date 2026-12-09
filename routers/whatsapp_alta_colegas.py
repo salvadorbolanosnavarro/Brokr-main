@@ -112,6 +112,9 @@ def _lleva_recamaras(tipo: str) -> bool:
     return any(t in _norm(tipo) for t in _TIPOS_CON_RECAMARAS)
 
 
+NOMBRE_FALTANTE = "tu nombre"
+
+
 def faltantes(datos: dict, n_fotos: int, colega_nombre: str, colega_tel: str) -> list[str]:
     """Lo que le falta al borrador para poder darse de alta, en lenguaje de chat."""
     d = datos or {}
@@ -141,7 +144,7 @@ def faltantes(datos: dict, n_fotos: int, colega_nombre: str, colega_tel: str) ->
         falta.append("fotos (al menos 5)" if n_fotos == 0 else
                      f"{MIN_FOTOS - n_fotos} foto{'s' if MIN_FOTOS - n_fotos > 1 else ''} más (necesito al menos 5)")
     if not colega_nombre:
-        falta.append("tu nombre")
+        falta.append(NOMBRE_FALTANTE)
     if not colega_tel:
         falta.append("tu teléfono")
     return falta
@@ -170,15 +173,22 @@ def mensaje_faltantes(pendientes: list[tuple[dict, list[str]]], seguro: bool = F
     pendientes = [(d, f) for d, f in pendientes if f]
     if not pendientes:
         return ""
+    # El nombre es del colega, no de la propiedad: se pregunta una vez, al final y con cortesía.
+    sin_nombre = any(NOMBRE_FALTANTE in f for _, f in pendientes)
+    quien = " ¿Con quién tengo el gusto?" if sin_nombre else ""
+    pendientes = [(d, [x for x in f if x != NOMBRE_FALTANTE]) for d, f in pendientes]
+    pendientes = [(d, f) for d, f in pendientes if f]
+    if not pendientes:
+        return "¡Gracias por compartirla!" + quien
     if len(pendientes) == 1:
         falta = pendientes[0][1]
         cierre = "¿Me las pasas?" if all("foto" in x for x in falta) else "¿Me los pasas?"
         return (f"¡Gracias por compartirla! Para poder ofrecérsela a mi cliente me faltan {_enumera(falta)}. "
-                f"{cierre}")
+                f"{cierre}{quien}")
     partes = [f"de {f'la propiedad {i}' if seguro else _etiqueta_inmueble(d)}, {_enumera(f)}"
               for i, (d, f) in enumerate(pendientes, 1)]
     return ("¡Gracias por compartirlas! Para poder ofrecérselas a mi cliente me faltan: " + "; ".join(partes)
-            + ". ¿Me los pasas?")
+            + ". ¿Me los pasas?" + quien)
 
 
 def notas_de_alta(fecha: datetime, nombre: str, telefono: str,
