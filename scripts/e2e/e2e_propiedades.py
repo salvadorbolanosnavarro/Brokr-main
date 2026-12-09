@@ -76,9 +76,23 @@ with sync_playwright() as pw:
     page.screenshot(path=str(OUT / "inm-lista-375.png"), full_page=False)
 
     # Filtro por tipo detallado
-    page.select_option("#props-filter-tipo", "nave_industrial")
+    page.click("#props-filter-tipo-btn")
+    page.check('#props-tipo-dropdown input[value="nave_industrial"]')
     check(page.locator(".prop-card").count() == 1, "filtro por tipo detallado (Nave industrial)")
-    page.select_option("#props-filter-tipo", "")
+    page.check('#props-tipo-dropdown input[value="departamento"]')
+    check(page.locator(".prop-card").count() == 2, "filtro por varios tipos (Nave industrial + Departamento)")
+    check(page.inner_text("#props-filter-tipo-label") == "2 tipos", "etiqueta del filtro de tipo cuenta los elegidos")
+    page.uncheck('#props-tipo-dropdown input[value="nave_industrial"]')
+    page.uncheck('#props-tipo-dropdown input[value="departamento"]')
+    page.click("#props-filter-tipo-btn")
+    check(page.locator(".prop-card").count() == 3, "sin tipos marcados se ven todos")
+
+    # Filtro por fecha exacta de alta: p2 se creó el 2026-08-01
+    page.select_option("#props-filter-fecha", "dia")
+    page.fill("#props-filter-fecha ~ .filtro-fecha-rango input[aria-label=Fecha]", "2026-08-01")
+    check(page.locator(".prop-card").count() == 1, "filtro por fecha exacta")
+    page.select_option("#props-filter-fecha", "")
+    check(page.locator(".prop-card").count() == 3, "quitar fecha exacta muestra todos")
     page.select_option("#props-filter-op", "renta")
     check(page.locator(".prop-card").count() == 2, "filtro operación renta incluye la de varias operaciones")
     page.select_option("#props-filter-op", "")
