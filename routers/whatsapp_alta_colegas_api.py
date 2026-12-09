@@ -17,7 +17,8 @@ from core.property_photos import FOTOS_BUCKET
 from core.storage import download_object, object_path_from_url
 from routers.whatsapp_access import _ids_visibles, _require_user
 from routers.whatsapp_alta_colegas import (
-    Deps, dar_de_alta, extraer_con_vision, faltantes, procesar_tandas_listas, revisar_vencidos,
+    Deps, dar_de_alta, extraer_con_vision, faltantes, procesar_tandas_listas, revisar_pendientes,
+    revisar_vencidos,
 )
 from routers.whatsapp_data import sb_delete, sb_get, sb_patch, sb_post
 from routers.whatsapp_media_storage import WA_MEDIA_BUCKET, publicar_foto
@@ -78,16 +79,27 @@ def deps() -> Deps:
 
 
 async def ciclo() -> None:
-    """Cada minuto: tandas con 15 min de silencio y borradores con 72 h sin completar."""
+    """Cada minuto: tandas con 15 min de silencio y borradores con 72 h sin completar.
+
+    Cada 5 minutos, además, revisa los borradores abiertos (ciudad de la cuenta
+    y propiedades que el asesor ya subió por su cuenta).
+    """
+    vuelta = 0
     while True:
         try:
             d = deps()
             n = await procesar_tandas_listas(d)
             if n:
                 log.info("Alta de colegas: %s tanda(s) evaluadas", n)
+            if vuelta % 5 == 0:
+                r = await revisar_pendientes(d)
+                if r["creadas"] or r["ya_subidas"]:
+                    log.info("Alta de colegas: %s creadas, %s ya subidas por el asesor",
+                             len(r["creadas"]), len(r["ya_subidas"]))
             await revisar_vencidos(d)
         except Exception as e:
             log.error("Alta de colegas: falló la revisión: %s", e)
+        vuelta += 1
         await asyncio.sleep(60)
 
 
