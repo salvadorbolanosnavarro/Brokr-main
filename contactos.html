@@ -1288,7 +1288,7 @@ function cFechaEnRango(iso, preset) {
   if (preset === 'anio') {
     return d.getFullYear() === ahora.getFullYear();
   }
-  if (preset === 'rango') return bkRangoFecha.contiene('c-filtro-fecha', iso);
+  if (preset === 'rango' || preset === 'dia') return bkRangoFecha.contiene('c-filtro-fecha', iso);
   return true;
 }
 
