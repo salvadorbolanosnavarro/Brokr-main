@@ -16,6 +16,9 @@
   const BROQUER = 'https://broquer.app';
   const inside = standalone || location.pathname.startsWith(prefix);
   const INTERVAL = 15000, TIMEOUT = 6000;
+  // Mudanza: only the real broquer.app web moves (never the iOS app, staging or tests).
+  const MOVING_HOST = /^(www\.)?broquer\.app$/i.test(location.hostname);
+  const CECIL = 'https://cecilapp.co';
   function original() {
     if (standalone) return BROQUER + location.pathname.replace(/^\/cecil\//, '/') + location.search + location.hash;
     return (inside ? '/' + location.pathname.slice(prefix.length) : location.pathname) + location.search + location.hash;
@@ -63,7 +66,7 @@
   /* ── Eligibility request ────────────────────────────────────────
    * Returns 'eligible' | 'revoked' | 'unknown'. Only 'revoked' may send the
    * person back to Broquer. */
-  function makeChecker({api, userId, currentToken, refreshToken}) {
+  function makeChecker({api, userId, currentToken, refreshToken, onAnswer}) {
     const endpoint = () => new URL(api, location.origin).href.replace(/\/$/, '') + '/ui/cecil';
     async function ask(tok) {
       if (!tok) return {status: 401};
@@ -86,11 +89,38 @@
         }
         const d = result.data;
         if (!d || typeof d !== 'object') return 'unknown';
+        if (onAnswer) onAnswer(d);
         if (d.enabled === false) return 'revoked';
         if (d.user_id !== undefined && d.user_id !== userId) return 'revoked';
         return d.enabled === true && d.user_id === userId ? 'eligible' : 'unknown';
       } catch (_) { return 'unknown'; }
     };
+  }
+
+  /* ── Mudanza a cecilapp.co ───────────────────────────────────────
+   * Same page on Cecil's domain, carrying the session in the URL fragment
+   * (never sent to any server; ui/cecil-llegada.js reads and erases it).
+   * Broquer forgets its own copy first so it can never reuse the refresh token
+   * that Cecil will rotate (Supabase would revoke the whole session). */
+  function encode(value) {
+    const bytes = new TextEncoder().encode(JSON.stringify(value));
+    let bin = ''; bytes.forEach(b => { bin += String.fromCharCode(b); });
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function moveToCecil() {
+    const path = location.pathname.replace(/^\/cecil\//, '/');
+    let fragment = location.hash;
+    try {
+      const t = localStorage.getItem('sb_token') || sessionStorage.getItem('sb_token');
+      const r = localStorage.getItem('sb_refresh');
+      const u = JSON.parse(localStorage.getItem('sb_user') || sessionStorage.getItem('sb_user') || 'null');
+      if (t && r && u && u.id) {
+        fragment = '#cecil-sesion=' + encode({v: 1, t, r, u, h: location.hash || '', x: Date.now() + 120000});
+        ['sb_token', 'sb_refresh', 'sb_user', 'sesion_activa'].forEach(k => localStorage.removeItem(k));
+        ['sb_token', 'sb_user'].forEach(k => sessionStorage.removeItem(k));
+      }
+    } catch (_) {}
+    location.replace(CECIL + path + location.search + fragment);
   }
 
   let pendingLeave = null;
@@ -130,14 +160,18 @@
     const refresh = typeof refreshToken === 'function' ? refreshToken
       : async () => (window.brokrSb && typeof window.brokrSb.refreshNow === 'function') ? window.brokrSb.refreshNow() : null;
     if (!currentToken() || !userId) { if(inside) leave(userId); return; }
-    const check = makeChecker({api, userId, currentToken, refreshToken: refresh});
+    let moving = false;
+    const check = makeChecker({api, userId, currentToken, refreshToken: refresh,
+      onAnswer: d => { moving = MOVING_HOST && !standalone && d.mudanza === true; }});
     const first = await check();
     if (first === 'revoked') { preference(userId, false); if(inside) leave(userId); return; }
+    if (first === 'eligible' && moving) { moveToCecil(); return; }
     if (!inside && first !== 'eligible') return; // Broquer: offer Cecil only when confirmed.
     if (!inside && preference(userId)) {
       location.replace(prefix + location.pathname.replace(/^\//, '') + location.search + location.hash); return;
     }
-    if (inside) watchEdits();
+    // Inside Cecil (revocation) and on broquer.app (mudanza) a redirect waits for unsaved forms.
+    if (inside || MOVING_HOST) watchEdits();
 
     // Revoke the visual pilot while open; never clear the business session.
     let checking = false;
@@ -145,6 +179,7 @@
       if (checking || document.hidden) return; checking = true;
       try {
         const result = await check();
+        if (result === 'eligible' && moving && !dirty) { moveToCecil(); return; }
         if (result !== 'revoked') return; // eligible or unknown: stay.
         preference(userId, false);
         if (inside) { pendingLeave = userId; if (dirty) waiting(); else maybeLeave(); }

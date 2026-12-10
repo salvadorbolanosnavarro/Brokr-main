@@ -54,6 +54,22 @@ def cecil_legal(text, brand):
     return text
 
 
+LLEGADA_MARK = '<script data-cecil-llegada>'
+
+
+def llegada_script():
+    code = (ROOT/'ui/cecil-llegada.js').read_text(encoding='utf-8')
+    if '</script' in code.lower(): raise ValueError('ui/cecil-llegada.js cannot be inlined')
+    return LLEGADA_MARK + code + '</script>'
+
+
+def with_llegada(text, llegada):
+    """First thing in <head>: the session hand-off must run before any page script."""
+    text, n = re.subn(r'<head\b[^>]*>', lambda m: m.group(0) + llegada, text, count=1, flags=re.I)
+    if n != 1: raise ValueError('Cecil page without <head>: session hand-off cannot be installed')
+    return text
+
+
 def build(output):
     output = Path(output).resolve()
     if output == ROOT or output.name != 'cecil' or output.exists():
@@ -174,12 +190,17 @@ def build(output):
     # in the design snapshot (cecil/filtros-inmuebles).
     allowed_changes.update({'filtro-fecha.js','propiedades.html','propiedades-plus.js','propiedades-plus.css','contactos.html',
         'clientes.html','scripts/e2e/e2e_propiedades.py','scripts/build_cecil_canary.py'})
+    # Cecil launch (owner, 2026-12-10): CECIL_UI_TODOS/CECIL_MUDANZA flags and the
+    # session hand-off broquer.app → cecilapp.co. ui/cecil-llegada.js is inlined
+    # at the top of every Cecil page by this builder.
+    allowed_changes.update({'ui/cecil-llegada.js','tests/check_cecil_mudanza.cjs','CECIL_LANZAMIENTO.md'})
     changed=set(git('diff','--name-only',BASE_REF,'HEAD').decode().splitlines())
     # Backend-only API, MCP and Zapier app of Cecil (cecil_api/, zapier/cecil/,
     # their tests, SQL and the api.cecilapp.co Worker): never part of the artifact.
     changed={c for c in changed if not c.startswith(('cecil_api/','zapier/cecil/'))}
     if changed - allowed_changes:
         raise ValueError('Production advanced: integrate it into the design snapshot and update the pinned base before building.')
+    llegada = llegada_script()
     archive = tarfile.open(fileobj=io.BytesIO(git('archive',DESIGN_REF)))
     with tempfile.TemporaryDirectory() as temp:
         source = Path(temp)
@@ -242,6 +263,7 @@ def build(output):
                             return re.sub(r'(content=["\'])(.*?)(["\'])', content, match.group(0), flags=re.I)
                         text = re.sub(r'<meta\b[^>]*name=["\']viewport["\'][^>]*>', mobile_meta, text, flags=re.I)
                         text = text.replace('</head>', '<link rel="stylesheet" href="/cecil/mobile-fields.css"/>\n</head>', 1)
+                        text = with_llegada(text, llegada)
                         pages.append(str(relative))
                     target.write_text(text)
                 else:target.write_bytes(path.read_bytes())

@@ -26,9 +26,35 @@ class PilotTests(unittest.TestCase):
         self.app=FastAPI();self.app.include_router(pilot.router)
         self.client=TestClient(self.app)
 
-    def state(self,enabled=False,ids='',user='owner'):
-        with patch.object(pilot,'settings',SimpleNamespace(cecil_ui_enabled=enabled,cecil_ui_user_ids=ids)),patch.object(pilot,'require_user_id',AsyncMock(return_value=user)):
+    def state(self,enabled=False,ids='',user='owner',todos=False,mudanza=False):
+        cfg=SimpleNamespace(cecil_ui_enabled=enabled,cecil_ui_user_ids=ids,cecil_ui_todos=todos,cecil_mudanza=mudanza)
+        with patch.object(pilot,'settings',cfg),patch.object(pilot,'require_user_id',AsyncMock(return_value=user)):
             return self.client.get('/ui/cecil')
+
+    def test_launch_flags_default_off_and_need_master_switch(self):
+        self.assertFalse(self.state(True,'owner').json()['mudanza'])
+        self.assertFalse(self.state(False,'',todos=True,mudanza=True).json()['enabled'])
+        self.assertFalse(self.state(False,'',todos=True,mudanza=True).json()['mudanza'])
+
+    def test_todos_opens_cecil_to_every_signed_in_account(self):
+        r=self.state(True,'',user='cualquier-cuenta',todos=True).json()
+        self.assertEqual(r,{'enabled':True,'user_id':'cualquier-cuenta','mudanza':False})
+        self.assertTrue(self.state(True,'owner',user='otra',todos=True).json()['enabled'])
+        self.assertFalse(self.state(True,'owner',user='otra').json()['enabled'])
+
+    def test_mudanza_only_for_eligible_accounts(self):
+        self.assertTrue(self.state(True,'owner',mudanza=True).json()['mudanza'])
+        self.assertFalse(self.state(True,'owner',user='otra',mudanza=True).json()['mudanza'])
+        self.assertTrue(self.state(True,'',user='otra',todos=True,mudanza=True).json()['mudanza'])
+
+    def test_session_handoff_is_inlined_first_in_every_cecil_page(self):
+        from scripts.build_cecil_canary import with_llegada, llegada_script, LLEGADA_MARK
+        tag=llegada_script()
+        self.assertTrue(tag.startswith(LLEGADA_MARK))
+        page=with_llegada('<html><head lang="es"><meta charset="utf-8"><script>app()</script></head><body><header></header></body></html>',tag)
+        self.assertLess(page.index(LLEGADA_MARK),page.index('app()'))
+        self.assertEqual(page.count(LLEGADA_MARK),1)
+        with self.assertRaises(ValueError):with_llegada('<html><header></header></html>',tag)
 
     def test_pilot_state_machine_preserves_session(self):
         subprocess.run(['node','tests/check_cecil_pilot_state.cjs'],cwd=Path(__file__).resolve().parents[1],check=True,capture_output=True)
@@ -75,6 +101,10 @@ class PilotTests(unittest.TestCase):
             self.assertFalse((output/'demo-runtime.js').exists())
             self.assertFalse(list(output.rglob('*.py')))
             self.assertFalse(list(output.rglob('*.sql')))
+            for page in output.glob('*.html'):
+                text=page.read_text()
+                self.assertEqual(text.count('<script data-cecil-llegada>'),1,page.name)
+                self.assertLess(text.index('<script data-cecil-llegada>'),text.lower().index('</head>'),page.name)
             shell=(output/'app-shell.js').read_text()
             self.assertIn("rollout.src='/ui/cecil-rollout.js'",shell)
             self.assertIn('https://api.broquer.app',shell)

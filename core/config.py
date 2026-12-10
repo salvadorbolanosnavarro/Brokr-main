@@ -129,6 +129,12 @@ class Settings:
     cors_origenes_extra: str = ""
     cecil_ui_enabled: bool = False
     cecil_ui_user_ids: str = ""
+    # Lanzamiento de Cecil (ambos apagados por defecto; requieren CECIL_UI_ENABLED):
+    # CECIL_UI_TODOS abre Cecil a todas las cuentas, no solo a CECIL_UI_USER_IDS.
+    # CECIL_MUDANZA lleva a cada cuenta elegible de broquer.app a cecilapp.co
+    # con su sesión (ui/cecil-rollout.js → ui/cecil-llegada.js).
+    cecil_ui_todos: bool = False
+    cecil_mudanza: bool = False
     # API, MCP y Zapier de Cecil (paquete cecil_api/). Apagada por defecto.
     # La usan las cuentas de CECIL_UI_USER_IDS y los miembros activos de las
     # empresas de esas cuentas. CECIL_API_URL es la dirección pública.
@@ -152,6 +158,8 @@ class Settings:
         return cls(
             cecil_ui_enabled=_env_bool("CECIL_UI_ENABLED"),
             cecil_ui_user_ids=os.getenv("CECIL_UI_USER_IDS", ""),
+            cecil_ui_todos=_env_bool("CECIL_UI_TODOS"),
+            cecil_mudanza=_env_bool("CECIL_MUDANZA"),
             cecil_api_activa=_env_bool("CECIL_API_ACTIVA"),
             cecil_api_url=os.getenv("CECIL_API_URL", "https://api.cecilapp.co").strip().rstrip("/"),
             cecil_api_secreto=os.getenv("CECIL_API_SECRETO", "").strip(),

@@ -1,4 +1,10 @@
-"""Per-account visual rollout. Does not grant business permissions or change data."""
+"""Per-account visual rollout. Does not grant business permissions or change data.
+
+Everything is off unless CECIL_UI_ENABLED is on:
+- CECIL_UI_USER_IDS: the accounts that may use Cecil (pilot).
+- CECIL_UI_TODOS: every signed-in account may use Cecil (launch).
+- CECIL_MUDANZA: eligible accounts on broquer.app are moved to cecilapp.co.
+"""
 from fastapi import APIRouter, Request, Response
 from core.auth import require_user_id
 from core.config import settings
@@ -11,6 +17,8 @@ async def cecil_ui(request: Request, response: Response):
     user_id = await require_user_id(request)
     response.headers['Cache-Control'] = 'private, no-store'
     response.headers['Vary'] = 'Authorization'
-    enabled = settings.cecil_ui_enabled
     allowed = {item.strip() for item in settings.cecil_ui_user_ids.split(',') if item.strip()}
-    return {'enabled': enabled and user_id in allowed, 'user_id': user_id}
+    todos = getattr(settings, 'cecil_ui_todos', False) is True
+    enabled = settings.cecil_ui_enabled is True and (todos or user_id in allowed)
+    mudanza = enabled and getattr(settings, 'cecil_mudanza', False) is True
+    return {'enabled': enabled, 'user_id': user_id, 'mudanza': mudanza}

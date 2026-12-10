@@ -1,0 +1,59 @@
+# Lanzamiento de Cecil: broquer.app → cecilapp.co
+
+Decisión de Salvador (10/dic/2026): Cecil sustituye a Broquer. Las cuentas, los cobros (Stripe), la base de datos y la API ya son las mismas; el lanzamiento es un cambio de casa, no de sistema. Nadie migra datos.
+
+## Qué hay en el código (rama claude/zen-noether-ojl8ml)
+
+Tres interruptores en Railway, **todos apagados por defecto**:
+
+| Variable | Qué hace |
+|---|---|
+| `CECIL_UI_ENABLED` | Interruptor general (ya existía). Sin él, nada de lo demás funciona. |
+| `CECIL_UI_TODOS` | Cecil para **todas** las cuentas, no solo las de `CECIL_UI_USER_IDS`. |
+| `CECIL_MUDANZA` | Cada cuenta elegible que abre broquer.app pasa sola a la misma página en cecilapp.co, **con su sesión**. |
+
+Mudanza (`ui/cecil-rollout.js` → `ui/cecil-llegada.js`):
+- Solo en la web real broquer.app (nunca en la app de iOS, staging ni pruebas).
+- Lleva la sesión en el fragmento `#cecil-sesion=` de la URL: el fragmento no llega a ningún servidor. Cecil lo lee antes que cualquier otro script, lo borra de la barra y del historial, comprueba versión, caducidad (2 min), forma de los tokens y que el token sea de esa cuenta. Si algo no cuadra, la persona solo inicia sesión una vez.
+- Broquer borra su copia de la sesión antes de irse, para no reutilizar el refresh token que Cecil renovará (Supabase cerraría la sesión).
+- Si hay un formulario sin guardar, espera a que se guarde.
+- Respeta la página, los parámetros y el `#` donde estaba la persona.
+
+Pruebas: `tests/test_cecil_ui.py` (CI) y `node tests/check_cecil_mudanza.cjs` (navegador, manual, 16 casos).
+
+## Antes del día D (lo hace Salvador, fuera del código)
+
+1. **Respaldo externo** de la base y de Storage (#225).
+2. **Supabase → Authentication → URL Configuration**: agregar `https://cecilapp.co` y `https://cecilapp.co/**` a Redirect URLs. Cambiar Site URL a `https://cecilapp.co` el día D.
+3. **Meta (WhatsApp / Facebook)**: en la app de Meta agregar `cecilapp.co` a los dominios y `https://cecilapp.co/whatsapp-callback.html` y `https://cecilapp.co/facebook-callback.html` a las URI de redirección OAuth válidas. Sin quitar las de broquer.app.
+4. **Google (inicio con Google)**: si el cliente OAuth de Google restringe orígenes, agregar `https://cecilapp.co`.
+5. **Resend**: verificar el dominio cecilapp.co (DNS en Cloudflare) y, el día D, `RESEND_FROM=Cecil <hola@cecilapp.co>`.
+6. **Stripe**: revisar que el portal del cliente y los correos de Stripe digan Cecil (nombre público y dominio en la configuración de la cuenta).
+7. **App de iOS**: ver abajo; enviarla a revisión de Apple unos días antes.
+
+## Día D (en este orden)
+
+1. Fusionar esta rama a main y esperar los dos despliegues (Pages y Railway). Con los interruptores apagados nada cambia para nadie.
+2. Probar con la cuenta de Salvador: `CECIL_UI_ENABLED=true` (ya), `CECIL_MUDANZA=true` → abrir broquer.app → debe aparecer en cecilapp.co ya dentro.
+3. `CECIL_UI_TODOS=true` y `CECIL_MUDANZA=true` juntos. (Solo `TODOS` sin `MUDANZA` mostraría a todos el botón "Probar el diseño Cecil" en broquer.app.)
+4. Worker `cecil-app` (`cloudflare/cecil-app-worker.js`): quitar `X-Robots-Tag: noindex` para que Google indexe cecilapp.co.
+5. Revisar: inicio de sesión, cobro, WhatsApp, firmas, sitio público de un asesor.
+
+## Reversa
+
+- `CECIL_MUDANZA=false`: deja de mudar. Quien ya está en cecilapp.co se queda y sigue funcionando.
+- `CECIL_UI_TODOS=false`: Cecil vuelve a ser solo para `CECIL_UI_USER_IDS`; los demás regresan a broquer.app y deberán iniciar sesión una vez ahí.
+
+## Después
+
+- broquer.app se queda **para siempre** como redirección: hay links vivos (sitios públicos de asesores `broquer.app/<slug>`, links de firma, correos). Cuando ya no se use la web de Broquer, redirigir todo el dominio a cecilapp.co por ruta.
+- Borrar el código viejo de Broquer.
+
+## App de iOS: Broquer → Cecil
+
+Hoy `ios-app/` es Broquer: nombre "Broquer", bundle `com.broquer.app`, empaqueta las páginas de Broquer (raíz), no las de Cecil. Plan:
+
+- **Misma app, mismo bundle `com.broquer.app`** (Apple no deja cambiarlo; no se ve). Así quien ya la tiene recibe Cecil como actualización normal.
+- `ios-app/sync-web.sh` debe empaquetar la construcción de Cecil (`scripts/build_cecil_canary.py`) en lugar de la raíz.
+- `appName`/`scheme` "Cecil", ícono de la aleta y pantalla de inicio; en App Store Connect: nombre, capturas y descripción.
+- Codemagic compila y sube; revisión de Apple 1–3 días.
