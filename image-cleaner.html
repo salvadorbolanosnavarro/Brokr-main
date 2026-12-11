@@ -250,9 +250,18 @@ const btnConfirmSel= document.getElementById('btn-confirm-sel');
 const WATERMARK_LOGO_SRC = 'logo-inmobiliaria-navarro.png';
 const WATERMARK_ALLOWED_EMAILS = [
   'navarrocontactomx@gmail.com',
-  'salvadorbolanosnavarro@gmail.com',
   'juridico@gruponavarro.mx'
 ];
+// Cuentas autorizadas guardadas solo como SHA-256 del correo (en minúsculas),
+// para no dejar el correo personal escrito en el código.
+const WATERMARK_ALLOWED_EMAIL_HASHES = [
+  '66448c29193378e50d99e0a8b64dbdceca82248b1b1451e9cafa68adc02f2b57'
+];
+
+async function sha256Hex(texto) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(texto));
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
 
 function getCurrentUserEmail() {
   try {
@@ -262,9 +271,12 @@ function getCurrentUserEmail() {
   } catch (e) { return ''; }
 }
 
-function shouldApplyWatermark() {
+async function shouldApplyWatermark() {
   const email = getCurrentUserEmail();
-  return !!email && WATERMARK_ALLOWED_EMAILS.includes(email);
+  if (!email) return false;
+  if (WATERMARK_ALLOWED_EMAILS.includes(email)) return true;
+  try { return WATERMARK_ALLOWED_EMAIL_HASHES.includes(await sha256Hex(email)); }
+  catch (e) { return false; }
 }
 
 let _watermarkImgPromise = null;
@@ -634,7 +646,7 @@ async function downloadOne(i) {
   if (!res || !res.cleaned_b64) return;
   const rawUrl = 'data:' + res.content_type + ';base64,' + res.cleaned_b64;
   let finalUrl = rawUrl;
-  if (shouldApplyWatermark()) {
+  if (await shouldApplyWatermark()) {
     try {
       finalUrl = await addWatermark(rawUrl, res.content_type);
     } catch (e) {
@@ -691,7 +703,7 @@ async function buildResultFile(i) {
   const res = results[i];
   const rawUrl = 'data:' + res.content_type + ';base64,' + res.cleaned_b64;
   let finalUrl = rawUrl;
-  if (shouldApplyWatermark()) {
+  if (await shouldApplyWatermark()) {
     try { finalUrl = await addWatermark(rawUrl, res.content_type); }
     catch (e) { console.error('Watermark error:', e); }
   }

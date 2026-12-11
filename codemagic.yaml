@@ -133,7 +133,7 @@ workflows:
           - Internal Testers
       email:
         recipients:
-          - salvadorbolanosnavarro@gmail.com
+          - hola@broquer.app
         notify:
           success: true
           failure: true

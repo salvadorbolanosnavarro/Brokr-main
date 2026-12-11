@@ -43,7 +43,7 @@ class Palabras(unittest.TestCase):
             _sin_prohibidas(self, t)
 
     def test_instruccion_para_la_ia(self):
-        self.assertIn("Los colegas te comparten propiedades para que Salvador se las ofrezca a sus clientes "
+        self.assertIn("Los colegas te comparten propiedades para que el agente se las ofrezca a sus clientes "
                       "directos. Nosotros NO anunciamos ni publicamos propiedades de colegas en ningún lado, y "
                       "el colega no debe pensar que lo haremos. Cuando pidas datos, siempre di que los "
                       "necesitas para compartírsela o enviársela a tu cliente.", lg.INSTRUCCION_COLEGAS)
