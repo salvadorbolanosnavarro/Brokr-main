@@ -174,6 +174,10 @@ def build(output):
     # in the design snapshot (cecil/filtros-inmuebles).
     allowed_changes.update({'filtro-fecha.js','propiedades.html','propiedades-plus.js','propiedades-plus.css','contactos.html',
         'clientes.html','scripts/e2e/e2e_propiedades.py','scripts/build_cecil_canary.py'})
+    # Agents can see every team number's WhatsApp chats (permission
+    # ver_whatsapp_equipo): backend plus the toggle on the Equipo page.
+    allowed_changes.update({'core/permissions.py','routers/whatsapp_access.py','whatsapp.py','equipo.html',
+        'tests/test_whatsapp_ver_equipo.py'})
     changed=set(git('diff','--name-only',BASE_REF,'HEAD').decode().splitlines())
     # Backend-only API, MCP and Zapier app of Cecil (cecil_api/, zapier/cecil/,
     # their tests, SQL and the api.cecilapp.co Worker): never part of the artifact.

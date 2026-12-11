@@ -193,6 +193,7 @@ from routers.whatsapp_data import sb_delete, sb_get, sb_patch, sb_post
 
 
 from routers.whatsapp_access import _ids_visibles, _require_user
+from routers.whatsapp_access import _ids_chats
 
 
 
@@ -256,7 +257,7 @@ async def wa2_numero_verificar(numero_id: str, request: Request):
 @router.get("/numeros")
 async def wa2_numeros_list(request: Request):
     user_id = await _require_user(request)
-    ids = await _ids_visibles(user_id)
+    ids = await _ids_chats(user_id)
     rows = await sb_get("wa2_numeros", {
         "user_id": _in_filter(ids), "select": "*", "order": "created_at.asc"})
     for r in rows:
@@ -566,7 +567,7 @@ from routers.whatsapp_template_api import (wa2_plantillas_list_core, wa2_plantil
 @router.get("/plantillas")
 async def wa2_plantillas_list(request: Request, numero_id: str):
     return await wa2_plantillas_list_core(
-        request, numero_id, _require_user=_require_user, _ids_visibles=_ids_visibles,
+        request, numero_id, _require_user=_require_user, _ids_visibles=_ids_chats,
         sb_get=sb_get, _in_filter=_in_filter, HTTPException=HTTPException,
         httpx=httpx, GRAPH_API=GRAPH_API, log=log,
     )
@@ -889,7 +890,7 @@ from routers.whatsapp_asignacion import (
 def _ids_para(conversacion_id: str):
     """Visibility for one chat: also the chats assigned to the caller."""
     async def _ids(user_id: str) -> list[str]:
-        return await _ids_con_asignado(user_id, conversacion_id, _ids_visibles=_ids_visibles, sb_get=sb_get)
+        return await _ids_con_asignado(user_id, conversacion_id, _ids_visibles=_ids_chats, sb_get=sb_get)
     return _ids
 
 
@@ -918,7 +919,7 @@ async def wa2_equipo(request: Request, numero_id: str | None = None):
 async def wa2_conversaciones_list(request: Request, numero_id: str | None = None):
     return await wa2_conversaciones_list_core(
         request, numero_id,
-        _require_user=_require_user, _ids_visibles=_ids_visibles,
+        _require_user=_require_user, _ids_visibles=_ids_chats,
         _in_filter=_in_filter, sb_get=sb_get, log=log,
     )
 
