@@ -54,6 +54,39 @@ def cecil_legal(text, brand):
     return text
 
 
+def cecil_production_css(text):
+    """Visual fixes over the design snapshot's ui/cecil-production.css.
+
+    * Contactos/Clientes counter: in '\\00a0contactos' the "c" is read as part
+      of the hex escape (U+0A0C), so it showed "12਌ontactos". A space ends the
+      escape: '\\00a0 contactos'.
+    * WhatsApp search: ui/fields.css turns .w2-search into a flex field with
+      no left padding, but whatsapp.html keeps its icon absolutely positioned,
+      so the icon sat on top of "Buscar conversación". Put it back in the flow.
+    """
+    for word in ('contactos', 'clientes'):
+        old = "content:'\\00a0" + word + "'"
+        if old not in text: raise ValueError('Cecil ui/cecil-production.css lost the ' + word + ' counter')
+        text = text.replace(old, "content:'\\00a0 " + word + "'")
+    return text + '\nhtml body .w2-search[data-ui-search=true] svg{position:static;transform:none;flex:none}\n'
+
+
+LLEGADA_MARK ='<script data-cecil-llegada>'
+
+
+def llegada_script():
+    code = (ROOT/'ui/cecil-llegada.js').read_text(encoding='utf-8')
+    if '</script' in code.lower(): raise ValueError('ui/cecil-llegada.js cannot be inlined')
+    return LLEGADA_MARK + code + '</script>'
+
+
+def with_llegada(text, llegada):
+    """First thing in <head>: the session hand-off must run before any page script."""
+    text, n = re.subn(r'<head\b[^>]*>', lambda m: m.group(0) + llegada, text, count=1, flags=re.I)
+    if n != 1: raise ValueError('Cecil page without <head>: session hand-off cannot be installed')
+    return text
+
+
 def build(output):
     output = Path(output).resolve()
     if output == ROOT or output.name != 'cecil' or output.exists():
@@ -176,6 +209,15 @@ def build(output):
     # in the design snapshot (cecil/filtros-inmuebles).
     allowed_changes.update({'filtro-fecha.js','propiedades.html','propiedades-plus.js','propiedades-plus.css','contactos.html',
         'clientes.html','scripts/e2e/e2e_propiedades.py','scripts/build_cecil_canary.py'})
+    # Cecil launch (owner, 2026-12-10): CECIL_UI_TODOS/CECIL_MUDANZA flags and the
+    # session hand-off broquer.app → cecilapp.co. ui/cecil-llegada.js is inlined
+    # at the top of every Cecil page by this builder.
+    allowed_changes.update({'ui/cecil-llegada.js','tests/check_cecil_mudanza.cjs','CECIL_LANZAMIENTO.md'})
+    # iOS app becomes Cecil (same bundle com.broquer.app): ios-app/sync-web.sh
+    # packages this build; the rollout stays out of the way inside the native app.
+    allowed_changes.update({'ui/cecil-rollout.js','codemagic.yaml','tests/check_cecil_rollout_nativa.cjs','tests/test_ios_cecil.py',
+        'ios-app/.gitignore','ios-app/capacitor.config.json','ios-app/gen-master-assets.py','ios-app/cecil-icon.png','ios-app/sync-web.sh',
+        'ios-app/ios/App/App/Info.plist','ios-app/ios/App/App/MainViewController.swift','ios-app/ios/App/App/es.lproj/InfoPlist.strings'})
     # Agents can see every team number's WhatsApp chats (permission
     # ver_whatsapp_equipo): backend plus the toggle on the Equipo page.
     allowed_changes.update({'core/permissions.py','routers/whatsapp_access.py','whatsapp.py','equipo.html',
@@ -183,9 +225,11 @@ def build(output):
     changed=set(git('diff','--name-only',BASE_REF,'HEAD').decode().splitlines())
     # Backend-only API, MCP and Zapier app of Cecil (cecil_api/, zapier/cecil/,
     # their tests, SQL and the api.cecilapp.co Worker): never part of the artifact.
-    changed={c for c in changed if not c.startswith(('cecil_api/','zapier/cecil/'))}
+    # The iOS app's generated icon and splash PNGs (ios-app/gen-master-assets.py) never ship in it either.
+    changed={c for c in changed if not c.startswith(('cecil_api/','zapier/cecil/','ios-app/ios/App/App/Assets.xcassets/'))}
     if changed - allowed_changes:
         raise ValueError('Production advanced: integrate it into the design snapshot and update the pinned base before building.')
+    llegada = llegada_script()
     archive = tarfile.open(fileobj=io.BytesIO(git('archive',DESIGN_REF)))
     with tempfile.TemporaryDirectory() as temp:
         source = Path(temp)
@@ -196,6 +240,11 @@ def build(output):
             if keep or str(path)=='scripts/staging_brand.py':
                 target=source/path; target.parent.mkdir(parents=True,exist_ok=True)
                 target.write_bytes(archive.extractfile(entry).read())
+        # The fin icon is defined once (ios-app/gen-master-assets.py → cecil_api/marca):
+        # tab/logo monogram and touch/manifest icon replace the design snapshot's.
+        for name, src in (('cecil-icon.png','touch-icon.png'),('cecil-monogram.png','monograma.png'),('cecil-monogram.svg','monograma.svg')):
+            (source/'brand'/name).parent.mkdir(parents=True,exist_ok=True)
+            (source/'brand'/name).write_bytes((ROOT/'cecil_api'/'marca'/src).read_bytes())
         spec=importlib.util.spec_from_file_location('cecil_brand',source/'scripts/staging_brand.py')
         brand=importlib.util.module_from_spec(spec);spec.loader.exec_module(brand)
         try:
@@ -235,6 +284,8 @@ def build(output):
                     if relative==Path('propiedades.html'):
                         # Approved modal footer is outside the form in this design.
                         text=text.replace("const btn = form.querySelector('.pf-save-btn');", "const btn = e.submitter || form.querySelector('.pf-save-btn') || document.querySelector('.pf-save-btn[form=\"prop-form\"]');")
+                    if relative==Path('ui/cecil-production.css'):
+                        text=cecil_production_css(text)
                     # Keep assets and relative navigation within the alternate build.
                     text=re.sub(r'(["\'])/(brand|ui|styles|fonts)/',r'\1/cecil/\2/',text)
                     text=text.replace("rollout.src='/cecil/ui/cecil-rollout.js'", "rollout.src='/ui/cecil-rollout.js'")
@@ -248,6 +299,7 @@ def build(output):
                             return re.sub(r'(content=["\'])(.*?)(["\'])', content, match.group(0), flags=re.I)
                         text = re.sub(r'<meta\b[^>]*name=["\']viewport["\'][^>]*>', mobile_meta, text, flags=re.I)
                         text = text.replace('</head>', '<link rel="stylesheet" href="/cecil/mobile-fields.css"/>\n</head>', 1)
+                        text = with_llegada(text, llegada)
                         pages.append(str(relative))
                     target.write_text(text)
                 else:target.write_bytes(path.read_bytes())

@@ -15,7 +15,7 @@
 	<key>CFBundleAllowMixedLocalizations</key>
 	<true/>
 	<key>CFBundleDisplayName</key>
-        <string>Broquer</string>
+        <string>Cecil</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -40,7 +40,7 @@
 	<array>
 		<string>armv7</string>
 	</array>
-	<!-- Broquer siempre en vertical, en iPhone y en iPad — igual que
+	<!-- Cecil siempre en vertical, en iPhone y en iPad — igual que
 	     EasyBroker. Sin esto, girar el teléfono rota la app a horizontal
 	     y las pantallas (pensadas para vertical) se ven cortadas o con
 	     recuadros fuera de lugar. -->
@@ -55,15 +55,15 @@
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Brokr necesita acceso a la cámara para tomar fotos de tus inmuebles y subirlas a tu inventario.</string>
+	<string>Cecil necesita acceso a la cámara para tomar fotos de tus inmuebles y subirlas a tu inventario.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Broquer necesita acceso al micrófono para que puedas dictarle instrucciones a Broq dentro de la app.</string>
+	<string>Cecil necesita acceso al micrófono para que puedas dictarle instrucciones a Cecil IA dentro de la app.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Broquer usa el reconocimiento de voz para transcribir tus instrucciones a Broq.</string>
+	<string>Cecil usa el reconocimiento de voz para transcribir tus instrucciones a Cecil IA.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Brokr necesita acceso a tus fotos para que puedas seleccionar imágenes de propiedades existentes desde tu galería.</string>
+	<string>Cecil necesita acceso a tus fotos para que puedas seleccionar imágenes de propiedades existentes desde tu galería.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>Brokr necesita permiso para guardar fichas técnicas y comprobantes en tu galería.</string>
+	<string>Cecil necesita permiso para guardar fichas técnicas y comprobantes en tu galería.</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsArbitraryLoads</key>

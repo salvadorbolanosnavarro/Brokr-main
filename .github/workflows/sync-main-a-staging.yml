@@ -108,6 +108,7 @@ jobs:
           cd ../fuente
           if [ -f tests/test_cecil_ui.py ]; then
             python -m unittest -v tests.test_cecil_ui
+            if [ -f tests/test_ios_cecil.py ]; then python -m unittest -v tests.test_ios_cecil; fi
           else
             echo "La fuente no incluye el constructor de Cecil."
           fi

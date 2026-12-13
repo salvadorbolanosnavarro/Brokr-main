@@ -1,18 +1,18 @@
 {
   "appId": "com.broquer.app",
-  "appName": "Broquer",
+  "appName": "Cecil",
   "webDir": "www",
   "ios": {
-    "scheme": "Broquer",
+    "scheme": "Cecil",
     "contentInset": "automatic",
     "limitsNavigationsToAppBoundDomains": false,
-    "backgroundColor": "#F7F5EE"
+    "backgroundColor": "#FFFFFF"
   },
   "plugins": {
     "SplashScreen": {
       "launchShowDuration": 1200,
       "launchAutoHide": true,
-      "backgroundColor": "#F7F5EE",
+      "backgroundColor": "#FFFFFF",
       "iosSpinnerStyle": "small",
       "showSpinner": false,
       "splashImmersive": false
