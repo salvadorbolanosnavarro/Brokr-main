@@ -4,7 +4,7 @@
    cada una vive en sitio.css vía [data-template="editorial"|"ejecutiva"].
    ═══════════════════════════════════════════════════════════════════════ */
 
-const SB_URL = 'https://urtgysmtnvoqaljuhntz.supabase.co';
+const SB_URL = 'https://auth.broquer.app';
 const API_BASE = 'https://api.broquer.app';
 const SB_KEY = 'sb_publishable_EVGLfmHVorBpQQWAh-vypA_hANNk_-i';
 

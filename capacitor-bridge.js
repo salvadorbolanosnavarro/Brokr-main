@@ -20,7 +20,7 @@
     window.__BROQUER_IOS_NATIVE__ = true;
   } catch (_) {}
 
-  const SB_URL = 'https://urtgysmtnvoqaljuhntz.supabase.co';
+  const SB_URL = 'https://auth.broquer.app';
   const SB_KEY = 'sb_publishable_EVGLfmHVorBpQQWAh-vypA_hANNk_-i';
 
   // ─── 1. Desregistrar service worker (rompe caching en WebView) ───

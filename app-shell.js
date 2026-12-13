@@ -45,7 +45,7 @@
 
   /* ── Config ── */
   const API_BASE = 'https://api.broquer.app';
-  const SB_URL   = 'https://urtgysmtnvoqaljuhntz.supabase.co';
+  const SB_URL   = 'https://auth.broquer.app';
   const SB_KEY   = 'sb_publishable_EVGLfmHVorBpQQWAh-vypA_hANNk_-i';
   window.API_BASE = API_BASE;
 
@@ -2237,7 +2237,7 @@ body[data-app="facebook-ads"]{--page-max:980px}
 
   async function agregarContactoDirecto(ac) {
     try {
-      const SB_URL = 'https://urtgysmtnvoqaljuhntz.supabase.co';
+      const SB_URL = 'https://auth.broquer.app';
       const SB_KEY = 'sb_publishable_EVGLfmHVorBpQQWAh-vypA_hANNk_-i';
       const tok = localStorage.getItem('sb_token') || sessionStorage.getItem('sb_token');
       const userRaw = localStorage.getItem('sb_user') || sessionStorage.getItem('sb_user') || '{}';
@@ -2276,7 +2276,7 @@ body[data-app="facebook-ads"]{--page-max:980px}
 
   async function crearTareaDirecto(ac) {
     try {
-      const SB_URL = 'https://urtgysmtnvoqaljuhntz.supabase.co';
+      const SB_URL = 'https://auth.broquer.app';
       const SB_KEY = 'sb_publishable_EVGLfmHVorBpQQWAh-vypA_hANNk_-i';
       const tok = localStorage.getItem('sb_token') || sessionStorage.getItem('sb_token');
       const userRaw = localStorage.getItem('sb_user') || sessionStorage.getItem('sb_user') || '{}';

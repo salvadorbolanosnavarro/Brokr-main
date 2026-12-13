@@ -24,7 +24,7 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   if(e.request.method !== 'GET') return;
   const url = e.request.url;
-  if(url.includes('railway.app') || url.includes('supabase.co') || url.includes('groq.com')) return;
+  if(url.includes('railway.app') || url.includes('supabase.co') || url.includes('auth.broquer.app') || url.includes('groq.com')) return;
   e.respondWith(
     fetch(e.request)
       .then(res => {
