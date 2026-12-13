@@ -54,7 +54,24 @@ def cecil_legal(text, brand):
     return text
 
 
-LLEGADA_MARK = '<script data-cecil-llegada>'
+def cecil_production_css(text):
+    """Visual fixes over the design snapshot's ui/cecil-production.css.
+
+    * Contactos/Clientes counter: in '\\00a0contactos' the "c" is read as part
+      of the hex escape (U+0A0C), so it showed "12਌ontactos". A space ends the
+      escape: '\\00a0 contactos'.
+    * WhatsApp search: ui/fields.css turns .w2-search into a flex field with
+      no left padding, but whatsapp.html keeps its icon absolutely positioned,
+      so the icon sat on top of "Buscar conversación". Put it back in the flow.
+    """
+    for word in ('contactos', 'clientes'):
+        old = "content:'\\00a0" + word + "'"
+        if old not in text: raise ValueError('Cecil ui/cecil-production.css lost the ' + word + ' counter')
+        text = text.replace(old, "content:'\\00a0 " + word + "'")
+    return text + '\nhtml body .w2-search[data-ui-search=true] svg{position:static;transform:none;flex:none}\n'
+
+
+LLEGADA_MARK ='<script data-cecil-llegada>'
 
 
 def llegada_script():
@@ -265,6 +282,8 @@ def build(output):
                     if relative==Path('propiedades.html'):
                         # Approved modal footer is outside the form in this design.
                         text=text.replace("const btn = form.querySelector('.pf-save-btn');", "const btn = e.submitter || form.querySelector('.pf-save-btn') || document.querySelector('.pf-save-btn[form=\"prop-form\"]');")
+                    if relative==Path('ui/cecil-production.css'):
+                        text=cecil_production_css(text)
                     # Keep assets and relative navigation within the alternate build.
                     text=re.sub(r'(["\'])/(brand|ui|styles|fonts)/',r'\1/cecil/\2/',text)
                     text=text.replace("rollout.src='/cecil/ui/cecil-rollout.js'", "rollout.src='/ui/cecil-rollout.js'")

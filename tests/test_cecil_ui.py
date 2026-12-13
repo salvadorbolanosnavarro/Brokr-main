@@ -122,6 +122,12 @@ class PilotTests(unittest.TestCase):
             # Connecting WhatsApp in Cecil uses production's Meta configuration.
             prod_cfg=re.search(r"const WA_CONFIG_ID = '(\d+)';",(ROOT/'whatsapp.html').read_text(encoding='utf-8')).group(1)
             self.assertIn(f"const WA_CONFIG_ID = '{prod_cfg}';",(output/'whatsapp.html').read_text())
+            # "12 contactos" (not "12਌ontactos") and the WhatsApp search icon beside the text.
+            prod_css=(output/'ui/cecil-production.css').read_text()
+            self.assertIn("content:'\\00a0 contactos'",prod_css)
+            self.assertIn("content:'\\00a0 clientes'",prod_css)
+            self.assertNotIn("content:'\\00a0c",prod_css)
+            self.assertIn('.w2-search[data-ui-search=true] svg{position:static',prod_css)
             with self.assertRaises(ValueError):build(output)
 
 
