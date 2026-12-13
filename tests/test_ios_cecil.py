@@ -6,6 +6,7 @@ empaqueta la construcción de Cecil (scripts/build_cecil_canary.py), no la raíz
 """
 import importlib.util
 import json
+import os
 import plistlib
 import subprocess
 import tempfile
@@ -15,6 +16,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 IOS = ROOT / "ios-app"
 APP = IOS / "ios" / "App" / "App"
+# El constructor de Cecil se niega a correr sobre main+staging (sync-main-a-staging.yml);
+# ahí esta prueba corre aparte, sobre el árbol limpio de la fuente.
+COMBINED_STAGING_TREE = os.getenv("CECIL_BUILD_TREE") == "staging-combined"
 
 
 class IOSCecilIdentityTests(unittest.TestCase):
@@ -95,6 +99,7 @@ class IOSCecilIconTests(unittest.TestCase):
 
 
 class IOSCecilPackagingTests(unittest.TestCase):
+    @unittest.skipIf(COMBINED_STAGING_TREE, "el constructor de Cecil corre sobre main, no sobre main+staging")
     def test_sync_web_packages_the_cecil_build(self):
         with tempfile.TemporaryDirectory() as tmp:
             www = Path(tmp) / "www"
