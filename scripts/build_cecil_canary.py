@@ -66,6 +66,8 @@ def build(output):
     allowed_changes.update({'scripts/build_pages_pilot.py','.github/workflows/pages-pilot.yml','ui/cecil-error-probe.js','tests/check_cecil_error_probe.cjs'})
     # CI-only: the staging sync runs this builder's tests on the source tree (#228).
     allowed_changes.add('.github/workflows/sync-main-a-staging.yml')
+    # iOS build settings (Codemagic): never part of the Cecil artifact.
+    allowed_changes.add('codemagic.yaml')
     # Backend-only CORS list (cecilapp.co): never part of the Cecil artifact.
     allowed_changes.update({'core/cors.py','tests/test_cors_modes.py','cloudflare/cecil-app-worker.js'})
     # Server-side document branding (Cecil asks for brand=cecil): backend only.
