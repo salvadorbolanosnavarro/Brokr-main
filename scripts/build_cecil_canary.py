@@ -194,6 +194,10 @@ def build(output):
     # session hand-off broquer.app → cecilapp.co. ui/cecil-llegada.js is inlined
     # at the top of every Cecil page by this builder.
     allowed_changes.update({'ui/cecil-llegada.js','tests/check_cecil_mudanza.cjs','CECIL_LANZAMIENTO.md'})
+    # Agents can see every team number's WhatsApp chats (permission
+    # ver_whatsapp_equipo): backend plus the toggle on the Equipo page.
+    allowed_changes.update({'core/permissions.py','routers/whatsapp_access.py','whatsapp.py','equipo.html',
+        'tests/test_whatsapp_ver_equipo.py'})
     changed=set(git('diff','--name-only',BASE_REF,'HEAD').decode().splitlines())
     # Backend-only API, MCP and Zapier app of Cecil (cecil_api/, zapier/cecil/,
     # their tests, SQL and the api.cecilapp.co Worker): never part of the artifact.
