@@ -1,6 +1,6 @@
 workflows:
   ios-capacitor:
-    name: Broquer iOS (Capacitor)
+    name: Cecil iOS (Capacitor) · bundle com.broquer.app
     instance_type: mac_mini_m2
     max_build_duration: 60
     environment:
@@ -19,7 +19,7 @@ workflows:
       - name: Instalar dependencias web (raíz del repo)
         script: |
           true
-      - name: Sync de assets web a ios-app/www
+      - name: Empaquetar Cecil (build_cecil_canary) en ios-app/www
         script: |
           cd $CM_BUILD_DIR
           bash ios-app/sync-web.sh
@@ -31,7 +31,7 @@ workflows:
         script: |
           cd $CM_BUILD_DIR/ios-app
           npx cap sync ios
-      - name: Generar master icon/splash desde isotipo
+      - name: Generar master icon/splash desde la aleta de Cecil
         script: |
           pip3 install --quiet pillow
           python3 $CM_BUILD_DIR/ios-app/gen-master-assets.py
