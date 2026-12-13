@@ -51,7 +51,9 @@ Pruebas: `tests/test_cecil_ui.py` (CI) y `node tests/check_cecil_mudanza.cjs` (n
 
 ## App de iOS: Broquer → Cecil
 
-Hoy `ios-app/` es Broquer: nombre "Broquer", bundle `com.broquer.app`, empaqueta las páginas de Broquer (raíz), no las de Cecil. Plan:
+Hecho en el código (esta rama): `ios-app/` ya es Cecil. Nombre y scheme "Cecil", ícono de la aleta y pantalla de inicio (salen de `cecil_api/marca/icon.svg` vía `ios-app/gen-master-assets.py`), y `ios-app/sync-web.sh` empaqueta la construcción de Cecil con la misma forma que cecilapp.co. Dentro de la app, `ui/cecil-rollout.js` no hace nada (sin botón de piloto, sin redirecciones): ahí Cecil es toda la app, para **todas** las cuentas, sin importar `CECIL_UI_TODOS`. Por eso conviene que la versión salga en App Store el día D (en App Store Connect: "liberar manualmente"). Pruebas: `tests/test_ios_cecil.py` y `node tests/check_cecil_rollout_nativa.cjs`.
+
+Plan:
 
 - **Misma app, mismo bundle `com.broquer.app`** (Apple no deja cambiarlo; no se ve). Así quien ya la tiene recibe Cecil como actualización normal.
 - `ios-app/sync-web.sh` debe empaquetar la construcción de Cecil (`scripts/build_cecil_canary.py`) en lugar de la raíz.

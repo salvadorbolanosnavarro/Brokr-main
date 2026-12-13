@@ -19,6 +19,10 @@
   // Mudanza: only the real broquer.app web moves (never the iOS app, staging or tests).
   const MOVING_HOST = /^(www\.)?broquer\.app$/i.test(location.hostname);
   const CECIL = 'https://cecilapp.co';
+  // Cecil's iOS app (ios-app/sync-web.sh packages the Cecil build, served from
+  // capacitor://localhost): Cecil is the whole app there and there is no Broquer
+  // to go back to, so the pilot (badge, redirects, revocation) never runs.
+  const nativeCecil = location.protocol === 'capacitor:' && !!(document.querySelector && document.querySelector('script[data-cecil-llegada]'));
   function original() {
     if (standalone) return BROQUER + location.pathname.replace(/^\/cecil\//, '/') + location.search + location.hash;
     return (inside ? '/' + location.pathname.slice(prefix.length) : location.pathname) + location.search + location.hash;
@@ -152,7 +156,7 @@
   }
 
   window.bkCecilRollout = async function({api, token, getToken, refreshToken, userId}) {
-    if (document.getElementById('cecil-rollout-controls')) return;
+    if (nativeCecil || document.getElementById('cecil-rollout-controls')) return;
     // Accept a function (preferred: always reads the current session) or the
     // legacy fixed value.
     const currentToken = typeof getToken === 'function' ? () => { try { return getToken(); } catch (_) { return null; } }

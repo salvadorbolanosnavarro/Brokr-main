@@ -194,6 +194,11 @@ def build(output):
     # session hand-off broquer.app → cecilapp.co. ui/cecil-llegada.js is inlined
     # at the top of every Cecil page by this builder.
     allowed_changes.update({'ui/cecil-llegada.js','tests/check_cecil_mudanza.cjs','CECIL_LANZAMIENTO.md'})
+    # iOS app becomes Cecil (same bundle com.broquer.app): ios-app/sync-web.sh
+    # packages this build; the rollout stays out of the way inside the native app.
+    allowed_changes.update({'ui/cecil-rollout.js','codemagic.yaml','tests/check_cecil_rollout_nativa.cjs','tests/test_ios_cecil.py',
+        'ios-app/.gitignore','ios-app/capacitor.config.json','ios-app/gen-master-assets.py','ios-app/sync-web.sh',
+        'ios-app/ios/App/App/Info.plist','ios-app/ios/App/App/MainViewController.swift','ios-app/ios/App/App/es.lproj/InfoPlist.strings'})
     # Agents can see every team number's WhatsApp chats (permission
     # ver_whatsapp_equipo): backend plus the toggle on the Equipo page.
     allowed_changes.update({'core/permissions.py','routers/whatsapp_access.py','whatsapp.py','equipo.html',
@@ -201,7 +206,8 @@ def build(output):
     changed=set(git('diff','--name-only',BASE_REF,'HEAD').decode().splitlines())
     # Backend-only API, MCP and Zapier app of Cecil (cecil_api/, zapier/cecil/,
     # their tests, SQL and the api.cecilapp.co Worker): never part of the artifact.
-    changed={c for c in changed if not c.startswith(('cecil_api/','zapier/cecil/'))}
+    # The iOS app's generated icon and splash PNGs (ios-app/gen-master-assets.py) never ship in it either.
+    changed={c for c in changed if not c.startswith(('cecil_api/','zapier/cecil/','ios-app/ios/App/App/Assets.xcassets/'))}
     if changed - allowed_changes:
         raise ValueError('Production advanced: integrate it into the design snapshot and update the pinned base before building.')
     llegada = llegada_script()
