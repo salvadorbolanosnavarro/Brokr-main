@@ -133,7 +133,7 @@ a { color: var(--sky-blue); }
   </div></main>
 </div>
 <script>
-const SB_URL='https://auth.broquer.app';const SB_KEY='sb_publishable_EVGLfmHVorBpQQWAh-vypA_hANNk_-i';let INV_TOKEN='';let PROMO_TOKEN='';
+const SB_URL='https://urtgysmtnvoqaljuhntz.supabase.co';const SB_KEY='sb_publishable_EVGLfmHVorBpQQWAh-vypA_hANNk_-i';let INV_TOKEN='';let PROMO_TOKEN='';
 try{const _q=new URLSearchParams(location.search);const _urlInv=_q.get('inv')||'';if(_urlInv)localStorage.setItem('inv_pendiente',_urlInv);INV_TOKEN=_urlInv||localStorage.getItem('inv_pendiente')||'';const _urlPromo=_q.get('promo')||'';if(_urlPromo)localStorage.setItem('promo_pendiente',_urlPromo);PROMO_TOKEN=_urlPromo||localStorage.getItem('promo_pendiente')||'';}catch(_){}
 function destinoTrasSesion(){return INV_TOKEN?('unirse.html?inv='+encodeURIComponent(INV_TOKEN)):'index.html';}
 // Promo con registro + pago inmediato (ej. AMPI/PIMAC): en vez de mandar a

@@ -8,7 +8,7 @@ import routers.adjuntos_ligas as al
 
 
 ROOT = Path(__file__).resolve().parents[1]
-URL = "https://auth.broquer.app/storage/v1/object/public/adjuntos-historial/1712345678_ab12cd.pdf"
+URL = "https://urtgysmtnvoqaljuhntz.supabase.co/storage/v1/object/public/adjuntos-historial/1712345678_ab12cd.pdf"
 
 
 class _Resp:

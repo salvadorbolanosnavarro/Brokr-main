@@ -145,7 +145,7 @@ def instalar_mocks(page, db: FakeDB, api_handler=None):
             return route.fulfill(status=204, headers={"access-control-allow-origin": "*",
                                                       "access-control-allow-headers": "*",
                                                       "access-control-allow-methods": "*"})
-        if "supabase.co" in host or host == "auth.broquer.app":
+        if "supabase.co" in host:
             if url.path.startswith("/auth/v1/user"):
                 return responder(route, data={"id": USER_ID, "email": "chava@prueba.mx"})
             m = re.match(r"/rest/v1/([a-z_0-9]+)", url.path)
