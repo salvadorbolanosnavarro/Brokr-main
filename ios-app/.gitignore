@@ -10,7 +10,7 @@ dist/
 # (regenerables — no se versionan)
 www/
 
-# Master assets generados desde cecil_api/marca/icon.svg (regenerables)
+# Master assets generados desde ios-app/cecil-icon.png (regenerables)
 assets/
 
 # iOS — Capacitor 8 ya trae ios/.gitignore (ignora Pods/, DerivedData, etc.)

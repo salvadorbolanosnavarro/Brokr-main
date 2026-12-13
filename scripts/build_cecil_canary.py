@@ -197,7 +197,7 @@ def build(output):
     # iOS app becomes Cecil (same bundle com.broquer.app): ios-app/sync-web.sh
     # packages this build; the rollout stays out of the way inside the native app.
     allowed_changes.update({'ui/cecil-rollout.js','codemagic.yaml','tests/check_cecil_rollout_nativa.cjs','tests/test_ios_cecil.py',
-        'ios-app/.gitignore','ios-app/capacitor.config.json','ios-app/gen-master-assets.py','ios-app/sync-web.sh',
+        'ios-app/.gitignore','ios-app/capacitor.config.json','ios-app/gen-master-assets.py','ios-app/cecil-icon.png','ios-app/sync-web.sh',
         'ios-app/ios/App/App/Info.plist','ios-app/ios/App/App/MainViewController.swift','ios-app/ios/App/App/es.lproj/InfoPlist.strings'})
     # Agents can see every team number's WhatsApp chats (permission
     # ver_whatsapp_equipo): backend plus the toggle on the Equipo page.
@@ -221,6 +221,11 @@ def build(output):
             if keep or str(path)=='scripts/staging_brand.py':
                 target=source/path; target.parent.mkdir(parents=True,exist_ok=True)
                 target.write_bytes(archive.extractfile(entry).read())
+        # The fin icon is defined once (ios-app/gen-master-assets.py → cecil_api/marca):
+        # tab/logo monogram and touch/manifest icon replace the design snapshot's.
+        for name, src in (('cecil-icon.png','touch-icon.png'),('cecil-monogram.png','monograma.png'),('cecil-monogram.svg','monograma.svg')):
+            (source/'brand'/name).parent.mkdir(parents=True,exist_ok=True)
+            (source/'brand'/name).write_bytes((ROOT/'cecil_api'/'marca'/src).read_bytes())
         spec=importlib.util.spec_from_file_location('cecil_brand',source/'scripts/staging_brand.py')
         brand=importlib.util.module_from_spec(spec);spec.loader.exec_module(brand)
         try:

@@ -51,7 +51,7 @@ Pruebas: `tests/test_cecil_ui.py` (CI) y `node tests/check_cecil_mudanza.cjs` (n
 
 ## App de iOS: Broquer → Cecil
 
-Hecho en el código (esta rama): `ios-app/` ya es Cecil. Nombre y scheme "Cecil", ícono de la aleta y pantalla de inicio (salen de `cecil_api/marca/icon.svg` vía `ios-app/gen-master-assets.py`), y `ios-app/sync-web.sh` empaqueta la construcción de Cecil con la misma forma que cecilapp.co. Dentro de la app, `ui/cecil-rollout.js` no hace nada (sin botón de piloto, sin redirecciones): ahí Cecil es toda la app, para **todas** las cuentas, sin importar `CECIL_UI_TODOS`. Por eso conviene que la versión salga en App Store el día D (en App Store Connect: "liberar manualmente"). Pruebas: `tests/test_ios_cecil.py` y `node tests/check_cecil_rollout_nativa.cjs`.
+Hecho en el código (esta rama): `ios-app/` ya es Cecil. Nombre y scheme "Cecil", ícono de la aleta y pantalla de inicio (salen de `ios-app/cecil-icon.png` vía `ios-app/gen-master-assets.py`, que también genera con `--marca` los iconos de la API, Zapier y cecilapp.co), y `ios-app/sync-web.sh` empaqueta la construcción de Cecil con la misma forma que cecilapp.co. Dentro de la app, `ui/cecil-rollout.js` no hace nada (sin botón de piloto, sin redirecciones): ahí Cecil es toda la app, para **todas** las cuentas, sin importar `CECIL_UI_TODOS`. Por eso conviene que la versión salga en App Store el día D (en App Store Connect: "liberar manualmente"). Pruebas: `tests/test_ios_cecil.py` y `node tests/check_cecil_rollout_nativa.cjs`.
 
 Plan:
 
