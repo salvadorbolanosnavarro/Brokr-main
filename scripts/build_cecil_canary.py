@@ -225,6 +225,10 @@ def build(output):
     # ver_whatsapp_equipo): backend plus the toggle on the Equipo page.
     allowed_changes.update({'core/permissions.py','routers/whatsapp_access.py','whatsapp.py','equipo.html',
         'tests/test_whatsapp_ver_equipo.py'})
+    # AMPI Morelia agreement (owner, 2026-12-14): partner sign-up page with free
+    # Cecil Max. Already Cecil-branded; copied as-is into the build below.
+    allowed_changes.update({'ampi-morelia.html','convenios/ampi-logo.svg','convenios/ampi-logo-blanco.svg',
+        'convenios/cecil-wordmark.png','routers/convenios.py','tests/test_convenios.py'})
     changed=set(git('diff','--name-only',BASE_REF,'HEAD').decode().splitlines())
     # Backend-only API, MCP and Zapier app of Cecil (cecil_api/, zapier/cecil/,
     # their tests, SQL and the api.cecilapp.co Worker): never part of the artifact.
@@ -308,6 +312,13 @@ def build(output):
                 else:target.write_bytes(path.read_bytes())
             brand.write_brand_artwork(source,output)
             (output/'mobile-fields.css').write_bytes((ROOT/'scripts/cecil_mobile_fields.css').read_bytes())
+            # Partner sign-up pages (convenios): production files, already Cecil-branded.
+            convenio=(ROOT/'ampi-morelia.html').read_text(encoding='utf-8')
+            convenio=convenio.replace('</head>', '<link rel="stylesheet" href="/cecil/mobile-fields.css"/>\n</head>', 1)
+            (output/'ampi-morelia.html').write_text(with_llegada(convenio, llegada));pages.append('ampi-morelia.html')
+            (output/'convenios').mkdir(exist_ok=True)
+            for asset in (ROOT/'convenios').iterdir():
+                if asset.is_file():(output/'convenios'/asset.name).write_bytes(asset.read_bytes())
             (output/'release.json').write_text(json.dumps({'production_base':git('rev-parse',BASE_REF).decode().strip(),'design':git('rev-parse',DESIGN_REF).decode().strip(),'mode':'real-services','pages':pages},indent=2))
         except Exception:
             import shutil
