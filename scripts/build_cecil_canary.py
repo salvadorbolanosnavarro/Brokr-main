@@ -218,6 +218,9 @@ def build(output):
     allowed_changes.update({'ui/cecil-rollout.js','codemagic.yaml','tests/check_cecil_rollout_nativa.cjs','tests/test_ios_cecil.py',
         'ios-app/.gitignore','ios-app/capacitor.config.json','ios-app/gen-master-assets.py','ios-app/cecil-icon.png','ios-app/sync-web.sh',
         'ios-app/ios/App/App/Info.plist','ios-app/ios/App/App/MainViewController.swift','ios-app/ios/App/App/es.lproj/InfoPlist.strings'})
+    # iOS 27 requires the UIScene lifecycle (2.4 crashed at launch): native-only
+    # files that never ship in the web artifact.
+    allowed_changes.update({'ios-app/ios/App/App/SceneDelegate.swift','ios-app/ios/App/App.xcodeproj/project.pbxproj'})
     # Agents can see every team number's WhatsApp chats (permission
     # ver_whatsapp_equipo): backend plus the toggle on the Equipo page.
     allowed_changes.update({'core/permissions.py','routers/whatsapp_access.py','whatsapp.py','equipo.html',
