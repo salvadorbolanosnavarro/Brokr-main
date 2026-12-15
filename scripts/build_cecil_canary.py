@@ -26,9 +26,10 @@ ROOT = Path(__file__).resolve().parents[1]
 # The fin icon replaces the C (cecil/icono-aleta, 4372a9b on 9a1f2b2).
 # Facebook Ads: Comentarios tab and per-campaign ads for Meta App Review
 # (cecil/facebook-comentarios, ae7e555 on 4372a9b) and the profile's Facebook
-# section visible again to connect the Page (4a7586e on ae7e555).
-# Previous: ae7e555, 4372a9b, 9a1f2b2, f6bb95f, 97763b9, eee3be9, f1fbffa, 524b87d, 2a8a51f, 60aa01e, df49373.
-DESIGN_REF = '4a7586e7ff00ea6695ea86a646957d184462ae12'
+# section visible again to connect the Page (4a7586e on ae7e555); Chrome no
+# longer autofills the email into the Inicio tool search (ee6b4e6 on 4a7586e).
+# Previous: 4a7586e, ae7e555, 4372a9b, 9a1f2b2, f6bb95f, 97763b9, eee3be9, f1fbffa, 524b87d, 2a8a51f, 60aa01e, df49373.
+DESIGN_REF = 'ee6b4e660c2fb36fe5b68d28ab307e9c0e6e816f'
 BASE_REF = '2a1f4f58f9cfa6df772c8956a1dc09f5ab72c56d'
 EXTENSIONS = {'.html', '.js', '.css', '.svg', '.png', '.jpg', '.jpeg', '.webp', '.ico', '.woff', '.woff2', '.ttf', '.gif', '.mp4', '.webm'}
 FOLDERS = {'brand', 'fonts', 'ui', 'styles', 'vendor', 'videos'}
