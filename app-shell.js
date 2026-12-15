@@ -3890,7 +3890,7 @@ body[data-app="verificador"] .top-header { display: none !important; }
         });
         const d = await r.json();
         if (!d.ok) {
-          throw new Error(d.error || 'Error al obtener token de Facebook');
+          throw new Error(d.detail || d.error || 'Error al obtener token de Facebook');
         }
 
         // 2. Si hay más de una página, preguntar cuál usar
@@ -3908,7 +3908,7 @@ body[data-app="verificador"] .top-header { display: none !important; }
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok2 },
           body: JSON.stringify({ page_id: chosenPage.id, page_name: chosenPage.name, page_token: chosenPage.access_token, user_token: d.user_token || '' })
         });
-        if (!r2.ok) throw new Error('Error al guardar la conexión');
+        if (!r2.ok) { const e2 = await r2.json().catch(() => ({})); throw new Error(e2.detail || 'Error al guardar la conexión'); }
 
         // 4. Invalidar caché y recargar drawer desde Supabase para confirmar
         invalidateProfileCache();
@@ -3918,8 +3918,9 @@ body[data-app="verificador"] .top-header { display: none !important; }
         if (toast) {
           toast.textContent = e.message || 'Error al conectar. Intenta de nuevo.';
           toast.className = 'bk-pd-toast err';
-          setTimeout(() => { toast.className = 'bk-pd-toast'; }, 4000);
+          setTimeout(() => { toast.className = 'bk-pd-toast'; }, 8000);
         }
+        throw e; // la ventana de Facebook muestra el error en vez de "conectado"
       }
     };
 
