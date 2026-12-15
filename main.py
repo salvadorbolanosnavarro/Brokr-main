@@ -142,6 +142,10 @@ from routers.facebook_leadgen_webhook import router as facebook_leadgen_webhook_
 
 from routers.facebook_page_posts import router as facebook_page_posts_router
 
+from routers.facebook_page_comments import router as facebook_page_comments_router
+
+from routers.facebook_ads_manage import router as facebook_ads_manage_router
+
 from routers.facebook_audiences_read import router as facebook_audiences_read_router
 
 from routers.facebook_oauth_callback import router as facebook_oauth_callback_router
@@ -710,6 +714,10 @@ app.include_router(facebook_leadgen_subscribe_router)
 app.include_router(facebook_leadgen_webhook_router)
 
 app.include_router(facebook_page_posts_router)
+
+app.include_router(facebook_page_comments_router)
+
+app.include_router(facebook_ads_manage_router)
 
 app.include_router(facebook_audiences_read_router)
 

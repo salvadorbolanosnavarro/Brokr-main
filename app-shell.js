@@ -3897,9 +3897,8 @@ body[data-app="facebook-ads"]{--page-max:980px}
     if (!tok) return;
     const FB_APP_ID = window._brokrFbAppId || '';
     const redirectUri = encodeURIComponent(location.origin + '/facebook-callback.html');
-    const scope = 'pages_show_list,pages_read_engagement,pages_manage_posts,ads_management,ads_read,business_management';
+    const scope = 'pages_show_list,pages_read_engagement,pages_read_user_content,pages_manage_engagement,pages_manage_posts,ads_management,ads_read,business_management';
     if (!FB_APP_ID) {
-      // Sin App ID configurado — mostrar instrucciones
       const toast = document.getElementById('pd-toast-fb');
       toast.textContent = 'Configura FB_APP_ID en Railway para habilitar esta función.';
       toast.className = 'bk-pd-toast err';
