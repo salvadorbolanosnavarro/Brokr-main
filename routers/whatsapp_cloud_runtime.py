@@ -105,7 +105,8 @@ async def _descargar_media_core(numero: dict, media_id: str, *, httpx, GRAPH_API
         return None, ""
 
 
-async def _transcribir_audio_core(contenido: bytes, mime: str, *, GROQ_API_KEY, httpx, GROQ_BASE, log) -> str:
+async def _transcribir_audio_core(contenido: bytes, mime: str, *, GROQ_API_KEY, httpx, GROQ_BASE, log,
+                                  user_id: str = "", registrar_audio=None) -> str:
     """Convierte una nota de voz en texto con Whisper (el mismo Groq que ya usa
     Broquer). Esto NO es un lujo: en México el prospecto manda audios todo el
     tiempo, y hasta ahora la IA solo veía la palabra '[audio]' y contestaba a
@@ -124,50 +125,59 @@ async def _transcribir_audio_core(contenido: bytes, mime: str, *, GROQ_API_KEY, 
             r = await c.post(f"{GROQ_BASE}/audio/transcriptions",
                              headers={"Authorization": f"Bearer {GROQ_API_KEY}"},
                              data={"model": "whisper-large-v3", "language": "es",
-                                   "response_format": "json"},
+                                   "response_format": "verbose_json"},
                              files={"file": (f"nota.{ext}", contenido, mime or "audio/ogg")})
         if r.status_code >= 400:
             log.warning("Whisper falló: %s %s", r.status_code, r.text[:200])
             return ""
-        return (r.json().get("text") or "").strip()
+        data = r.json()
+        if user_id and registrar_audio:
+            # Llave del servidor (Groq): se registra en usage_logs.
+            try:
+                duracion = float(data.get("duration") or 0)
+            except Exception:
+                duracion = 0.0
+            registrar_audio(user_id, duracion)
+        return (data.get("text") or "").strip()
     except Exception as e:
         log.warning("Error transcribiendo audio: %s", e)
         return ""
 
 
-async def _describir_imagen_core(contenido: bytes, mime: str, *, ANTHROPIC_API_KEY, httpx,
-                                 ANTHROPIC_BASE, WA2_MODEL, log) -> str:
-    """Le pide a Claude que lea la foto que mandó el prospecto (una captura de
-    un anuncio, la fachada de la casa que quiere vender, un comprobante…).
-    Antes la IA recibía literalmente '[image]' y le respondía de adivinanza."""
-    if not ANTHROPIC_API_KEY or not contenido or len(contenido) > 4_500_000:
+PROMPT_FOTO = ("Describe en dos o tres frases, en español, qué se ve en esta imagen que un prospecto le "
+               "mandó por WhatsApp a un asesor inmobiliario. Si hay texto legible (precios, direcciones, "
+               "datos), transcríbelo. Solo la descripción, sin preámbulo.")
+
+
+async def _describir_imagen_core(contenido: bytes, mime: str, *, llave: dict | None, httpx, log,
+                                 on_llave_falla=None) -> str | None:
+    """Lee la foto que mandó el prospecto (una captura de un anuncio, la
+    fachada de la casa que quiere vender, un comprobante…) con la IA propia
+    del usuario (Claude o ChatGPT). Nunca con la llave del servidor.
+
+    Devuelve None si el usuario no tiene IA propia que sirva (la foto se guarda
+    sin analizar), "" si se intentó y no se pudo, o la descripción."""
+    from routers.whatsapp_ia_propia import es_falla_de_llave, llamar_vision
+    if not llave:
+        return None
+    if not contenido or len(contenido) > 4_500_000:
         return ""
-    import base64
     if mime not in ("image/jpeg", "image/png", "image/gif", "image/webp"):
         mime = "image/jpeg"
     try:
-        async with httpx.AsyncClient(timeout=40) as c:
-            r = await c.post(f"{ANTHROPIC_BASE}/messages",
-                             headers={"x-api-key": ANTHROPIC_API_KEY,
-                                      "anthropic-version": "2023-06-01",
-                                      "Content-Type": "application/json"},
-                             json={"model": WA2_MODEL, "max_tokens": 300, "messages": [{
-                                 "role": "user", "content": [
-                                     {"type": "image", "source": {"type": "base64",
-                                      "media_type": mime,
-                                      "data": base64.b64encode(contenido).decode()}},
-                                     {"type": "text", "text":
-                                      "Describe en dos o tres frases, en español, qué se ve en esta "
-                                      "imagen que un prospecto le mandó por WhatsApp a un asesor "
-                                      "inmobiliario. Si hay texto legible (precios, direcciones, datos), "
-                                      "transcríbelo. Solo la descripción, sin preámbulo."}]}]})
-        if r.status_code >= 400:
-            return ""
-        data = r.json()
-        return "".join(b.get("text", "") for b in data.get("content", []) if b.get("type") == "text").strip()
+        status, texto, err = await llamar_vision(
+            llave, [{"imagen": contenido, "mime": mime}, {"texto": PROMPT_FOTO}], 300, httpx=httpx, timeout=40)
     except Exception as e:
         log.warning("No se pudo describir la imagen: %s", e)
         return ""
+    if status >= 400:
+        if on_llave_falla and es_falla_de_llave(status, err):
+            try:
+                await on_llave_falla(llave, status, err)
+            except Exception as e:
+                log.warning("No se pudo avisar la falla de la IA propia: %s", e)
+        return ""
+    return texto
 
 
 async def _wa_send_image_core(numero: dict, wa_id: str, url: str, caption: str = "", *, httpx, GRAPH_API, log) -> str | None:

@@ -5,9 +5,10 @@ ChatGPT (OpenAI) para que lo que gasta la IA de su WhatsApp se cobre a su cuenta
   `ia_llaves`, tabla sin acceso desde el navegador: nunca se devuelve completa,
   solo los últimos 4 caracteres.
 - Al guardarla se prueba contra el proveedor y se escoge el modelo.
-- Si la llave deja de servir (la borraron, se quedó sin saldo), esa respuesta
-  la contesta Broquer para no dejar al cliente sin respuesta, la llave se marca
-  con el problema y se le avisa al usuario una sola vez.
+- Todo lo que la IA hace en su WhatsApp (contestar, leer fotos, alta de
+  colegas, modo asesor) usa SOLO esa llave. Si la llave deja de servir (la
+  borraron, se quedó sin saldo) NO se usa la del servidor: la llave se marca
+  con el problema, se le avisa al usuario y el chat pasa a manual.
 """
 from __future__ import annotations
 
@@ -48,6 +49,24 @@ def elegir_modelo(proveedor: str, disponibles: list[str], preferido: str = "") -
     return candidatos[0] if candidatos else None
 
 
+def sumar_uso(uso: dict | None, proveedor: str, data: dict) -> None:
+    """Acumula los tokens de una respuesta (para registrar lo que se gasta)."""
+    if uso is None or not isinstance(data, dict):
+        return
+    u = data.get("usage") or {}
+    try:
+        if proveedor == "openai":
+            ti, to = int(u.get("prompt_tokens") or 0), int(u.get("completion_tokens") or 0)
+        else:
+            ti = int(u.get("input_tokens") or 0) + int(u.get("cache_read_input_tokens") or 0) \
+                + int(u.get("cache_creation_input_tokens") or 0)
+            to = int(u.get("output_tokens") or 0)
+    except Exception:
+        return
+    uso["tokens_in"] = uso.get("tokens_in", 0) + ti
+    uso["tokens_out"] = uso.get("tokens_out", 0) + to
+
+
 def es_falla_de_llave(status: int, error: str) -> bool:
     """Errores que no se arreglan reintentando: llave mala, sin permiso o sin saldo."""
     e = (error or "").lower()
@@ -72,7 +91,8 @@ def motivo_legible(proveedor: str, status: int, error: str) -> str:
     return f"Tu cuenta de {quien} rechazó la petición."
 
 
-async def llamar_modelo(cfg: dict, system: str, msgs: list, max_tokens: int, *, httpx) -> tuple[int, str, str]:
+async def llamar_modelo(cfg: dict, system: str, msgs: list, max_tokens: int, *, httpx,
+                        uso: dict | None = None) -> tuple[int, str, str]:
     """Una llamada al proveedor. Devuelve (status, texto, error)."""
     async with httpx.AsyncClient(timeout=45) as c:
         if cfg.get("proveedor") == "openai":
@@ -84,6 +104,7 @@ async def llamar_modelo(cfg: dict, system: str, msgs: list, max_tokens: int, *, 
             if r.status_code >= 400:
                 return r.status_code, "", r.text[:300]
             d = r.json()
+            sumar_uso(uso, "openai", d)
             try:
                 texto = d["choices"][0]["message"]["content"] or ""
             except Exception:
@@ -96,16 +117,67 @@ async def llamar_modelo(cfg: dict, system: str, msgs: list, max_tokens: int, *, 
         if r.status_code >= 400:
             return r.status_code, "", r.text[:300]
         d = r.json()
+        sumar_uso(uso, "anthropic", d)
+        texto = "".join(b.get("text", "") for b in d.get("content", []) if b.get("type") == "text")
+        return r.status_code, texto.strip(), ""
+
+
+# Los modelos de razonamiento de OpenAI gastan parte del tope en "pensar":
+# con un tope chico pueden regresar la respuesta vacía.
+MIN_TOKENS_OPENAI = 2000
+
+
+async def llamar_vision(cfg: dict, partes: list[dict], max_tokens: int, *, httpx,
+                        timeout: float = 60) -> tuple[int, str, str]:
+    """Una llamada con texto e imágenes a la cuenta del usuario (Claude o ChatGPT).
+
+    ``partes``: [{"texto": "..."} | {"imagen": bytes, "mime": "image/jpeg"}].
+    Devuelve (status, texto, error). Respuesta en texto libre (sin forzar JSON).
+    """
+    import base64
+    openai = cfg.get("proveedor") == "openai"
+    contenido: list[dict] = []
+    for p in partes:
+        if p.get("imagen") is not None:
+            mime = p.get("mime") or "image/jpeg"
+            b64 = base64.b64encode(p["imagen"]).decode()
+            if openai:
+                contenido.append({"type": "image_url", "image_url": {"url": f"data:{mime};base64,{b64}"}})
+            else:
+                contenido.append({"type": "image", "source": {"type": "base64", "media_type": mime, "data": b64}})
+        elif p.get("texto"):
+            contenido.append({"type": "text", "text": p["texto"]})
+    async with httpx.AsyncClient(timeout=timeout) as c:
+        if openai:
+            r = await c.post(f"{OPENAI_BASE}/chat/completions",
+                             headers={"Authorization": f"Bearer {cfg['llave']}", "Content-Type": "application/json"},
+                             json={"model": cfg["modelo"], "max_completion_tokens": max(max_tokens, MIN_TOKENS_OPENAI),
+                                   "messages": [{"role": "user", "content": contenido}]})
+            if r.status_code >= 400:
+                return r.status_code, "", r.text[:300]
+            try:
+                texto = r.json()["choices"][0]["message"]["content"] or ""
+            except Exception:
+                texto = ""
+            return r.status_code, texto.strip(), ""
+        r = await c.post(f"{cfg.get('base') or ANTHROPIC_BASE_DEFAULT}/messages",
+                         headers={"x-api-key": cfg["llave"], "anthropic-version": "2023-06-01",
+                                  "Content-Type": "application/json"},
+                         json={"model": cfg["modelo"], "max_tokens": max_tokens,
+                               "messages": [{"role": "user", "content": contenido}]})
+        if r.status_code >= 400:
+            return r.status_code, "", r.text[:300]
+        d = r.json()
         texto = "".join(b.get("text", "") for b in d.get("content", []) if b.get("type") == "text")
         return r.status_code, texto.strip(), ""
 
 
 async def conversar(cfg: dict, system: str, msgs: list, max_tokens: int, *, httpx, herramientas=None,
-                    ejecutar=None, max_rondas: int = 4) -> tuple[int, str, str]:
+                    ejecutar=None, max_rondas: int = 4, uso: dict | None = None) -> tuple[int, str, str]:
     """Como llamar_modelo, pero la IA puede consultar herramientas (varias
     rondas) antes de dar su respuesta final. Sin herramientas es una sola llamada."""
     if not herramientas or not ejecutar:
-        return await llamar_modelo(cfg, system, msgs, max_tokens, httpx=httpx)
+        return await llamar_modelo(cfg, system, msgs, max_tokens, httpx=httpx, uso=uso)
     import json as _json
     openai = cfg.get("proveedor") == "openai"
     if openai:
@@ -133,6 +205,7 @@ async def conversar(cfg: dict, system: str, msgs: list, max_tokens: int, *, http
             if r.status_code >= 400:
                 return r.status_code, "", r.text[:300]
             d = r.json()
+            sumar_uso(uso, "openai" if openai else "anthropic", d)
             if openai:
                 try:
                     msg = d["choices"][0]["message"]
@@ -185,30 +258,50 @@ async def probar_llave(proveedor: str, llave: str, *, httpx, preferido: str = ""
     return modelo, ""
 
 
+async def estado_llave(user_id: str | None, *, sb_get) -> tuple[str, dict | None, str]:
+    """En qué situación está la IA propia del usuario.
+
+    Devuelve (estado, cfg, motivo):
+    - ("propia", cfg, "")    la llave sirve: cfg listo para usarse.
+    - ("rota", None, motivo) conectó una llave pero ya no sirve (o no se puede leer).
+    - ("ninguna", None, "")  nunca conectó una.
+    """
+    if not user_id:
+        return "ninguna", None, ""
+    filas = await sb_get("ia_llaves", {"user_id": f"eq.{user_id}", "select": "*", "limit": "1"})
+    if not filas:
+        return "ninguna", None, ""
+    fila = filas[0]
+    nombre = NOMBRE.get(fila.get("proveedor"), "tu IA")
+    if not fila.get("valida"):
+        return "rota", None, fila.get("error") or f"Tu cuenta de {nombre} dejó de funcionar."
+    llave = descifrar_token(fila.get("llave") or "")
+    if not llave or fila.get("proveedor") not in PROVEEDORES or not fila.get("modelo"):
+        return "rota", None, f"No se pudo usar tu cuenta de {nombre}. Vuelve a conectarla."
+    return "propia", {"user_id": user_id, "proveedor": fila["proveedor"], "llave": llave,
+                      "modelo": fila["modelo"]}, ""
+
+
 async def llave_de(user_id: str | None, *, sb_get) -> dict | None:
     """La llave lista para usarse, o None si el usuario no tiene (o no sirve)."""
-    if not user_id:
-        return None
-    filas = await sb_get("ia_llaves", {"user_id": f"eq.{user_id}", "select": "*", "limit": "1"})
-    if not filas or not filas[0].get("valida"):
-        return None
-    llave = descifrar_token(filas[0].get("llave") or "")
-    if not llave or filas[0].get("proveedor") not in PROVEEDORES or not filas[0].get("modelo"):
-        return None
-    return {"user_id": user_id, "proveedor": filas[0]["proveedor"], "llave": llave, "modelo": filas[0]["modelo"]}
+    _estado_llave, cfg, _motivo = await estado_llave(user_id, sb_get=sb_get)
+    return cfg
 
 
-async def marcar_falla(cfg: dict, status: int, error: str, *, sb_patch, enviar_push, log) -> None:
+async def marcar_falla(cfg: dict, status: int, error: str, *, sb_patch, enviar_push, log) -> str:
+    """Marca la llave como rota y le avisa al usuario. Devuelve el motivo legible."""
     motivo = motivo_legible(cfg["proveedor"], status, error)
     log.warning("IA propia de %s falló (%s): %s", cfg.get("user_id"), status, error[:200])
     try:
         await sb_patch("ia_llaves", {"user_id": f"eq.{cfg['user_id']}"},
                        {"valida": False, "error": motivo, "updated_at": _now()})
         await enviar_push(cfg["user_id"], "Tu IA propia dejó de funcionar",
-                          motivo + " Mientras la arreglas, Broquer sigue contestando tus WhatsApp.",
+                          motivo + " Mientras la arreglas, la IA no contesta ni lee fotos en tus WhatsApp: "
+                          "los chats que te escriban pasan a manual.",
                           datos={"tipo": "whatsapp"})
     except Exception as e:  # el aviso nunca debe tumbar la respuesta al cliente
         log.warning("No se pudo marcar la falla de la IA propia: %s", e)
+    return motivo
 
 
 # ── Configuración (Recepción IA) ────────────────────────────────────────────

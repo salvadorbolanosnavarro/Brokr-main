@@ -45,6 +45,7 @@ from core.config import settings
 from core.database import delete_rows, get_rows, patch_rows, post_rows
 from core.design import pdf_palette
 from core.storage import create_signed_object_url, delete_object, upload_object
+from core.telemetry import _track_anthropic
 from core.file_validation import leer_upload
 from core.marca_documentos import html_documento as _marca_html, rebrand as _marca_texto, correo as _marca_correo, url_app as _marca_url
 
@@ -591,6 +592,8 @@ async def leer_ticket(request: Request, archivo: UploadFile = File(...)):
         log.warning("ticket IA -> %s %s", r.status_code, r.text[:200])
         raise HTTPException(502, "Broq no pudo leer el ticket. Intenta de nuevo.")
     data = r.json()
+    # Llave del servidor: se registra en usage_logs.
+    _track_anthropic(uid, "finanzas", "/finanzas/ticket", data, "claude-sonnet-4-6")
     texto = "".join(b.get("text", "") for b in data.get("content", []) if b.get("type") == "text")
     texto = texto.replace("```json", "").replace("```", "").strip()
     try:

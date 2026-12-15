@@ -48,8 +48,7 @@ def create_router(get_context: Callable[[], dict[str, Any]]) -> APIRouter:
         except Exception as e:
             raise HTTPException(status_code=401, detail="No autenticado") from e
 
-        modulo = (request_modulo(request) or "chat").lower()
-        await track_anthropic(request, modulo)
+        modulo = (request_modulo(request, "home") or "home").lower()
 
         messages = [
             msg for msg in req.messages
@@ -91,6 +90,8 @@ def create_router(get_context: Callable[[], dict[str, Any]]) -> APIRouter:
             raise HTTPException(status_code=response.status_code, detail=detail)
 
         data = response.json()
+        # Llave del servidor: se registra en usage_logs.
+        track_anthropic(uid, modulo, "/chat-claude", data, "claude-sonnet-4-6")
         content = data.get("content", [])
         text = ""
         for block in content:

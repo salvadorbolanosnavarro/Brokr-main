@@ -1,7 +1,7 @@
 """Runtime del alta automática desde WhatsApp: dependencias reales, ciclo y endpoints.
 
 La lógica vive en ``routers.whatsapp_alta_colegas``; aquí solo se conecta con
-Supabase, Storage, la API de Meta y la visión de Claude.
+Supabase, Storage, la API de Meta y la IA propia del usuario (Claude o ChatGPT).
 """
 from __future__ import annotations
 
@@ -12,7 +12,6 @@ from datetime import datetime, timezone
 import httpx
 from fastapi import APIRouter, HTTPException, Request
 
-from core.config import settings
 from core.property_photos import FOTOS_BUCKET
 from core.storage import download_object, object_path_from_url
 from routers.whatsapp_access import _ids_visibles, _require_user
@@ -21,6 +20,7 @@ from routers.whatsapp_alta_colegas import (
     revisar_vencidos,
 )
 from routers.whatsapp_data import sb_delete, sb_get, sb_patch, sb_post
+from routers.whatsapp_ia_propia import llave_de, marcar_falla
 from routers.whatsapp_media_storage import WA_MEDIA_BUCKET, publicar_foto
 from routers.whatsapp_time import hora_local
 from routers.whatsapp_utils import in_filter
@@ -54,10 +54,20 @@ async def _descargar_foto_publica(url: str) -> bytes | None:
         return None
 
 
-async def _extraer(mensajes, imagenes, pendientes):
-    return await extraer_con_vision(mensajes, imagenes, pendientes, httpx=httpx,
-                                    api_key=settings.anthropic_api_key, base=settings.anthropic_base,
-                                    modelo=settings.wa2_model, log=log)
+async def _extraer(mensajes, imagenes, pendientes, user_id: str | None = None):
+    """Con la IA propia del dueño de la cuenta; nunca con la llave del servidor."""
+    try:
+        llave = await llave_de(user_id, sb_get=sb_get)
+    except Exception as e:
+        log.warning("Alta de colegas: no se pudo leer la IA propia de %s: %s", user_id, e)
+        llave = None
+
+    async def _falla(cfg, status, err):
+        return await marcar_falla(cfg, status, err, sb_patch=sb_patch,
+                                  enviar_push=_RUNTIME.get("enviar_push", _nada), log=log)
+
+    return await extraer_con_vision(mensajes, imagenes, pendientes, httpx=httpx, llave=llave, log=log,
+                                    on_llave_falla=_falla)
 
 
 async def _nada(*a, **k):

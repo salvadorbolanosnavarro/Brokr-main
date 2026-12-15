@@ -1,22 +1,21 @@
-"""AI processing for WhatsApp voice notes and images."""
+"""AI processing for WhatsApp voice notes and images.
+
+Las fotos se leen con la IA propia del usuario; las notas de voz con Groq
+(llave del servidor, registrada en usage_logs)."""
 from __future__ import annotations
 
 import asyncio
-import base64
 import logging
 
 import httpx
 
 from core.config import settings
-from core.telemetry import _track_anthropic, track_audio_usage
+from core.telemetry import track_audio_usage
 
 
 log = logging.getLogger("broquer.whatsapp2")
 GROQ_API_KEY = settings.groq_api_key
 GROQ_BASE = settings.groq_base
-ANTHROPIC_API_KEY = settings.anthropic_api_key
-ANTHROPIC_BASE = settings.anthropic_base
-WA2_MODEL = settings.wa2_model
 
 
 async def transcribir_audio(contenido: bytes, mime: str, user_id: str = "") -> str:
@@ -72,53 +71,26 @@ async def transcribir_audio(contenido: bytes, mime: str, user_id: str = "") -> s
         return ""
 
 
-async def describir_imagen(contenido: bytes, mime: str, user_id: str = "") -> str:
-    if not ANTHROPIC_API_KEY or not contenido or len(contenido) > 4_500_000:
-        return ""
-    if mime not in ("image/jpeg", "image/png", "image/gif", "image/webp"):
-        mime = "image/jpeg"
+async def describir_imagen(contenido: bytes, mime: str, user_id: str = "") -> str | None:
+    """Lee la foto con la IA propia del usuario (Claude o ChatGPT), nunca con la
+    llave del servidor. None = no tiene IA propia: la foto queda sin analizar."""
+    from routers.whatsapp_cloud_runtime import _describir_imagen_core
+    from routers.whatsapp_data import sb_get, sb_patch
+    from routers.whatsapp_ia_propia import llave_de, marcar_falla
+
     try:
-        async with httpx.AsyncClient(timeout=40) as client:
-            response = await client.post(
-                f"{ANTHROPIC_BASE}/messages",
-                headers={
-                    "x-api-key": ANTHROPIC_API_KEY,
-                    "anthropic-version": "2023-06-01",
-                    "Content-Type": "application/json",
-                },
-                json={
-                    "model": WA2_MODEL,
-                    "max_tokens": 300,
-                    "messages": [{
-                        "role": "user",
-                        "content": [
-                            {
-                                "type": "image",
-                                "source": {
-                                    "type": "base64",
-                                    "media_type": mime,
-                                    "data": base64.b64encode(contenido).decode(),
-                                },
-                            },
-                            {
-                                "type": "text",
-                                "text": "Describe en dos o tres frases, en español, qué se ve en esta "
-                                "imagen que un prospecto le mandó por WhatsApp a un asesor "
-                                "inmobiliario. Si hay texto legible (precios, direcciones, datos), "
-                                "transcríbelo. Solo la descripción, sin preámbulo.",
-                            },
-                        ],
-                    }],
-                },
-            )
-        if response.status_code >= 400:
-            return ""
-        data = response.json()
-        if user_id:
-            _track_anthropic(user_id, "whatsapp", "foto-descripcion", data, WA2_MODEL)
-        return "".join(
-            block.get("text", "") for block in data.get("content", []) if block.get("type") == "text"
-        ).strip()
+        llave = await llave_de(user_id or None, sb_get=sb_get)
     except Exception as exc:
-        log.warning("No se pudo describir la imagen: %s", exc)
-        return ""
+        log.warning("No se pudo leer la IA propia de %s: %s", user_id, exc)
+        llave = None
+
+    async def _falla(cfg: dict, status: int, err: str) -> None:
+        try:
+            from push import enviar_push
+        except Exception:  # pragma: no cover
+            async def enviar_push(*a, **k):
+                return False
+        await marcar_falla(cfg, status, err, sb_patch=sb_patch, enviar_push=enviar_push, log=log)
+
+    return await _describir_imagen_core(contenido, mime, llave=llave, httpx=httpx, log=log,
+                                        on_llave_falla=_falla)

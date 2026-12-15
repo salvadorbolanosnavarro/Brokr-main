@@ -92,7 +92,7 @@
   document.head.appendChild(seg);
   // Conectar la cuenta propia de Claude o ChatGPT (Recepción IA).
   var iap = document.createElement('script');
-  iap.src = 'whatsapp-ia-propia.js?v=1';
+  iap.src = 'whatsapp-ia-propia.js?v=2';
   iap.defer = true;
   document.head.appendChild(iap);
 })();

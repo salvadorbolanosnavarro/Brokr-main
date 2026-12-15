@@ -207,10 +207,16 @@ async def _responder_conversacion_core(item: dict, numero: dict, user_id: str, *
         # esperando a un bot descompuesto es un prospecto perdido.
         await sb_patch("wa2_conversaciones", {"id": f"eq.{item['conversacion_id']}"},
                        {"ai_enabled": False, "ia_modo": "off"})
+        motivo_llave = resultado.get("_falla_llave_propia")
         if _guardar_nota_sistema:
-            await _guardar_nota_sistema(user_id, item["contacto_id"], item["conversacion_id"],
-                "⏸️ La IA se apagó en este chat: tuvo una falla técnica y no pudo generar una "
-                "respuesta. Contéstale tú, o enciéndela de nuevo desde el control de IA.")
+            if motivo_llave:
+                # Su IA propia falló: no se contesta con la llave del servidor.
+                nota = ("⏸️ La IA se apagó en este chat: " + motivo_llave + " Contéstale tú. Cuando "
+                        "arregles tu cuenta en Recepción IA, enciende la IA de nuevo desde el control de IA.")
+            else:
+                nota = ("⏸️ La IA se apagó en este chat: tuvo una falla técnica y no pudo generar una "
+                        "respuesta. Contéstale tú, o enciéndela de nuevo desde el control de IA.")
+            await _guardar_nota_sistema(user_id, item["contacto_id"], item["conversacion_id"], nota)
         await enviar_push(user_id, "La IA no pudo contestar",
                           f"{contacto.get('nombre') or item['wa_id']} está esperando respuesta. "
                           "Entra a la conversación tú.",
