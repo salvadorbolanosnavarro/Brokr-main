@@ -3922,7 +3922,7 @@ body[data-app="facebook-ads"]{--page-max:980px}
         });
         const d = await r.json();
         if (!d.ok) {
-          throw new Error(d.error || 'Error al obtener token de Facebook');
+          throw new Error(d.detail || d.error || 'Error al obtener token de Facebook');
         }
 
         // 2. Si hay más de una página, preguntar cuál usar
@@ -3940,7 +3940,7 @@ body[data-app="facebook-ads"]{--page-max:980px}
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok2 },
           body: JSON.stringify({ page_id: chosenPage.id, page_name: chosenPage.name, page_token: chosenPage.access_token, user_token: d.user_token || '' })
         });
-        if (!r2.ok) throw new Error('Error al guardar la conexión');
+        if (!r2.ok) { const e2 = await r2.json().catch(() => ({})); throw new Error(e2.detail || 'Error al guardar la conexión'); }
 
         // 4. Invalidar caché y recargar drawer desde Supabase para confirmar
         invalidateProfileCache();
@@ -3950,8 +3950,9 @@ body[data-app="facebook-ads"]{--page-max:980px}
         if (toast) {
           toast.textContent = e.message || 'Error al conectar. Intenta de nuevo.';
           toast.className = 'bk-pd-toast err';
-          setTimeout(() => { toast.className = 'bk-pd-toast'; }, 4000);
+          setTimeout(() => { toast.className = 'bk-pd-toast'; }, 8000);
         }
+        throw e; // la ventana de Facebook muestra el error en vez de "conectado"
       }
     };
 
@@ -4486,11 +4487,7 @@ body[data-app="facebook-ads"]{--page-max:980px}
     }
 
     // ─── Frases motivacionales rotativas (cada hora) ───────────────
-    // El banco de frases vive en quotes.js, compartido con el banner de
-    // Inicio (index.html) — antes cada uno tenía su propio arreglo QUOTES
-    // sin sincronía entre ellos. Este archivo se incluye en ~40 páginas
-    // vía <script defer>, así que en vez de agregarle un <script> más a
-    // cada una, se carga quotes.js bajo demanda aquí mismo.
+    // Las frases viven en quotes.js (compartido con Inicio); se carga bajo demanda.
     const quoteEl = document.getElementById('bk-topbar-quote');
     let _quoteIdx = -1;
     function showQuote(QUOTES) {
