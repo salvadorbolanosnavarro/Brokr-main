@@ -24,8 +24,10 @@ ROOT = Path(__file__).resolve().parents[1]
 # f6bb95f on f1fbffa, also on the Inicio grid) and the Inmuebles filters: exact
 # date and several property types (cecil/filtros-inmuebles, 9a1f2b2 on f6bb95f).
 # The fin icon replaces the C (cecil/icono-aleta, 4372a9b on 9a1f2b2).
-# Previous: 9a1f2b2, f6bb95f, 97763b9, eee3be9, f1fbffa, 524b87d, 2a8a51f, 60aa01e, df49373.
-DESIGN_REF = '4372a9bc843bc7d16de76a8af9c6f556ebbaec8d'
+# Facebook Ads: Comentarios tab and per-campaign ads for Meta App Review
+# (cecil/facebook-comentarios, ae7e555 on 4372a9b).
+# Previous: 4372a9b, 9a1f2b2, f6bb95f, 97763b9, eee3be9, f1fbffa, 524b87d, 2a8a51f, 60aa01e, df49373.
+DESIGN_REF = 'ae7e5559089559cfa9b43da1c98ce16978bacf95'
 BASE_REF = '2a1f4f58f9cfa6df772c8956a1dc09f5ab72c56d'
 EXTENSIONS = {'.html', '.js', '.css', '.svg', '.png', '.jpg', '.jpeg', '.webp', '.ico', '.woff', '.woff2', '.ttf', '.gif', '.mp4', '.webm'}
 FOLDERS = {'brand', 'fonts', 'ui', 'styles', 'vendor', 'videos'}
@@ -225,6 +227,11 @@ def build(output):
     # ver_whatsapp_equipo): backend plus the toggle on the Equipo page.
     allowed_changes.update({'core/permissions.py','routers/whatsapp_access.py','whatsapp.py','equipo.html',
         'tests/test_whatsapp_ver_equipo.py'})
+    # Facebook Ads for Meta App Review (owner, 2026-12-15): read, reply to and
+    # hide Page comments, list and pause/activate single ads. The page script
+    # is in the design snapshot (cecil/facebook-comentarios); backend is shared.
+    allowed_changes.update({'routers/facebook_page_comments.py','routers/facebook_ads_manage.py','facebook-comentarios.js',
+        'facebook-ads.html','app-shell.js','main.py','tests/test_facebook_comentarios.py','tests/golden/http_contract_effective.json'})
     changed=set(git('diff','--name-only',BASE_REF,'HEAD').decode().splitlines())
     # Backend-only API, MCP and Zapier app of Cecil (cecil_api/, zapier/cecil/,
     # their tests, SQL and the api.cecilapp.co Worker): never part of the artifact.
