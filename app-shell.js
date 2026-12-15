@@ -3179,6 +3179,7 @@ body[data-app="verificador"] .top-header { display: none !important; }
                 <div class="bk-pd-card">
                   <div class="bk-pd-field">
                     <label>Contraseña actual</label>
+                    <input type="text" id="pd-pass-user" autocomplete="username" tabindex="-1" aria-hidden="true" readonly style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none"/>
                     <input type="password" id="pd-pass-current" placeholder="Tu contraseña actual" autocomplete="current-password"/>
                   </div>
                   <div class="bk-pd-field">
@@ -3513,7 +3514,7 @@ body[data-app="verificador"] .top-header { display: none !important; }
 
     set('pd-avatar', ini2 || '?');
     set('pd-name', nombre || user.email || '—');
-    set('pd-email', user.email || '');
+    set('pd-email', user.email || ''); { const u = document.getElementById('pd-pass-user'); if (u) u.value = user.email || ''; }
     setVal('pd-input-nombre', nombre);
     setVal('pd-input-tel', p.telefono || '');
     setVal('pd-input-email', user.email || '');
