@@ -3096,6 +3096,7 @@ body[data-app="verificador"] .top-header { display: none !important; }
                 <div class="bk-pd-card">
                   <div class="bk-pd-field">
                     <label>Contraseña actual</label>
+                    <input type="text" id="pd-pass-user" autocomplete="username" tabindex="-1" aria-hidden="true" readonly style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none"/>
                     <input type="password" id="pd-pass-current" placeholder="Tu contraseña actual" autocomplete="current-password"/>
                   </div>
                   <div class="bk-pd-field">
@@ -3454,7 +3455,7 @@ body[data-app="verificador"] .top-header { display: none !important; }
 
     set('pd-avatar', ini2 || '?');
     set('pd-name', nombre || user.email || '—');
-    set('pd-email', user.email || '');
+    set('pd-email', user.email || ''); { const u = document.getElementById('pd-pass-user'); if (u) u.value = user.email || ''; }
     setVal('pd-input-nombre', nombre);
     setVal('pd-input-tel', p.telefono || '');
     setVal('pd-input-email', user.email || '');
@@ -4283,15 +4284,7 @@ body[data-app="verificador"] .top-header { display: none !important; }
     // ════════════════════════════════════════════════════════════════
     // window.brokrSb — helper centralizado con auto-refresh
     // Lo usan contactos.html, propiedades.html, index.html, etc.
-    //
-    // Esto resuelve dos bugs históricos:
-    //   1) el helper se mencionaba pero nunca se exponía → contactos
-    //      fallaba al cargar.
-    //   2) cada módulo manejaba 401 tirando "Sesión expirada", forzando
-    //      al usuario a hacer login. Ahora: si el access_token expira,
-    //      sbFetch hace refresh y reintenta. Solo si el refresh falla
-    //      se redirige a login.
-    //
+    // Si el access_token expira, sbFetch hace refresh y reintenta; solo si el refresh falla va a login.
     // Además: refresh proactivo cada 30 min (el access_token de Supabase
     // dura 1h, así que renovar a la mitad es seguro y evita ventanas
     // donde el token expire entre clicks).
