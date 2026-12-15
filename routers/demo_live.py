@@ -30,6 +30,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from core.config import settings
+from core.telemetry import _track_anthropic_sin_usuario
 
 router = APIRouter(prefix="/demo-live", tags=["demo-live"])
 
@@ -547,6 +548,7 @@ Si te preguntan algo que puede demostrar una función de Broquer (valuación, co
                 },
             )
             d = r.json()
+            _track_anthropic_sin_usuario("demo", "/demo-live/chat", d, "claude-sonnet-4-6")
             texto = d.get("content", [{}])[0].get("text", "No pude procesar eso. Intenta de nuevo.")
     except Exception as e:
         texto = f"Broq está disponible. (Error de conexión: {str(e)[:80]})"
@@ -622,6 +624,7 @@ async def wa_enviar(body: WaMensajeIn):
                     },
                 )
                 d = r.json()
+                _track_anthropic_sin_usuario("demo", "/demo-live/whatsapp/enviar", d, "claude-sonnet-4-6")
                 respuesta_broq = d.get("content", [{}])[0].get("text", "")
                 if respuesta_broq:
                     msg_broq = {"rol": "broq", "texto": respuesta_broq, "hora": datetime.now().strftime("%H:%M")}

@@ -29,9 +29,10 @@
   function cabeza() {
     return '<div class="bk-card__head"><div>' +
       '<h2 class="bk-card__title">Usa tu propia cuenta de IA (opcional)</h2>' +
-      '<div class="bk-hint">Si conectas tu cuenta de Claude o de ChatGPT, lo que gasta la IA al contestar y dar seguimiento ' +
-      'en tus WhatsApp se cobra a esa cuenta. Aplica a todos tus números. Si un día tu cuenta falla o se queda sin saldo, ' +
-      'Broquer sigue contestando y te avisa.</div></div></div>';
+      '<div class="bk-hint">Si conectas tu cuenta de Claude o de ChatGPT, lo que gasta la IA en tus WhatsApp (contestar, dar ' +
+      'seguimiento, leer fotos, dar de alta propiedades de colegas y tus órdenes por WhatsApp) se cobra a esa cuenta. Aplica a ' +
+      'todos tus números. Sin cuenta propia, las fotos se guardan sin leer. Si un día tu cuenta falla o se queda sin saldo, ' +
+      'te avisamos y los chats pasan a manual.</div></div></div>';
   }
 
   function pintarConectada(e) {
@@ -114,12 +115,12 @@
   }
 
   async function quitar() {
-    if (!confirm('¿Desconectar tu cuenta? La IA de tus WhatsApp vuelve a usar la de Broquer.')) return;
+    if (!confirm('¿Desconectar tu cuenta? La IA dejará de leer fotos, dar de alta propiedades de colegas y atender tus órdenes por WhatsApp.')) return;
     try {
       var r = await fetch(API_BASE + '/whatsapp2/ia-propia', { method: 'DELETE', headers: w2Auth() });
       if (!r.ok) throw new Error();
       pintarFormulario();
-      aviso('Cuenta desconectada. Broquer vuelve a contestar con la suya.');
+      aviso('Cuenta desconectada.');
     } catch (e) { aviso('No se pudo desconectar. Intenta de nuevo.'); }
   }
 

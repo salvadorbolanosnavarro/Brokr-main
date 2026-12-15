@@ -160,6 +160,44 @@ def _track_anthropic(
         pass
 
 
+def _track_anthropic_sin_usuario(
+    modulo: str,
+    herramienta: str,
+    response_json: dict,
+    modelo: str = "claude-sonnet-4-6",
+):
+    """Como _track_anthropic, para llamadas sin cuenta (la demo en vivo):
+    la fila queda con user_id vacío para que el gasto del servidor se vea."""
+    if not settings.supabase_url or not settings.supabase_service_key:
+        return
+    try:
+        usage = (response_json or {}).get("usage") or {}
+        ti = int(usage.get("input_tokens") or 0) + int(usage.get("cache_read_input_tokens") or 0) \
+            + int(usage.get("cache_creation_input_tokens") or 0)
+        to = int(usage.get("output_tokens") or 0)
+        payload = {
+            "user_id": None,
+            "modulo": (modulo or "desconocido")[:80],
+            "herramienta": (herramienta or "")[:120],
+            "proveedor": "anthropic",
+            "modelo": (modelo or "")[:80],
+            "tokens_in": ti,
+            "tokens_out": to,
+            "unidades": 0,
+            "costo_usd": _cost_for("anthropic", modelo, ti, to, 0),
+        }
+
+        async def _enviar():
+            try:
+                await post_rows("usage_logs", payload, prefer="return=minimal", timeout=6)
+            except Exception:
+                pass
+
+        asyncio.create_task(_enviar())
+    except Exception:
+        pass
+
+
 def _track_groq(
     user_id: str,
     modulo: str,

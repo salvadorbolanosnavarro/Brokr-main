@@ -32,6 +32,7 @@ from pydantic import BaseModel
 
 from core.auth import get_user_id_from_token
 from core.config import settings
+from core.telemetry import _request_modulo, _track_anthropic, track_audio_usage
 from core.database import get_rows, patch_rows, post_rows
 from core.paises import PAIS_DEFAULT, contexto_ia, pais_de_usuario
 
@@ -964,6 +965,8 @@ async def agent(req: AgentRequest, request: Request):
                 raise HTTPException(status_code=r.status_code, detail=f"Error del modelo: {r.text[:300]}")
 
             data = r.json()
+            # Llave del servidor: cada vuelta se registra en usage_logs.
+            _track_anthropic(user_id, _request_modulo(request, "home"), "/agent", data, AGENT_MODEL)
             content = data.get("content", []) or []
             stop = data.get("stop_reason")
 
@@ -1077,6 +1080,7 @@ async def transcribir(request: Request, audio: UploadFile = File(...), idioma: s
                 data={
                     "model": "whisper-large-v3-turbo",
                     "language": idioma or "es",
+                    "response_format": "verbose_json",
                     "temperature": "0",
                     "prompt": "Transcripción de un agente inmobiliario en México hablando de propiedades, colonias, contratos, ISR, EasyBroker, Broq el asistente y Broquer la plataforma.",
                 },
@@ -1087,7 +1091,16 @@ async def transcribir(request: Request, audio: UploadFile = File(...), idioma: s
     if r.status_code != 200:
         raise HTTPException(status_code=r.status_code, detail=f"Error de transcripción: {r.text[:200]}")
 
-    texto = (r.json().get("text") or "").strip()
+    datos = r.json()
+    try:
+        duracion = float(datos.get("duration") or 0)
+    except Exception:
+        duracion = 0.0
+    # Llave del servidor (Groq): se registra en usage_logs.
+    asyncio.create_task(track_audio_usage(user_id=_uid, modulo=_request_modulo(request, "home"),
+                                          herramienta="/transcribir", modelo="whisper-large-v3-turbo",
+                                          audio_seconds=duracion))
+    texto = (datos.get("text") or "").strip()
     # Correcciones de marca comunes (reemplazo de palabra suelta, insensible a mayúsculas)
     for bad, good in _VOICE_FIXES:
         texto = re.sub(rf"\b{re.escape(bad)}\b", good, texto, flags=re.IGNORECASE)

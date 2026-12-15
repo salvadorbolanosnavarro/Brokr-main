@@ -26,7 +26,6 @@ Reglas del dueño (2026-12-04):
 from __future__ import annotations
 
 import asyncio
-import base64
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 import io
@@ -407,46 +406,48 @@ def _parse_json(texto: str) -> dict:
 
 
 async def extraer_con_vision(mensajes: list[dict], imagenes: dict[int, bytes], pendientes: list[dict], *,
-                             httpx, api_key: str, base: str, modelo: str, log=None) -> list[dict]:
-    """Manda la tanda a Claude (texto + imágenes) y regresa las propiedades encontradas."""
-    if not api_key:
+                             httpx, llave: dict | None, log=None, on_llave_falla=None) -> list[dict]:
+    """Manda la tanda (texto + imágenes) a la IA propia del usuario (Claude o
+    ChatGPT) y regresa las propiedades encontradas. Nunca usa la llave del
+    servidor: sin IA propia regresa [] y los mensajes quedan guardados sin
+    analizar. Si la IA no responde (falla pasajera) lanza RuntimeError para
+    que la tanda se reintente."""
+    from routers.whatsapp_ia_propia import es_falla_de_llave, llamar_vision
+    if not llave:
         return []
-    contenido: list[dict] = [{"type": "text", "text": PROMPT_EXTRACCION}]
+    partes: list[dict] = [{"texto": PROMPT_EXTRACCION}]
     if pendientes:
         resumen = [{"id": p["id"], "datos": p.get("datos") or {}, "fotos": len(p.get("fotos") or []),
                     "faltan": p.get("faltantes") or []} for p in pendientes]
-        contenido.append({"type": "text", "text": "Borradores pendientes de este colega:\n"
-                          + json.dumps(resumen, ensure_ascii=False)})
+        partes.append({"texto": "Borradores pendientes de este colega:\n" + json.dumps(resumen, ensure_ascii=False)})
     n_img = 0
     for i, m in enumerate(mensajes, 1):
         if m.get("_imagen") is not None and m["_imagen"] in imagenes and n_img < MAX_IMAGENES_IA:
             datos, mime = reducir_imagen(imagenes[m["_imagen"]])
-            contenido.append({"type": "text", "text": f"Mensaje {i} — Imagen {m['_imagen']}:"})
-            contenido.append({"type": "image", "source": {"type": "base64", "media_type": mime,
-                                                          "data": base64.b64encode(datos).decode()}})
+            partes.append({"texto": f"Mensaje {i} — Imagen {m['_imagen']}:"})
+            partes.append({"imagen": datos, "mime": mime})
             n_img += 1
         else:
-            contenido.append({"type": "text", "text": f"Mensaje {i}: {(m.get('body') or '').strip()}"})
+            partes.append({"texto": f"Mensaje {i}: {(m.get('body') or '').strip()}"})
     try:
-        async with httpx.AsyncClient(timeout=120) as client:
-            r = await client.post(
-                f"{base}/messages",
-                headers={"x-api-key": api_key, "anthropic-version": "2023-06-01",
-                         "Content-Type": "application/json"},
-                json={"model": modelo, "max_tokens": 4000,
-                      "messages": [{"role": "user", "content": contenido}]})
-        if r.status_code >= 400:
-            if log:
-                log.warning("Alta de colegas: la visión falló %s %s", r.status_code, r.text[:200])
-            raise RuntimeError("vision")
-        data = r.json()
-        texto = "".join(b.get("text", "") for b in data.get("content", []) if b.get("type") == "text")
-    except RuntimeError:
-        raise
+        status, texto, err = await llamar_vision(llave, partes, 4000, httpx=httpx, timeout=120)
     except Exception as e:
         if log:
             log.warning("Alta de colegas: error llamando a la visión: %s", e)
         raise RuntimeError("vision") from e
+    if status >= 400:
+        if log:
+            log.warning("Alta de colegas: la visión falló %s %s", status, (err or "")[:200])
+        if es_falla_de_llave(status, err):
+            # La llave del usuario ya no sirve: se avisa y la tanda se cierra sin analizar.
+            if on_llave_falla:
+                try:
+                    await on_llave_falla(llave, status, err)
+                except Exception as e:
+                    if log:
+                        log.warning("Alta de colegas: no se pudo avisar la falla de la IA propia: %s", e)
+            return []
+        raise RuntimeError("vision")
     props = _parse_json(texto).get("propiedades")
     return [p for p in props if isinstance(p, dict)] if isinstance(props, list) else []
 
@@ -468,7 +469,7 @@ class Deps:
     descargar_medio: Callable[[str], Awaitable[bytes | None]]          # ruta en el bucket de WhatsApp
     descargar_foto_publica: Callable[[str], Awaitable[bytes | None]]   # URL de fotos-propiedades
     publicar_foto: Callable[[str], Awaitable[str | None]]
-    extraer: Callable[..., Awaitable[list[dict]]]                      # (mensajes, imagenes, pendientes)
+    extraer: Callable[..., Awaitable[list[dict]]]                      # (mensajes, imagenes, pendientes, user_id=)
     get_org_context: Callable[[str], Awaitable[dict | None]]
     now: Callable[[], datetime]
     hora_local: Callable[[], datetime]
@@ -670,7 +671,7 @@ async def evaluar_tanda(tanda: dict, deps: Deps) -> dict:
     pendientes = await _borradores_abiertos(user_id, wa_id, deps)
 
     try:
-        props = await deps.extraer(mensajes, imagenes, pendientes)
+        props = await deps.extraer(mensajes, imagenes, pendientes, user_id=user_id)
     except Exception:
         # La visión no respondió: la tanda se reintenta en la siguiente vuelta.
         await deps.sb_patch("wa2_alta_tandas", {"id": f"eq.{tanda['id']}"},

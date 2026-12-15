@@ -98,7 +98,7 @@ class Cerebro(unittest.TestCase):
         self.assertEqual(h.llamadas[0][1]["x-api-key"], "sk-ant-suya")
         self.assertEqual(h.llamadas[0][2]["model"], "claude-y")
 
-    def test_si_su_llave_falla_contesta_broquer_y_se_avisa(self):
+    def test_si_su_llave_falla_no_contesta_el_servidor_y_se_avisa(self):
         avisos = []
 
         async def falla(cfg, status, err):
@@ -106,9 +106,10 @@ class Cerebro(unittest.TestCase):
         h = _Httpx([_Resp(429, {"error": {"code": "insufficient_quota"}}), _anthropic_ok()])
         r = _cerebro(h, llave={"user_id": "u1", "proveedor": "openai", "llave": "sk-suya", "modelo": "gpt-5-mini"},
                      on_falla=falla)
-        self.assertEqual(r["reply"], RESPUESTA["reply"])
+        self.assertTrue(r["_falla_tecnica"])
+        self.assertIn("sin saldo", r["_falla_llave_propia"])
         self.assertEqual(avisos, [("u1", 429)])
-        self.assertEqual(h.llamadas[1][1]["x-api-key"], "sk-broquer")
+        self.assertEqual(len(h.llamadas), 1)   # nunca se llamó con la llave del servidor
 
     def test_saturacion_pasajera_no_cuenta_como_llave_mala(self):
         self.assertFalse(es_falla_de_llave(529, "overloaded"))

@@ -34,6 +34,7 @@ from pydantic import BaseModel
 from core.auth import require_user_id
 from core.config import settings
 from core.database import delete_rows, get_rows, patch_rows, post_rows
+from core.telemetry import track_audio_usage, track_usage
 from routers.whatsapp_stats import _agrega_ventana, _dt, _mediana
 from routers.whatsapp_media_storage import borrar_archivos as _borrar_archivos, guardar_archivo as _guardar_archivo
 _dt.__doc__ = "Parsea un timestamptz de Postgres a datetime con zona. Nunca revienta."
@@ -356,22 +357,35 @@ async def _entrenamiento_de(user_id: str, numero_id: str) -> dict:
 # 3) EL CEREBRO — Anthropic, con JSON estructurado + acciones
 # =============================================================================
 from routers.whatsapp_brain import _recepcion2_responde_core
-from routers.whatsapp_ia_propia import llave_de as _ia_llave_de, marcar_falla as _ia_marcar_falla
+from routers.whatsapp_ia_propia import (
+    estado_llave as _ia_estado_llave, llave_de as _ia_llave_de, marcar_falla as _ia_marcar_falla,
+)
 from routers.whatsapp_herramientas_eb import herramientas_de as _herramientas_de
 
 
-async def _ia_propia_falla(cfg: dict, status: int, err: str) -> None:
-    await _ia_marcar_falla(cfg, status, err, sb_patch=sb_patch, enviar_push=enviar_push, log=log)
+async def _ia_propia_falla(cfg: dict, status: int, err: str) -> str:
+    return await _ia_marcar_falla(cfg, status, err, sb_patch=sb_patch, enviar_push=enviar_push, log=log)
+
+
+def _registrador_servidor(user_id: str | None, herramienta: str):
+    """Registra en usage_logs lo que se gasta con la llave del servidor."""
+    def registrar(tokens_in: int, tokens_out: int) -> None:
+        if user_id and (tokens_in or tokens_out):
+            asyncio.create_task(track_usage(user_id=user_id, modulo="whatsapp", herramienta=herramienta,
+                                            proveedor="anthropic", modelo=WA2_MODEL,
+                                            tokens_in=tokens_in, tokens_out=tokens_out))
+    return registrar
 
 
 async def recepcion2_responde(history: list, contexto: str, agente: dict, entren: dict,
                               user_id: str | None = None) -> dict:
-    # Si el dueño del número conectó su propia cuenta de Claude o ChatGPT, se usa esa.
+    # Si el dueño del número conectó su propia cuenta de Claude o ChatGPT, se
+    # usa esa (y si ya no sirve, no se usa la del servidor: el chat pasa a manual).
     try:
-        llave = await _ia_llave_de(user_id, sb_get=sb_get)
+        _estado, llave, llave_rota = await _ia_estado_llave(user_id, sb_get=sb_get)
     except Exception as e:
         log.warning("No se pudo leer la IA propia de %s: %s", user_id, e)
-        llave = None
+        llave, llave_rota = None, ""
     return await _recepcion2_responde_core(
         history,
         contexto,
@@ -391,6 +405,8 @@ async def recepcion2_responde(history: list, contexto: str, agente: dict, entren
         WA2_MODEL=WA2_MODEL,
         log=log,
         llave=llave,
+        llave_rota=llave_rota or None,
+        registrar_uso=_registrador_servidor(user_id, "recepcion"),
         on_llave_falla=_ia_propia_falla,
         # Herramientas: inventario, agenda y (si está conectado) EasyBroker en vivo.
         ejecutar_herramienta=await _herramientas_de(user_id, entren, sb_get=sb_get, log=log),
@@ -522,17 +538,29 @@ async def _descargar_media(numero: dict, media_id: str) -> tuple[bytes | None, s
 
 
 
-async def _transcribir_audio(contenido: bytes, mime: str) -> str:
+def _registrar_audio(user_id: str, segundos: float) -> None:
+    asyncio.create_task(track_audio_usage(user_id=user_id, modulo="whatsapp",
+                                          herramienta="nota-voz-transcripcion",
+                                          modelo="whisper-large-v3", audio_seconds=segundos))
+
+
+async def _transcribir_audio(contenido: bytes, mime: str, user_id: str = "") -> str:
     return await _transcribir_audio_core(
         contenido, mime, GROQ_API_KEY=GROQ_API_KEY, httpx=httpx, GROQ_BASE=GROQ_BASE, log=log,
+        user_id=user_id, registrar_audio=_registrar_audio,
     )
 
 
 
-async def _describir_imagen(contenido: bytes, mime: str) -> str:
+async def _describir_imagen(contenido: bytes, mime: str, user_id: str = "") -> str | None:
+    """Con la IA propia del usuario; None si no tiene (la foto queda sin analizar)."""
+    try:
+        llave = await _ia_llave_de(user_id or None, sb_get=sb_get)
+    except Exception as e:
+        log.warning("No se pudo leer la IA propia de %s: %s", user_id, e)
+        llave = None
     return await _describir_imagen_core(
-        contenido, mime, ANTHROPIC_API_KEY=ANTHROPIC_API_KEY, httpx=httpx,
-        ANTHROPIC_BASE=ANTHROPIC_BASE, WA2_MODEL=WA2_MODEL, log=log,
+        contenido, mime, llave=llave, httpx=httpx, log=log, on_llave_falla=_ia_propia_falla,
     )
 
 
@@ -845,9 +873,9 @@ async def _broq_asesor(item: dict, numero: dict, user_id: str):
         item, numero, user_id,
         _entrenamiento_de=_entrenamiento_de, sb_get=sb_get, HISTORY_LIMIT=HISTORY_LIMIT,
         _fmt_fecha_larga=_fmt_fecha_larga, _hora_local=_hora_local, httpx=httpx,
-        ANTHROPIC_BASE=ANTHROPIC_BASE, ANTHROPIC_API_KEY=ANTHROPIC_API_KEY, WA2_MODEL=WA2_MODEL,
         ASESOR_TOOLS=ASESOR_TOOLS, log=log, _asesor_ejecutar_tool=_asesor_ejecutar_tool,
         _wa_send_text=_wa_send_text, _guardar_mensaje=_guardar_mensaje,
+        llave_de=lambda uid: _ia_llave_de(uid, sb_get=sb_get), on_llave_falla=_ia_propia_falla,
     )
 
 

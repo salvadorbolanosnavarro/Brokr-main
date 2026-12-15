@@ -10,7 +10,7 @@ import json
 from core.paises import contexto_whatsapp
 from routers.whatsapp_contexto import REGLAS_CONTEXTO
 from routers.whatsapp_herramientas import DEFINICIONES, REGLAS_HERRAMIENTAS
-from routers.whatsapp_ia_propia import conversar, es_falla_de_llave, llamar_modelo
+from routers.whatsapp_ia_propia import conversar, es_falla_de_llave, llamar_modelo, motivo_legible
 
 
 # Owner's exact wording (2026-12-03). Also checked by tests.
@@ -73,6 +73,8 @@ async def _recepcion2_responde_core(
     llave=None,
     on_llave_falla=None,
     ejecutar_herramienta=None,
+    llave_rota: str | None = None,
+    registrar_uso=None,
 ) -> dict:
     quien = agente.get("nombre") or "tu asesor inmobiliario"
     zona = agente.get("zona") or ""
@@ -178,22 +180,43 @@ async def _recepcion2_responde_core(
     # cuentas qué estás buscando?", como si la IA hubiera perdido la memoria.
     # Ahora se reintenta (esos errores casi siempre se arreglan solos en
     # segundos) y el respaldo se adapta a si la charla ya venía empezada.
-    ultimo_error = ""
-    # Con IA propia (Claude o ChatGPT del usuario) se usa su cuenta; si su
-    # llave falla sin remedio, esta respuesta la contesta Broquer.
+    # Con IA propia (Claude o ChatGPT del usuario) se usa SOLO su cuenta. Si
+    # su llave ya no sirve (o falla ahora sin remedio) NO se contesta con la
+    # llave del servidor: se avisa y el chat pasa a manual (_falla_tecnica).
+    # Sin IA propia se usa la del servidor y su consumo se registra.
+    if llave_rota and not llave:
+        log.warning("Recepción 2.0: la IA propia del usuario no sirve -> %s", llave_rota)
+        return _falla(msgs, llave_rota)
     broquer = {"proveedor": "anthropic", "llave": ANTHROPIC_API_KEY, "modelo": WA2_MODEL, "base": ANTHROPIC_BASE}
     destino = llave or broquer
+    uso: dict | None = {} if destino is broquer else None
+    try:
+        return await _intentos(destino, broquer, system, msgs, uso, httpx=httpx, asyncio=asyncio, log=log,
+                               on_llave_falla=on_llave_falla, ejecutar_herramienta=ejecutar_herramienta)
+    finally:
+        if uso and registrar_uso:
+            try:
+                registrar_uso(uso.get("tokens_in", 0), uso.get("tokens_out", 0))
+            except Exception as e:
+                log.warning("No se pudo registrar el uso de la IA: %s", e)
+
+
+async def _intentos(destino: dict, broquer: dict, system: str, msgs: list, uso: dict | None, *, httpx, asyncio,
+                    log, on_llave_falla, ejecutar_herramienta) -> dict:
+    ultimo_error = ""
     for intento in (1, 2, 3):
         try:
             status, text, err = await conversar(
-                destino, system, msgs, 1600, httpx=httpx,
+                destino, system, msgs, 1600, httpx=httpx, uso=uso,
                 herramientas=getattr(ejecutar_herramienta, "definiciones", DEFINICIONES) if ejecutar_herramienta else None, ejecutar=ejecutar_herramienta)
             if destino is not broquer and status >= 400 and es_falla_de_llave(status, err):
+                motivo = None
                 if on_llave_falla:
-                    await on_llave_falla(destino, status, err)
-                destino = broquer
-                ultimo_error = f"IA propia {status}: {err[:200]}"
-                continue
+                    motivo = await on_llave_falla(destino, status, err)
+                if not isinstance(motivo, str) or not motivo:
+                    motivo = motivo_legible(destino.get("proveedor", ""), status, err)
+                log.error("Recepción 2.0: la IA propia falló (%s); no se usa la del servidor", status)
+                return _falla(msgs, motivo)
             if status in (408, 429, 500, 502, 503, 504, 529):
                 ultimo_error = f"{status}: {err[:200]}"
                 await asyncio.sleep(2 * intento)
@@ -214,7 +237,7 @@ async def _recepcion2_responde_core(
                 # que pase su propia respuesta al formato, sin herramientas.
                 st2, t2, _ = await llamar_modelo(destino, system, msgs + [
                     {"role": "assistant", "content": text},
-                    {"role": "user", "content": PEDIR_FORMATO}], 1600, httpx=httpx)
+                    {"role": "user", "content": PEDIR_FORMATO}], 1600, httpx=httpx, uso=uso)
                 salida = _leer_json(t2) if st2 < 400 else None
                 if salida is None:
                     salida = _respuesta_en_texto(text)
@@ -225,7 +248,12 @@ async def _recepcion2_responde_core(
             ultimo_error = str(e)[:200]
             await asyncio.sleep(2 * intento)
 
-    log.error("Recepción 2.0: Anthropic no respondió bien tras 3 intentos -> %s", ultimo_error)
+    log.error("Recepción 2.0: la IA no respondió bien tras 3 intentos -> %s", ultimo_error)
+    return _falla(msgs)
+
+
+def _falla(msgs: list, motivo_llave: str | None = None) -> dict:
+    """Respuesta de respaldo (sin IA). Quien la recibe apaga la IA del chat y avisa."""
     ya_venia_platicando = len([m for m in msgs if m.get("role") == "user"]) > 1
     if ya_venia_platicando:
         # A media conversación NUNCA hay que saludar de nuevo: eso es lo que
@@ -235,6 +263,9 @@ async def _recepcion2_responde_core(
     else:
         reply = "¡Hola! Gracias por escribir. ¿Me cuentas qué estás buscando y para cuándo, y con gusto te ayudo?"
         resumen = "Prospecto nuevo, sin calificar aún."
-    return {"reply": reply, "temperatura": "Tibio", "score": 50, "presupuesto": None,
-            "forma_pago": "por definir", "busca": None, "resumen": resumen,
-            "nota": None, "accion": None, "_falla_tecnica": True}
+    salida = {"reply": reply, "temperatura": "Tibio", "score": 50, "presupuesto": None,
+              "forma_pago": "por definir", "busca": None, "resumen": resumen,
+              "nota": None, "accion": None, "_falla_tecnica": True}
+    if motivo_llave:
+        salida["_falla_llave_propia"] = motivo_llave
+    return salida

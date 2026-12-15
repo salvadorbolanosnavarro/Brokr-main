@@ -7,6 +7,7 @@ legacy wrappers and monkeypatch semantics remain under whatsapp.py.
 from core.telefonos import variantes_wa
 from routers.whatsapp_contexto import anuncio, cita, filas_de_historial, reaccion, texto_de_eco
 from routers.whatsapp_send_errors import cambio_por_acuse
+from routers.whatsapp_webhook_messages import texto_de_foto
 
 
 async def _persistir_entrantes_core(
@@ -206,7 +207,8 @@ async def _persistir_entrantes_core(
                     media_id = (msg.get(tipo_msg) or {}).get("id")
                     media_bytes, media_mime = await _descargar_media(numero, media_id)
                     media_sufijo = "nota-de-voz"
-                    dicho = await _transcribir_audio(media_bytes, media_mime) if media_bytes else ""
+                    dicho = await _transcribir_audio(media_bytes, media_mime, numero.get("user_id") or "") \
+                        if media_bytes else ""
                     texto = f"[nota de voz] {dicho}" if dicho else \
                         "[nota de voz que no se pudo transcribir]"
                 elif tipo_msg == "image":
@@ -214,10 +216,9 @@ async def _persistir_entrantes_core(
                     pie = (msg.get("image") or {}).get("caption") or ""
                     media_bytes, media_mime = await _descargar_media(numero, media_id)
                     media_sufijo = "foto"
-                    visto = await _describir_imagen(media_bytes, media_mime) if media_bytes else ""
-                    texto = "[foto] " + " ".join(x for x in [pie, visto] if x).strip()
-                    if not visto and not pie:
-                        texto = "[foto que no se pudo leer]"
+                    visto = await _describir_imagen(media_bytes, media_mime, numero.get("user_id") or "") \
+                        if media_bytes else ""
+                    texto = texto_de_foto(pie, visto)
                 elif tipo_msg == "location":
                     loc = msg.get("location") or {}
                     partes_loc = [loc.get("name"), loc.get("address"),

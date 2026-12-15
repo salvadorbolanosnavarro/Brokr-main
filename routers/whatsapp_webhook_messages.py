@@ -7,6 +7,19 @@ from routers.whatsapp_cloud_api import descargar_media
 from routers.whatsapp_media_ai import describir_imagen, transcribir_audio
 
 
+def texto_de_foto(pie: str, visto: str | None) -> str:
+    """Cómo queda una foto entrante en la bandeja.
+
+    ``visto`` None = el usuario no tiene IA propia: la foto se guarda sin
+    analizar y sin marcarla como error. "" = se intentó leer y no se pudo."""
+    pie = (pie or "").strip()
+    if visto is None:
+        return f"[foto] {pie}".strip()
+    if not visto and not pie:
+        return "[foto que no se pudo leer]"
+    return "[foto] " + " ".join(x for x in [pie, visto] if x).strip()
+
+
 async def materializar_mensaje(msg: dict, numero: dict) -> tuple[str | None, str, bytes | None, str, str]:
     """Return (type, text, media bytes, mime, suffix) with legacy fallbacks."""
     tipo_msg = msg.get("type")
@@ -41,9 +54,7 @@ async def materializar_mensaje(msg: dict, numero: dict) -> tuple[str | None, str
             if media_bytes
             else ""
         )
-        texto = "[foto] " + " ".join(value for value in [pie, visto] if value).strip()
-        if not visto and not pie:
-            texto = "[foto que no se pudo leer]"
+        texto = texto_de_foto(pie, visto)
     elif tipo_msg == "location":
         loc = msg.get("location") or {}
         partes_loc = [

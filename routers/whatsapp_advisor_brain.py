@@ -1,13 +1,31 @@
-"""WhatsApp advisor-mode Anthropic orchestration."""
+"""Modo asesor de WhatsApp: el dueño del número le dicta acciones a la IA.
+
+Usa SOLO la IA propia del usuario (Claude o ChatGPT), nunca la llave del
+servidor. Sin IA propia, la orden queda guardada en la bandeja sin procesar.
+"""
 from __future__ import annotations
+
+from routers.whatsapp_ia_propia import conversar, es_falla_de_llave
+
+NO_PUDE = "No pude procesar tu instrucción ahorita. Mándamela de nuevo en un momento."
 
 
 async def _broq_asesor_core(item: dict, numero: dict, user_id: str, *,
                             _entrenamiento_de, sb_get, HISTORY_LIMIT,
                             _fmt_fecha_larga, _hora_local, httpx,
-                            ANTHROPIC_BASE, ANTHROPIC_API_KEY, WA2_MODEL,
                             ASESOR_TOOLS, log, _asesor_ejecutar_tool,
-                            _wa_send_text, _guardar_mensaje):
+                            _wa_send_text, _guardar_mensaje,
+                            llave_de, on_llave_falla=None):
+    try:
+        llave = await llave_de(user_id)
+    except Exception as e:
+        log.warning("Modo asesor: no se pudo leer la IA propia de %s: %s", user_id, e)
+        llave = None
+    if not llave:
+        # Sin IA propia no se gasta la llave del servidor: el mensaje ya quedó
+        # guardado en la bandeja y no se procesa (sin error).
+        log.info("Modo asesor: %s no tiene IA propia; la orden queda sin procesar", user_id)
+        return
     entren = await _entrenamiento_de(user_id, numero["id"])
     zona = entren.get("zona_horaria")
 
@@ -65,46 +83,27 @@ async def _broq_asesor_core(item: dict, numero: dict, user_id: str, *,
         + ctx_txt
     )
 
+    async def _ejecutar(nombre: str, args: dict) -> str:
+        try:
+            return await _asesor_ejecutar_tool(user_id, nombre, args or {}, zona, item["conversacion_id"])
+        except Exception as e:
+            return f"La herramienta falló: {str(e)[:120]}"
+
     reply = ""
     try:
-        async with httpx.AsyncClient(timeout=90) as c:
-            for _vuelta in range(6):
-                r = await c.post(f"{ANTHROPIC_BASE}/messages",
-                                 headers={"x-api-key": ANTHROPIC_API_KEY,
-                                          "anthropic-version": "2023-06-01",
-                                          "Content-Type": "application/json"},
-                                 json={"model": WA2_MODEL, "max_tokens": 900, "system": system,
-                                       "messages": messages, "tools": ASESOR_TOOLS})
-                if r.status_code != 200:
-                    log.error("Modo asesor: Anthropic %s %s", r.status_code, r.text[:200])
-                    break
-                data = r.json()
-                content = data.get("content", []) or []
-                texto_turno = "".join(b.get("text", "") for b in content
-                                      if b.get("type") == "text").strip()
-                if texto_turno:
-                    reply = texto_turno
-                if data.get("stop_reason") != "tool_use":
-                    break
-                messages.append({"role": "assistant", "content": content})
-                resultados = []
-                for b in content:
-                    if b.get("type") != "tool_use":
-                        continue
-                    try:
-                        res = await _asesor_ejecutar_tool(user_id, b.get("name"),
-                                                          b.get("input") or {}, zona,
-                                                          item["conversacion_id"])
-                    except Exception as e:
-                        res = f"La herramienta falló: {str(e)[:120]}"
-                    resultados.append({"type": "tool_result", "tool_use_id": b.get("id"),
-                                       "content": res})
-                messages.append({"role": "user", "content": resultados})
+        status, texto, err = await conversar(llave, system, messages, 900, httpx=httpx,
+                                             herramientas=ASESOR_TOOLS, ejecutar=_ejecutar, max_rondas=5)
+        if status >= 400:
+            log.error("Modo asesor: la IA propia respondió %s %s", status, (err or "")[:200])
+            if on_llave_falla and es_falla_de_llave(status, err):
+                await on_llave_falla(llave, status, err)
+        else:
+            reply = texto
     except Exception as e:
         log.exception("Modo asesor reventó: %s", e)
 
     if not reply:
-        reply = "No pude procesar tu instrucción ahorita. Mándamela de nuevo en un momento."
+        reply = NO_PUDE
     wamid = await _wa_send_text(numero, item["wa_id"], reply)
     await _guardar_mensaje(user_id, item["contacto_id"], item["conversacion_id"], wamid,
                           "out", "ia", reply)

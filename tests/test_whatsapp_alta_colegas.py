@@ -116,6 +116,7 @@ class _Mundo:
         self.publicas: dict[str, bytes] = {}
         self.respuestas_vision: list[list[dict]] = []
         self.llamadas_vision: list[tuple[list, dict, list]] = []
+        self.vision_user_ids: list = []
         self.db.t["wa2_cuenta_flags"] = [{"user_id": YO, "auto_alta_colegas": flag},
                                          {"user_id": OTRO, "auto_alta_colegas": False}]
         self.numero = {"id": "num1", "user_id": YO}
@@ -155,8 +156,9 @@ class _Mundo:
         self.publicas[url] = self.medios[ruta]
         return url
 
-    async def _vision(self, mensajes, imagenes, pendientes):
+    async def _vision(self, mensajes, imagenes, pendientes, user_id=None):
         self.llamadas_vision.append((mensajes, imagenes, pendientes))
+        self.vision_user_ids.append(user_id)
         return self.respuestas_vision.pop(0) if self.respuestas_vision else []
 
     async def _org(self, uid):
@@ -607,18 +609,20 @@ class VisionArmaLaPeticion(unittest.TestCase):
 
             async def post(self, url, headers, json):
                 enviado.update(json)
+                enviado["_headers"] = headers
                 return _Resp()
 
         class _Httpx:
             AsyncClient = _Cliente
 
         mensajes = [{"body": "[foto] ficha", "_imagen": 1}, {"body": "Casa en venta $2,600,000"}]
-        props = asyncio.run(ac.extraer_con_vision(mensajes, {1: _png(1)}, [], httpx=_Httpx, api_key="k",
-                                                  base="https://api", modelo="claude-sonnet-4-6"))
+        llave = {"user_id": YO, "proveedor": "anthropic", "llave": "sk-ant-suya", "modelo": "claude-sonnet-4-6"}
+        props = asyncio.run(ac.extraer_con_vision(mensajes, {1: _png(1)}, [], httpx=_Httpx, llave=llave))
         self.assertEqual(props, [{"tipo": "casa", "fotos": [1]}])
         tipos = [b["type"] for b in enviado["messages"][0]["content"]]
         self.assertIn("image", tipos)
         self.assertEqual(enviado["model"], "claude-sonnet-4-6")
+        self.assertEqual(enviado["_headers"]["x-api-key"], "sk-ant-suya")
 
 
 if __name__ == "__main__":
