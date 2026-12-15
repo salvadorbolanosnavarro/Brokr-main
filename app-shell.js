@@ -3229,8 +3229,8 @@ body[data-app="verificador"] .top-header { display: none !important; }
             </div>
           </div>
 
-          <!-- Facebook (oculto: Facebook Ads no funciona actualmente) -->
-          <div class="bk-pd-menu-item" id="pdsec-fb" style="display:none">
+          <!-- Facebook: conectar página y cuenta publicitaria (Facebook Ads) -->
+          <div class="bk-pd-menu-item" id="pdsec-fb">
             <button class="bk-pd-menu-trigger" onclick="togglePdSection('fb')">
               <span class="bk-pd-menu-trigger-left">
                 <span class="bk-pd-menu-icon">
