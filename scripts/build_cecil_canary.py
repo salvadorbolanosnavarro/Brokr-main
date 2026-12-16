@@ -235,6 +235,11 @@ def build(output):
     # is in the design snapshot (cecil/facebook-comentarios); backend is shared.
     allowed_changes.update({'routers/facebook_page_comments.py','routers/facebook_ads_manage.py','facebook-comentarios.js',
         'facebook-ads.html','app-shell.js','main.py','tests/test_facebook_comentarios.py','tests/golden/http_contract_effective.json'})
+    # Contracts dictated to CeciliA over WhatsApp (advisor mode) and her voice-note
+    # replies (owner, 2026-12-16): backend only, never part of the Cecil artifact.
+    allowed_changes.update({'whatsapp.py','routers/whatsapp_advisor_brain.py','routers/whatsapp_advisor_contrato.py',
+        'routers/whatsapp_voz_respuesta.py','tests/test_whatsapp_advisor_contrato.py','scripts/build_cecil_canary.py',
+        'routers/agente.py','app-shell.js','tests/test_agente_contrato.py'})
     changed=set(git('diff','--name-only',BASE_REF,'HEAD').decode().splitlines())
     # Backend-only API, MCP and Zapier app of Cecil (cecil_api/, zapier/cecil/,
     # their tests, SQL and the api.cecilapp.co Worker): never part of the artifact.
@@ -283,6 +288,15 @@ def build(output):
                             raise ValueError('Missing legacy pinch-zoom guard: review the approved transformation')
                         marker='    if (!profile) return; // redirected to login/landing'
                         if marker not in text:raise ValueError('Missing shell authentication hook')
+                        # CeciliA (Cecil IA) por voz: si pregunta algo, vuelve a escuchar
+                        # (manos libres, p. ej. manejando) y el PDF que abre el servidor
+                        # dice qué es (un contrato ya no se anuncia como "ficha").
+                        for old_js,new_js in (("      window.speechSynthesis.speak(u);",
+                                "      u.onend = () => { if (/\\?\\s*$/.test(text)) setTimeout(startScwVoice, 300); };\n      window.speechSynthesis.speak(u);"),
+                                ("        'Tu ficha está lista: <a href=\"' + url",
+                                "        (ac.etiqueta || 'Tu ficha está lista') + ': <a href=\"' + url")):
+                            if text.count(old_js)!=1:raise ValueError('Cecil app-shell.js changed: review the assistant voice/PDF patch')
+                            text=text.replace(old_js,new_js,1)
                         text=text.replace(marker,marker+"\n    const rollout=document.createElement('script');rollout.src='/ui/cecil-rollout.js';rollout.onload=()=>window.bkCecilRollout?.({api:API_BASE,getToken,userId:profile.user.id});document.head.appendChild(rollout);",1)
                     if relative==Path('legal.html'):
                         text=cecil_legal(text, brand)
