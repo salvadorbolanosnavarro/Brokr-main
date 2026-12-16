@@ -29,8 +29,11 @@ ROOT = Path(__file__).resolve().parents[1]
 # section visible again to connect the Page (4a7586e on ae7e555); Chrome no
 # longer autofills the email into the Inicio tool search (ee6b4e6 on 4a7586e);
 # Facebook connect shows the real error (2ec1d12 on ee6b4e6).
-# Previous: ee6b4e6, 4a7586e, ae7e555, 4372a9b, 9a1f2b2, f6bb95f, 97763b9, eee3be9, f1fbffa, 524b87d, 2a8a51f, 60aa01e, df49373.
-DESIGN_REF = '2ec1d12d2e86f627ae73cb524e263ac172b6f252'
+# Visible property photo and icon-only buttons, Help without black boxes,
+# warm avatars and the Estadísticas funnel in Cecil oranges
+# (cecil/diseno-botones-fotos, c261ba6 on 2ec1d12).
+# Previous: 2ec1d12, ee6b4e6, 4a7586e, ae7e555, 4372a9b, 9a1f2b2, f6bb95f, 97763b9, eee3be9, f1fbffa, 524b87d, 2a8a51f, 60aa01e, df49373.
+DESIGN_REF = 'c261ba6a3a47f9bde51baac3a19ee2e9f8d7db10'
 BASE_REF = '2a1f4f58f9cfa6df772c8956a1dc09f5ab72c56d'
 EXTENSIONS = {'.html', '.js', '.css', '.svg', '.png', '.jpg', '.jpeg', '.webp', '.ico', '.woff', '.woff2', '.ttf', '.gif', '.mp4', '.webm'}
 FOLDERS = {'brand', 'fonts', 'ui', 'styles', 'vendor', 'videos'}
