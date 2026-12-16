@@ -16,3 +16,7 @@ html body [data-ui-kind=tab][data-ui-size]{background:transparent;border:0;borde
 html body [data-ui-kind=tab][data-ui-selected=true]{color:var(--ui-ink);border-bottom-color:var(--ui-ink)}
 html body [data-ui-kind][data-ui-size]:focus-visible{outline:2px solid var(--ui-ink);outline-offset:2px}
 html body [data-ui-kind][hidden]{display:none!important}
+/* Icons never shrink inside an action; icon-only actions are square with no side padding. */
+html body [data-ui-kind][data-ui-size]>svg{flex:none}
+html body [data-ui-kind][data-ui-icon=true]{padding:0;min-width:var(--ui-control)}
+html body [data-ui-kind][data-ui-icon=true][data-ui-size=small]{min-width:var(--ui-control-small)}

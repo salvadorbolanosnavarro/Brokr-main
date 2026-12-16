@@ -74,7 +74,7 @@
 .guide-step-head:hover { background: var(--paper); }
 .guide-step-num {
   width: 24px; height: 24px; border-radius: 50%; flex-shrink: 0;
-  background: var(--forest); color: var(--paper) !important;
+  background: var(--ui-sky); color: var(--ink) !important;
   font-size:var(--fs-caption); font-weight: 700; font-family: var(--font-mono);
   display: flex; align-items: center; justify-content: center;
 }
@@ -104,16 +104,17 @@
 
 /* Contacto */
 .guide-contact {
-  background: var(--sky-navy); color: var(--paper);
+  background: var(--sky-canvas); color: var(--ink);
+  border: 1px solid var(--line);
   border-radius: var(--r); padding: 24px 28px;
   display: flex; align-items: center; justify-content: space-between;
   gap: 20px; flex-wrap: wrap;
 }
 .guide-contact h3 {
   font-family: var(--font-display); font-size: var(--fs-h5); font-weight: 700;
-  letter-spacing: -0.015em; margin-bottom: 4px; color: var(--paper);
+  letter-spacing: -0.015em; margin-bottom: 4px; color: var(--ink);
 }
-.guide-contact p { font-size:var(--fs-xs); color: rgba(255,255,255,.6); }
+.guide-contact p { font-size:var(--fs-sm); color: var(--ink-2); line-height: 1.6; }
 .guide-contact-btn {
   display: inline-flex; align-items: center; gap: 8px; cursor: pointer; text-decoration: none;
   transition: transform .15s ease, box-shadow .15s ease, background .15s ease;
@@ -123,7 +124,7 @@
 }
 .guide-contact-btn:active { transform: translateY(0); }
 .guide-contact-btn svg { width: 15px; height: 15px; flex-shrink: 0; }
-.guide-contact-mail { color: var(--paper); font-weight: 600; text-decoration: underline; }
+.guide-contact-mail { color: var(--ink); font-weight: 600; text-decoration: underline; }
 
 /* Variante: Eliminar cuenta — fondo claro, look profesional sereno */
 .guide-danger {
@@ -146,16 +147,17 @@
 
 /* ── Guía de WhatsApp ────────────────────────────────────────── */
 .wa-hero {
-  background: var(--sky-navy); color: var(--paper);
+  background: var(--sky-canvas); color: var(--ink);
+  border: 1px solid var(--line);
   border-radius: var(--r); padding: 26px 28px; margin-bottom: 22px;
 }
 .wa-hero h2 {
   font-family: var(--font-display); font-size: var(--fs-h3); font-weight: 700;
-  letter-spacing: -0.025em; color: var(--paper); margin-bottom: 8px;
+  letter-spacing: -0.025em; color: var(--ink); margin-bottom: 8px;
 }
-.wa-hero p { font-size: var(--fs-sm); color: rgba(255,255,255,.72); line-height: 1.6; }
+.wa-hero p { font-size: var(--fs-sm); color: var(--ink-2); line-height: 1.6; }
 .wa-hero p + p { margin-top: 10px; }
-.wa-hero b { color: var(--paper); }
+.wa-hero b { color: var(--ink); }
 
 .wa-block { margin-bottom: 28px; }
 .wa-block h3 {
@@ -186,7 +188,7 @@
   content: counter(wastep);
   position: absolute; left: -14px; top: -2px;
   width: 27px; height: 27px; border-radius: 50%;
-  background: var(--forest); color: var(--paper);
+  background: var(--ui-sky); color: var(--ink);
   font-size: var(--fs-label-3); font-weight: 700;
   display: flex; align-items: center; justify-content: center;
 }

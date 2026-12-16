@@ -683,3 +683,11 @@ html body[data-app=admin] .adm-sec{min-width:0}
 html body[data-app=admin] .ac-row-acts{flex-wrap:wrap}
 @media(max-width:1000px){html body[data-app=admin] .co-read:has(#co-detalle.is-hidden){display:none}}
 html body[data-app=admin] .ac-card .ac-tablewrap{box-shadow:0 0 0 1px var(--own-line)}
+
+/* ── Iniciales de contactos y clientes: lienzo cálido, no círculos negros ── */
+html body[data-app] :is(.avatar,.contact-avatar,.bk-ficha__av):is(.av-1,.av-2,.av-3,.av-4,.av-5,.av-6,.av-7,.av-8){background:var(--sky-canvas)!important;color:var(--ui-ink)!important}
+html body[data-app] .bk-ficha__av:not(.bk-ficha__av--foto):not(:has(img)){background:var(--sky-canvas)!important;color:var(--ui-ink)!important}
+/* Mi cuenta: la sección abierta se marca en naranja suave, no en negro. */
+html body .bk-pd-menu-item.is-open .bk-pd-menu-icon{background:var(--ui-sky);color:var(--ui-ink)}
+/* Contactos y Clientes: el "+" suelto bajo la lista duplicaba "Nuevo contacto" del encabezado. */
+html body[data-app] #fab-nuevo{display:none!important}
