@@ -2077,7 +2077,7 @@ body[data-app="verificador"] .top-header { display: none !important; }
       const win = window.open(url, '_blank');
       // Respaldo en el chat: enlace por si el navegador bloqueó la ventana.
       _addAssistantBubble(
-        'Tu ficha está lista: <a href="' + url + '" target="_blank" rel="noopener" download="' +
+        (ac.etiqueta || 'Tu ficha está lista') + ': <a href="' + url + '" target="_blank" rel="noopener" download="' +
         nombre + '" style="color:var(--ink-2,#2E3338);font-weight:600;text-decoration:underline;">abrir el PDF</a>.'
       );
       if (!win) {
@@ -2576,6 +2576,8 @@ body[data-app="verificador"] .top-header { display: none !important; }
     try {
       const u = new SpeechSynthesisUtterance(text.slice(0, 400));
       u.lang = 'es-MX';
+      // Manos libres
+      u.onend = () => { if (/\?\s*$/.test(text)) setTimeout(startScwVoice, 300); };
       window.speechSynthesis.speak(u);
     } catch (e) {}
   }
