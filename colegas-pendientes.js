@@ -1,7 +1,7 @@
 // ─────────────────────────────────────────────────────────────────────────
 // colegas-pendientes.js · "Propiedades de colegas por completar"
 //
-// Borradores que CeciliA armó con lo que un colega compartió por WhatsApp y
+// Borradores que Cecilia armó con lo que un colega compartió por WhatsApp y
 // que todavía no están completos. Solo aparece si hay alguno. El asesor
 // decide: abrir el chat, darla de alta así (queda "Ajena") o descartarla.
 // Lo carga propiedades-plus.js; usa getValidToken y mostrarToast de

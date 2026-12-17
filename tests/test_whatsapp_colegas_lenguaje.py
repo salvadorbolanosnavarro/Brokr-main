@@ -1,4 +1,4 @@
-"""Lo que CeciliA les DICE a los colegas que comparten propiedades (2026-12-08).
+"""Lo que Cecilia les DICE a los colegas que comparten propiedades (2026-12-08).
 
 Solo en la cuenta con el alta automática (navarrodireccionmx@gmail.com): la
 propiedad es para ofrecérsela a un cliente directo, nunca se anuncia ni se
@@ -116,7 +116,7 @@ class AltaColegasLenguaje(unittest.TestCase):
         self.assertEqual(m.enviados, [("5214431023624", lg.MENSAJE_CONFIRMACION)])
         _sin_prohibidas(self, m.enviados[0][1])
         # Para el asesor sigue diciendo "dio de alta".
-        self.assertTrue(m.pushes[-1][0].startswith("CeciliA dio de alta:"))
+        self.assertTrue(m.pushes[-1][0].startswith("Cecilia dio de alta:"))
 
     def test_c_pregunta_si_la_van_a_subir_a_portales(self):
         m = _Mundo()
@@ -167,7 +167,7 @@ class AltaColegasLenguaje(unittest.TestCase):
         self.assertEqual(m.enviados, [])
         conv = m.db.t["wa2_conversaciones"][0]
         self.assertEqual((conv["ai_enabled"], conv["ia_modo"]), (False, "off"))
-        self.assertIn("CeciliA no le contestó a YP", m.pushes[-1][0])
+        self.assertIn("Cecilia no le contestó a YP", m.pushes[-1][0])
         self.assertIn("contéstale tú", m.notas[-1])
 
 
@@ -251,7 +251,7 @@ class IAConColegas(unittest.TestCase):
             ["La doy de alta ahorita", "Ya la subí al sistema"], accion=self.REGISTRAR)
         self.assertEqual(enviados, [])          # ni la respuesta ni el "¡Muchas gracias!"
         self.assertIn(("wa2_conversaciones", {"ai_enabled": False, "ia_modo": "off"}), patches)
-        self.assertTrue(any(p.startswith("CeciliA no le contestó") for p in pushes))
+        self.assertTrue(any(p.startswith("Cecilia no le contestó") for p in pushes))
 
     def test_prospecto_normal_no_pasa_por_el_filtro(self):
         # Un comprador (no colega) puede oír "planta alta" sin problema.

@@ -206,7 +206,7 @@ def build(output):
         'whatsapp.py','colegas-pendientes.js','propiedades-plus.js','capacitor-bridge.js',
         'migracion-whatsapp-alta-colegas.sql','reparacion-alta-colegas-2026-12-04.sql','migracion-whatsapp-alta-colegas-ciudad.sql',
         'tests/test_whatsapp_alta_colegas.py','tests/test_file_validation.py','tests/test_whatsapp_herramientas.py'})
-    # What CeciliA says to colleagues (no "alta"/publishing words, filter before sending): backend only.
+    # What Cecilia says to colleagues (no "alta"/publishing words, filter before sending): backend only.
     allowed_changes.update({'routers/whatsapp_colegas_lenguaje.py','tests/test_whatsapp_colegas_lenguaje.py'})
     # Opinión de valor en vivo: backend shared through the API; its page and
     # menu entry are already in the design snapshot (cecil/opinion-valor).
@@ -239,7 +239,7 @@ def build(output):
     # is in the design snapshot (cecil/facebook-comentarios); backend is shared.
     allowed_changes.update({'routers/facebook_page_comments.py','routers/facebook_ads_manage.py','facebook-comentarios.js',
         'facebook-ads.html','app-shell.js','main.py','tests/test_facebook_comentarios.py','tests/golden/http_contract_effective.json'})
-    # Contracts dictated to CeciliA over WhatsApp (advisor mode) and her voice-note
+    # Contracts dictated to Cecilia over WhatsApp (advisor mode) and her voice-note
     # replies (owner, 2026-12-16): backend only, never part of the Cecil artifact.
     allowed_changes.update({'whatsapp.py','routers/whatsapp_advisor_brain.py','routers/whatsapp_advisor_contrato.py',
         'routers/whatsapp_voz_respuesta.py','tests/test_whatsapp_advisor_contrato.py','scripts/build_cecil_canary.py',
@@ -292,7 +292,7 @@ def build(output):
                             raise ValueError('Missing legacy pinch-zoom guard: review the approved transformation')
                         marker='    if (!profile) return; // redirected to login/landing'
                         if marker not in text:raise ValueError('Missing shell authentication hook')
-                        # CeciliA (Cecil IA) por voz: si pregunta algo, vuelve a escuchar
+                        # Cecilia por voz: si pregunta algo, vuelve a escuchar
                         # (manos libres, p. ej. manejando) y el PDF que abre el servidor
                         # dice qué es (un contrato ya no se anuncia como "ficha").
                         for old_js,new_js in (("      window.speechSynthesis.speak(u);",

@@ -165,7 +165,7 @@ async def _responder_conversacion_core(item: dict, numero: dict, user_id: str, *
         contexto = contexto + "\n" + await historial_previo(numero["id"], item["wa_id"], sb_get=sb_get)
     except Exception as e:
         log.warning("No se pudo leer el historial previo: %s", e)
-    # Cuentas con el alta automática de colegas: CeciliA sabe que lo que un
+    # Cuentas con el alta automática de colegas: Cecilia sabe que lo que un
     # colega comparte es para ofrecérselo a un cliente directo, nunca para
     # publicarlo (y hay palabras que no se le dicen).
     lenguaje_colegas = await alta_activa(user_id, sb_get)

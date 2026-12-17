@@ -1,4 +1,4 @@
-"""CeciliA arma contratos dictados por WhatsApp (modo asesor) — 2026-12-16.
+"""Cecilia arma contratos dictados por WhatsApp (modo asesor) — 2026-12-16.
 
 El asesor le dicta (texto o nota de voz, p. ej. manejando) un arrendamiento o
 una promesa; ella guarda lo dicho en un borrador que no se pierde entre

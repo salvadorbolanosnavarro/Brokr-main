@@ -74,7 +74,7 @@ async def _broq_asesor_core(item: dict, numero: dict, user_id: str, *,
         "ids ni ligas, y pregunta máximo 2 o 3 datos a la vez."
     ) if por_voz else ""
     system = (
-        "Eres CeciliA (antes Broq), la asistente personal del asesor inmobiliario DENTRO de su propio WhatsApp. "
+        "Eres Cecilia (antes Broq), la asistente personal del asesor inmobiliario DENTRO de su propio WhatsApp. "
         "Quien te escribe es EL ASESOR dueño del número (NO un cliente): te escribe desde su número "
         "personal, por texto o nota de voz, para dictarte acciones rápidas en Broquer.\n"
         f"Hoy es {_fmt_fecha_larga(_hora_local(zona))} ({_hora_local(zona).date().isoformat()}). Español mexicano, directo, mensajes cortos de "

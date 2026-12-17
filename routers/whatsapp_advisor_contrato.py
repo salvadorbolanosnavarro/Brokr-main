@@ -1,7 +1,7 @@
 """Contratos dictados por WhatsApp (modo asesor).
 
-El asesor le dice a CeciliA, por texto o nota de voz — por ejemplo, mientras
-maneja — "hazme un contrato de arrendamiento para ...". CeciliA va juntando
+El asesor le dice a Cecilia, por texto o nota de voz — por ejemplo, mientras
+maneja — "hazme un contrato de arrendamiento para ...". Cecilia va juntando
 los datos en un BORRADOR que vive en la conversación (``asesor_ctx.contrato``)
 y no en el historial: así lo que dictó hace tres notas de voz no se pierde
 aunque el historial se recorte. Cada vez que guarda datos le dice qué falta;
@@ -11,7 +11,7 @@ con el mismo convertidor que usan las firmas y se lo manda por WhatsApp,
 listo para imprimir.
 
 Los datos obligatorios son los mismos que exige el formulario de
-contratos.html: si el formulario no deja generar sin ellos, CeciliA tampoco.
+contratos.html: si el formulario no deja generar sin ellos, Cecilia tampoco.
 """
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ _RAIZ = Path(__file__).resolve().parents[1]
 TIPOS = {"arrendamiento": "Contrato de arrendamiento",
          "promesa": "Promesa de compraventa"}
 
-# ── Datos que CeciliA sabe pedir ──────────────────────────────────────────
+# ── Datos que Cecilia sabe pedir ──────────────────────────────────────────
 # (llave, cómo se lo pregunta al asesor). El orden es el orden en que conviene
 # pedirlos de viva voz: primero el inmueble, luego las personas, luego dinero.
 _INMUEBLE = [
@@ -557,7 +557,7 @@ async def ejecutar_tool_contrato(name: str, args: dict, *, user_id: str, convers
     return "No reconozco esa herramienta de contrato."
 
 
-# ── El mismo contrato desde el asistente de la app (CeciliA en Cecil, Broq en Broquer) ──
+# ── El mismo contrato desde el asistente de la app (Cecilia en Cecil, Broq en Broquer) ──
 async def contrato_para_asistente(user_id: str, tipo: str, datos: Any, hoy: date, *,
                                   pais_de_usuario=None, tiene_acceso=None) -> tuple[str, bytes | None, str]:
     """Revisa lo dictado y, si está completo, arma el PDF.

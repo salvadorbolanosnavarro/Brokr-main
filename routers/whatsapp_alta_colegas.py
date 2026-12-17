@@ -11,7 +11,7 @@ Reglas del dueño (2026-12-04):
   * Solo se crea la propiedad si está completa (operación, tipo, precio,
     colonia, ciudad, m², recámaras y baños si es casa/depa, 5+ fotos subidas a
     Broquer, nombre y teléfono del colega). Si falta algo, el borrador queda
-    en ``wa2_borradores_propiedad`` y CeciliA le manda al colega UN solo
+    en ``wa2_borradores_propiedad`` y Cecilia le manda al colega UN solo
     mensaje pidiendo exactamente lo que falta. A las 72 h sin completar pasa a
     "Propiedades de colegas por completar".
   * Lo que se le DICE al colega (2026-12-08): la propiedad es para ofrecérsela
@@ -46,7 +46,7 @@ MIN_FOTOS = 5
 MAX_IMAGENES_IA = 30
 VENTANA_WHATSAPP = timedelta(hours=23)
 DESCRIPCION_PRIVADA = "Alta automática desde WhatsApp. Datos de tercero sin verificar."
-AUTOR = "CeciliA"
+AUTOR = "Cecilia"
 
 _MESES = ("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic")
 _TIPOS_CON_RECAMARAS = ("casa", "departamento", "depa", "residencia", "townhouse", "villa", "duplex", "dúplex")
@@ -367,7 +367,7 @@ def _ts(v) -> datetime | None:
 # Visión: lee textos e imágenes de la tanda y separa las propiedades
 # ─────────────────────────────────────────────────────────────────────────
 
-PROMPT_EXTRACCION = """Eres CeciliA, asistente de una inmobiliaria en México. Un COLEGA (otro asesor \
+PROMPT_EXTRACCION = """Eres Cecilia, asistente de una inmobiliaria en México. Un COLEGA (otro asesor \
 inmobiliario) le mandó por WhatsApp una o varias propiedades: textos, fotos de la propiedad y a veces \
 fotos de fichas técnicas o flyers con los datos. Abajo van todos sus mensajes en orden, numerados; las \
 imágenes van marcadas como "Imagen N".
@@ -626,7 +626,7 @@ async def _asegurar_colega_en_crm(user_id: str, org_id: str | None, contacto: di
     creado = await deps.sb_post("contactos", {
         "id": cid, "user_id": user_id, "org_id": org_id, "nombre": (nombre or tel).upper(),
         "telefono": tel, "wa": tel, "tipo": "colega", "fuente": "WhatsApp",
-        "notas": "Colega / asesor externo. Lo dio de alta CeciliA al compartir una propiedad por WhatsApp.",
+        "notas": "Colega / asesor externo. Lo dio de alta Cecilia al compartir una propiedad por WhatsApp.",
         "es_potencial": False, "etiquetas": ["WhatsApp 2.0", "Colega"], "operaciones": [],
         "created_at": _iso(deps.now()), "updated_at": _iso(deps.now())})
     if not creado:
@@ -960,7 +960,7 @@ async def revisar_pendientes(deps: Deps) -> dict:
     1. Si con la ciudad de la cuenta ya no le falta nada, se da de alta.
     2. Si el asesor ya la subió por su cuenta (aparece en su inventario una
        propiedad que coincide, creada después del borrador), el borrador se
-       cierra como "creada" ligado a esa ficha: CeciliA ya no la sube, ya no
+       cierra como "creada" ligado a esa ficha: Cecilia ya no la sube, ya no
        pide datos y ya no avisa a las 72 h. El colega se anota como corredor
        si la ficha no lo tiene.
     """
