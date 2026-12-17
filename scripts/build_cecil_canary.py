@@ -332,6 +332,10 @@ def build(output):
                         text = text.replace('</head>', '<link rel="stylesheet" href="/cecil/mobile-fields.css"/>\n</head>', 1)
                         text = with_llegada(text, llegada)
                         pages.append(str(relative))
+                    # The assistant's official name is "Cecilia" (owner, 2026-12-17):
+                    # the design snapshot and its brand step still say "Cecil IA".
+                    text=re.sub(r'(?<![\w-])(?:Cecil IA|CecilIA|CeciliA|CECILia)(?![\w-])','Cecilia',text)
+                    text=re.sub(r'(?<![\w-])CECIL IA(?![\w-])','CECILIA',text)
                     target.write_text(text)
                 else:target.write_bytes(path.read_bytes())
             brand.write_brand_artwork(source,output)
