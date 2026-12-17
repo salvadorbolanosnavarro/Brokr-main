@@ -143,13 +143,13 @@ class CecilLegalTests(unittest.TestCase):
         from scripts.build_cecil_canary import cecil_legal, ROOT
         design = ('<p class="doc-date">Última actualización: 1 de enero</p>'
                   '<div id="panel-tyc"><p>Cecil</p><p>14.1. viejo Cecil.</p></div>'
-                  '<div id="panel-contrato" class="tab-panel"><p>Contrato con Cecil (en adelante, "Cecil"); asistente Cecil IA; hola@cecilapp.co</p></div>'
+                  '<div id="panel-contrato" class="tab-panel"><p>Contrato con Cecil (en adelante, "Cecil"); asistente Cecilia; hola@cecilapp.co</p></div>'
                   '<div id="panel-privacidad"><p>Cecil</p></div>')
         out = cecil_legal(design, self.Brand)
         a = out.index('<div id="panel-contrato"'); b = out.index('<div id="panel-privacidad"')
         self.assertNotIn('Broquer', out)
         self.assertIn('"Cecil"', out[a:b])
-        self.assertIn('Cecil IA;', out[a:b])
+        self.assertIn('Cecilia;', out[a:b])
         self.assertIn('hola@cecilapp.co', out[a:b])
         self.assertIn('Cecil', out[b:])
         prod = (ROOT / 'legal.html').read_text(encoding='utf-8')
