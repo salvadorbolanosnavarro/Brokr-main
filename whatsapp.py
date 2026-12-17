@@ -839,7 +839,7 @@ async def _asesor_ejecutar_tool(user_id: str, name: str, args: dict, zona: str |
 
 
 # ── Contratos dictados por WhatsApp y respuesta hablada ──────────────────
-# El asesor le dicta a CeciliA un contrato (texto o nota de voz, p. ej. manejando);
+# El asesor le dicta a Cecilia un contrato (texto o nota de voz, p. ej. manejando);
 # ella pregunta lo que falta y le manda el PDF listo para imprimir. Si le habló
 # con nota de voz, también le contesta con nota de voz.
 from routers.whatsapp_advisor_contrato import CONTRATO_TOOLS, ejecutar_tool_contrato

@@ -1,6 +1,6 @@
-"""CeciliA contesta con nota de voz cuando el asesor le habló con nota de voz.
+"""Cecilia contesta con nota de voz cuando el asesor le habló con nota de voz.
 
-Pensado para cuando el asesor va manejando: le dicta a CeciliA y ella le
+Pensado para cuando el asesor va manejando: le dicta a Cecilia y ella le
 contesta hablando (qué dato le falta, qué ya quedó), así no tiene que leer la
 pantalla. El texto se sigue mandando siempre — la nota de voz es un extra y,
 si algo falla (sin llave de Gemini, sin ffmpeg, Meta la rechaza), simplemente
@@ -26,7 +26,7 @@ log = logging.getLogger("broquer.whatsapp2.voz")
 GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta"
 # Se prueban en orden: si Google retira o renombra uno, la voz no se apaga.
 TTS_MODELOS = ("gemini-2.5-flash-preview-tts", "gemini-2.5-flash-tts", "gemini-2.5-pro-preview-tts")
-TTS_VOZ = "Kore"  # voz femenina, clara: la de CeciliA
+TTS_VOZ = "Kore"  # voz femenina, clara: la de Cecilia
 MAX_CARACTERES = 700
 
 

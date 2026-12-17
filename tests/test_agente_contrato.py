@@ -1,4 +1,4 @@
-"""CeciliA (Cecil IA / Broq) arma contratos dictados dentro de la app — 2026-12-16.
+"""Cecilia (antes Broq) arma contratos dictados dentro de la app — 2026-12-16.
 
 El asesor le pide un contrato (por voz, p. ej. manejando). El servidor revisa
 lo dictado: si falta algo NO genera y le dice al modelo qué preguntar; si está
