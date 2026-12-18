@@ -1,4 +1,4 @@
-"""Cómo le habla CeciliA a los colegas que le comparten propiedades por WhatsApp.
+"""Cómo le habla Cecilia a los colegas que le comparten propiedades por WhatsApp.
 
 Regla del dueño (2026-12-08), solo en las cuentas con el alta automática
 encendida (``wa2_cuenta_flags.auto_alta_colegas``, hoy únicamente
@@ -153,12 +153,12 @@ async def bloquear_y_avisar(*, user_id: str, contacto_id: str | None, conversaci
     if guardar_nota and contacto_id and conversacion_id:
         try:
             await guardar_nota(user_id, contacto_id, conversacion_id,
-                               f"⏸️ CeciliA no le mandó su respuesta a {quien}: usaba palabras que no se le "
+                               f"⏸️ Cecilia no le mandó su respuesta a {quien}: usaba palabras que no se le "
                                f"dicen a un colega ({lista}) y al reescribirla siguió igual. El chat quedó "
                                "en manual: contéstale tú.")
         except Exception:
             pass
-    await enviar_push(user_id, f"CeciliA no le contestó a {quien}",
+    await enviar_push(user_id, f"Cecilia no le contestó a {quien}",
                       f"Su mensaje usaba palabras que no se le dicen a un colega ({lista}). "
                       "El chat quedó en manual: contéstale tú.",
                       datos={"tipo": "whatsapp", "conversation_id": conversacion_id})

@@ -1,5 +1,5 @@
 -- Alta de colegas por WhatsApp, segunda parte.
--- 1) Ciudad por cuenta: si la cuenta trabaja en una sola ciudad, CeciliA la
+-- 1) Ciudad por cuenta: si la cuenta trabaja en una sola ciudad, Cecilia la
 --    usa cuando el colega no la dice y nunca la pregunta.
 -- 2) conciliado_at: hasta cuándo se revisó si el asesor ya subió el borrador
 --    por su cuenta (para no comparar dos veces las mismas propiedades).

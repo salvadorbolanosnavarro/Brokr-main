@@ -838,6 +838,52 @@ async def _asesor_ejecutar_tool(user_id: str, name: str, args: dict, zona: str |
 
 
 
+# ── Contratos dictados por WhatsApp y respuesta hablada ──────────────────
+# El asesor le dicta a Cecilia un contrato (texto o nota de voz, p. ej. manejando);
+# ella pregunta lo que falta y le manda el PDF listo para imprimir. Si le habló
+# con nota de voz, también le contesta con nota de voz.
+from routers.whatsapp_advisor_contrato import CONTRATO_TOOLS, ejecutar_tool_contrato
+from routers.whatsapp_voz_respuesta import responder_con_voz
+from routers.whatsapp_inbox_adjuntos import Envio as _Envio, mandar_a_meta as _mandar_a_meta
+
+
+async def _asesor_enviar_pdf(numero: dict, wa_id: str, pdf: bytes, archivo: str, pie: str):
+    envio = _Envio("document", pdf, "application/pdf", archivo, "pdf")
+    return await _mandar_a_meta(numero, wa_id, httpx=httpx, GRAPH_API=GRAPH_API, envio=envio,
+                                texto=pie, revisar_token=_revisar_token)
+
+
+async def _asesor_enviar_audio(numero: dict, wa_id: str, ogg: bytes) -> str | None:
+    envio = _Envio("audio", ogg, "audio/ogg", "nota-de-voz.ogg", "ogg", voz=True)
+    wamid, _err = await _mandar_a_meta(numero, wa_id, httpx=httpx, GRAPH_API=GRAPH_API, envio=envio,
+                                       revisar_token=_revisar_token)
+    return wamid
+
+
+async def _asesor_contrato_tool(name: str, args: dict, *, item: dict, numero: dict, user_id: str,
+                                zona: str | None) -> str:
+    from core.paises import pais_de_usuario
+    from core.subscriptions import has_paid_feature_access
+    return await ejecutar_tool_contrato(
+        name, args, user_id=user_id, conversacion_id=item["conversacion_id"], numero=numero,
+        wa_id=item["wa_id"], contacto_id=item["contacto_id"], hoy=_hora_local(zona).date(),
+        sb_get=sb_get, sb_patch=sb_patch, enviar_pdf=_asesor_enviar_pdf,
+        guardar_mensaje=_guardar_mensaje, guardar_archivo=_guardar_archivo,
+        pais_de_usuario=pais_de_usuario, tiene_acceso=has_paid_feature_access,
+    )
+
+
+async def _asesor_responder_voz(numero: dict, item: dict, user_id: str, texto: str) -> None:
+    wamid, ogg = await responder_con_voz(numero, item["wa_id"], texto, enviar_audio=_asesor_enviar_audio)
+    if wamid:
+        # Solo la etiqueta: el mismo texto ya quedó guardado como mensaje y
+        # repetirlo ensuciaría el historial que lee la IA.
+        media_url, media_path = await _guardar_archivo(user_id, item["conversacion_id"], ogg,
+                                                       "audio/ogg", "nota-de-voz.ogg")
+        await _guardar_mensaje(user_id, item["contacto_id"], item["conversacion_id"], wamid,
+                               "out", "ia", "[nota de voz]", media_url, media_path)
+
+
 from routers.whatsapp_advisor_brain import _broq_asesor_core
 
 async def _broq_asesor(item: dict, numero: dict, user_id: str):
@@ -848,6 +894,8 @@ async def _broq_asesor(item: dict, numero: dict, user_id: str):
         ANTHROPIC_BASE=ANTHROPIC_BASE, ANTHROPIC_API_KEY=ANTHROPIC_API_KEY, WA2_MODEL=WA2_MODEL,
         ASESOR_TOOLS=ASESOR_TOOLS, log=log, _asesor_ejecutar_tool=_asesor_ejecutar_tool,
         _wa_send_text=_wa_send_text, _guardar_mensaje=_guardar_mensaje,
+        _contrato_tool=_asesor_contrato_tool, CONTRATO_TOOLS=CONTRATO_TOOLS,
+        _responder_voz=_asesor_responder_voz,
     )
 
 

@@ -2145,7 +2145,7 @@ body[data-app="facebook-ads"]{--page-max:980px}
       const win = window.open(url, '_blank');
       // Respaldo en el chat: enlace por si el navegador bloqueó la ventana.
       _addAssistantBubble(
-        'Tu ficha está lista: <a href="' + url + '" target="_blank" rel="noopener" download="' +
+        (ac.etiqueta || 'Tu ficha está lista') + ': <a href="' + url + '" target="_blank" rel="noopener" download="' +
         nombre + '" style="color:var(--ink-2,#2E3338);font-weight:600;text-decoration:underline;">abrir el PDF</a>.'
       );
       if (!win) {
@@ -2644,6 +2644,8 @@ body[data-app="facebook-ads"]{--page-max:980px}
     try {
       const u = new SpeechSynthesisUtterance(text.slice(0, 400));
       u.lang = 'es-MX';
+      // Manos libres
+      u.onend = () => { if (/\?\s*$/.test(text)) setTimeout(startScwVoice, 300); };
       window.speechSynthesis.speak(u);
     } catch (e) {}
   }
@@ -3164,6 +3166,7 @@ body[data-app="facebook-ads"]{--page-max:980px}
                 <div class="bk-pd-card">
                   <div class="bk-pd-field">
                     <label>Contraseña actual</label>
+                    <input type="text" id="pd-pass-user" autocomplete="username" tabindex="-1" aria-hidden="true" readonly style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none"/>
                     <input type="password" id="pd-pass-current" placeholder="Tu contraseña actual" autocomplete="current-password"/>
                   </div>
                   <div class="bk-pd-field">
@@ -3214,8 +3217,8 @@ body[data-app="facebook-ads"]{--page-max:980px}
             </div>
           </div>
 
-          <!-- Facebook (oculto: Facebook Ads no funciona actualmente) -->
-          <div class="bk-pd-menu-item" id="pdsec-fb" style="display:none">
+          <!-- Facebook: conectar página y cuenta publicitaria (Facebook Ads) -->
+          <div class="bk-pd-menu-item" id="pdsec-fb">
             <button class="bk-pd-menu-trigger" onclick="togglePdSection('fb')">
               <span class="bk-pd-menu-trigger-left">
                 <span class="bk-pd-menu-icon">
@@ -3522,7 +3525,7 @@ body[data-app="facebook-ads"]{--page-max:980px}
 
     set('pd-avatar', ini2 || '?');
     set('pd-name', nombre || user.email || '—');
-    set('pd-email', user.email || '');
+    set('pd-email', user.email || ''); { const u = document.getElementById('pd-pass-user'); if (u) u.value = user.email || ''; }
     setVal('pd-input-nombre', nombre);
     setVal('pd-input-tel', p.telefono || '');
     setVal('pd-input-email', user.email || '');
@@ -3897,9 +3900,8 @@ body[data-app="facebook-ads"]{--page-max:980px}
     if (!tok) return;
     const FB_APP_ID = window._brokrFbAppId || '';
     const redirectUri = encodeURIComponent(location.origin + '/facebook-callback.html');
-    const scope = 'pages_show_list,pages_read_engagement,pages_manage_posts,ads_management,ads_read,business_management';
+    const scope = 'pages_show_list,pages_read_engagement,pages_read_user_content,pages_manage_engagement,pages_manage_posts,ads_management,ads_read,business_management';
     if (!FB_APP_ID) {
-      // Sin App ID configurado — mostrar instrucciones
       const toast = document.getElementById('pd-toast-fb');
       toast.textContent = 'Configura FB_APP_ID en Railway para habilitar esta función.';
       toast.className = 'bk-pd-toast err';
@@ -3922,7 +3924,7 @@ body[data-app="facebook-ads"]{--page-max:980px}
         });
         const d = await r.json();
         if (!d.ok) {
-          throw new Error(d.error || 'Error al obtener token de Facebook');
+          throw new Error(d.detail || d.error || 'Error al obtener token de Facebook');
         }
 
         // 2. Si hay más de una página, preguntar cuál usar
@@ -3940,7 +3942,7 @@ body[data-app="facebook-ads"]{--page-max:980px}
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok2 },
           body: JSON.stringify({ page_id: chosenPage.id, page_name: chosenPage.name, page_token: chosenPage.access_token, user_token: d.user_token || '' })
         });
-        if (!r2.ok) throw new Error('Error al guardar la conexión');
+        if (!r2.ok) { const e2 = await r2.json().catch(() => ({})); throw new Error(e2.detail || 'Error al guardar la conexión'); }
 
         // 4. Invalidar caché y recargar drawer desde Supabase para confirmar
         invalidateProfileCache();
@@ -3950,8 +3952,9 @@ body[data-app="facebook-ads"]{--page-max:980px}
         if (toast) {
           toast.textContent = e.message || 'Error al conectar. Intenta de nuevo.';
           toast.className = 'bk-pd-toast err';
-          setTimeout(() => { toast.className = 'bk-pd-toast'; }, 4000);
+          setTimeout(() => { toast.className = 'bk-pd-toast'; }, 8000);
         }
+        throw e; // la ventana de Facebook muestra el error en vez de "conectado"
       }
     };
 
@@ -4352,15 +4355,7 @@ body[data-app="facebook-ads"]{--page-max:980px}
     // ════════════════════════════════════════════════════════════════
     // window.brokrSb — helper centralizado con auto-refresh
     // Lo usan contactos.html, propiedades.html, index.html, etc.
-    //
-    // Esto resuelve dos bugs históricos:
-    //   1) el helper se mencionaba pero nunca se exponía → contactos
-    //      fallaba al cargar.
-    //   2) cada módulo manejaba 401 tirando "Sesión expirada", forzando
-    //      al usuario a hacer login. Ahora: si el access_token expira,
-    //      sbFetch hace refresh y reintenta. Solo si el refresh falla
-    //      se redirige a login.
-    //
+    // Si el access_token expira, sbFetch hace refresh y reintenta; solo si el refresh falla va a login.
     // Además: refresh proactivo cada 30 min (el access_token de Supabase
     // dura 1h, así que renovar a la mitad es seguro y evita ventanas
     // donde el token expire entre clicks).
@@ -4494,11 +4489,7 @@ body[data-app="facebook-ads"]{--page-max:980px}
     }
 
     // ─── Frases motivacionales rotativas (cada hora) ───────────────
-    // El banco de frases vive en quotes.js, compartido con el banner de
-    // Inicio (index.html) — antes cada uno tenía su propio arreglo QUOTES
-    // sin sincronía entre ellos. Este archivo se incluye en ~40 páginas
-    // vía <script defer>, así que en vez de agregarle un <script> más a
-    // cada una, se carga quotes.js bajo demanda aquí mismo.
+    // Las frases viven en quotes.js (compartido con Inicio); se carga bajo demanda.
     const quoteEl = document.getElementById('bk-topbar-quote');
     let _quoteIdx = -1;
     function showQuote(QUOTES) {

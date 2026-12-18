@@ -219,7 +219,7 @@ class ReglasPuras(unittest.TestCase):
         self.assertEqual(ac.telefono_legible("5214431023624"), "443 102 3624")
         self.assertEqual(ac.telefono_legible("524431023624"), "443 102 3624")
         notas = ac.notas_de_alta(datetime(2026, 12, 4), "YP", "443 102 3624", "50%", "Solo crédito bancario")
-        self.assertEqual(notas, "4dic26: CeciliA \n*Corredor: YP - 443 102 3624\n"
+        self.assertEqual(notas, "4dic26: Cecilia \n*Corredor: YP - 443 102 3624\n"
                                 "*Comisión compartida: 50%\n*Condiciones: Solo crédito bancario")
 
     def test_nombre_nunca_del_texto(self):
@@ -289,7 +289,7 @@ class AltaColegas(unittest.TestCase):
         self.assertEqual(p["org_id"], ORG)
         self.assertEqual(len(p["fotos"]), 6)
         self.assertTrue(all("fotos-propiedades" in u for u in p["fotos"]))
-        self.assertEqual(p["notas"], "4dic26: CeciliA \n*Corredor: YP - 443 102 3624")
+        self.assertEqual(p["notas"], "4dic26: Cecilia \n*Corredor: YP - 443 102 3624")
         self.assertEqual(p["descripcion_privada"], "Alta automática desde WhatsApp. Datos de tercero sin verificar.")
         self.assertNotIn("443", p["descripcion"])
         self.assertNotIn("YP", p["descripcion"])
@@ -298,7 +298,7 @@ class AltaColegas(unittest.TestCase):
         self.assertEqual(crm["tipo"], "colega")
         self.assertEqual(crm["telefono"], "4431023624")
         titulo, _, datos = m.pushes[-1]
-        self.assertEqual(titulo, "CeciliA dio de alta: Casa en venta en Lomas del Punhuato, $2,600,000, de YP")
+        self.assertEqual(titulo, "Cecilia dio de alta: Casa en venta en Lomas del Punhuato, $2,600,000, de YP")
         self.assertEqual(datos, {"tipo": "propiedad", "propiedad_id": p["id"]})
         self.assertIn(f"propiedades.html?id={p['id']}", m.notas[-1])
         # Completa: no se le pregunta nada, solo se le agradece (sin "alta").

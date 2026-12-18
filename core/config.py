@@ -73,6 +73,7 @@ class Settings:
     resend_api_key: str
     resend_from: str
     resend_reply_to: str
+    alertas_email: str
     correo_relay_from: str
     correo_secret: str
     correo_webhook_token: str
@@ -192,6 +193,7 @@ class Settings:
             resend_api_key=os.getenv("RESEND_API_KEY", ""),
             resend_from=os.getenv("RESEND_FROM", "Broquer <hola@broquer.app>"),
             resend_reply_to=os.getenv("RESEND_REPLY_TO", "").strip(),
+            alertas_email=os.getenv("ALERTAS_EMAIL", "").strip(),
             correo_relay_from=os.getenv("CORREO_RELAY_FROM", "correo@broquer.app"),
             correo_secret=os.getenv("CORREO_SECRET", ""),
             correo_webhook_token=os.getenv("CORREO_WEBHOOK_TOKEN", "").strip(),

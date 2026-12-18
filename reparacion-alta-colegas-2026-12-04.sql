@@ -48,7 +48,7 @@ DELETE FROM public.propiedades WHERE id = '537402ef-622c-441a-a22f-f25e42b19793'
 UPDATE public.propiedades SET
   ciudad = 'Morelia', recamaras = 5, banos = 6, m2_construccion = 600,
   estatus = 'ajena',
-  notas = E'3dic26: CeciliA \n*Corredor: PRISCILA FUENTES - 686 292 2973',
+  notas = E'3dic26: Cecilia \n*Corredor: PRISCILA FUENTES - 686 292 2973',
   descripcion = replace(descripcion, ' Ofrecida por colega inmobiliario.', ''),
   descripcion_privada = 'Alta automática desde WhatsApp. Datos de tercero sin verificar.',
   updated_at = now()

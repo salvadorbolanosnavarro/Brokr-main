@@ -24,8 +24,19 @@ ROOT = Path(__file__).resolve().parents[1]
 # f6bb95f on f1fbffa, also on the Inicio grid) and the Inmuebles filters: exact
 # date and several property types (cecil/filtros-inmuebles, 9a1f2b2 on f6bb95f).
 # The fin icon replaces the C (cecil/icono-aleta, 4372a9b on 9a1f2b2).
-# Previous: 9a1f2b2, f6bb95f, 97763b9, eee3be9, f1fbffa, 524b87d, 2a8a51f, 60aa01e, df49373.
-DESIGN_REF = '4372a9bc843bc7d16de76a8af9c6f556ebbaec8d'
+# Facebook Ads: Comentarios tab and per-campaign ads for Meta App Review
+# (cecil/facebook-comentarios, ae7e555 on 4372a9b) and the profile's Facebook
+# section visible again to connect the Page (4a7586e on ae7e555); Chrome no
+# longer autofills the email into the Inicio tool search (ee6b4e6 on 4a7586e);
+# Facebook connect shows the real error (2ec1d12 on ee6b4e6).
+# Visible property photo and icon-only buttons, Help without black boxes,
+# warm avatars and the Estadísticas funnel in Cecil oranges
+# (cecil/diseno-botones-fotos, c261ba6 on 2ec1d12) and Help
+# instructions that match Cecil's menu (72c9c0f on c261ba6).
+# Opinión de valor shows only the maintenance message when the reading service
+# fails (cecil/opinion-mantenimiento, 27bf3f8 on 72c9c0f).
+# Previous: 72c9c0f, 2ec1d12, ee6b4e6, 4a7586e, ae7e555, 4372a9b, 9a1f2b2, f6bb95f, 97763b9, eee3be9, f1fbffa, 524b87d, 2a8a51f, 60aa01e, df49373.
+DESIGN_REF = '27bf3f84e9517868858dea5c72c383de8bca0e59'
 BASE_REF = '2a1f4f58f9cfa6df772c8956a1dc09f5ab72c56d'
 EXTENSIONS = {'.html', '.js', '.css', '.svg', '.png', '.jpg', '.jpeg', '.webp', '.ico', '.woff', '.woff2', '.ttf', '.gif', '.mp4', '.webm'}
 FOLDERS = {'brand', 'fonts', 'ui', 'styles', 'vendor', 'videos'}
@@ -197,14 +208,14 @@ def build(output):
         'whatsapp.py','colegas-pendientes.js','propiedades-plus.js','capacitor-bridge.js',
         'migracion-whatsapp-alta-colegas.sql','reparacion-alta-colegas-2026-12-04.sql','migracion-whatsapp-alta-colegas-ciudad.sql',
         'tests/test_whatsapp_alta_colegas.py','tests/test_file_validation.py','tests/test_whatsapp_herramientas.py'})
-    # What CeciliA says to colleagues (no "alta"/publishing words, filter before sending): backend only.
+    # What Cecilia says to colleagues (no "alta"/publishing words, filter before sending): backend only.
     allowed_changes.update({'routers/whatsapp_colegas_lenguaje.py','tests/test_whatsapp_colegas_lenguaje.py'})
     # Opinión de valor en vivo: backend shared through the API; its page and
     # menu entry are already in the design snapshot (cecil/opinion-valor).
     allowed_changes.update({'core/opinion_valor.py','core/opinion_valor_tarjetas.py','routers/opinion_valor.py',
         'routers/avm_websearch.py','main.py','opinion-valor.html','opinion-valor.js','app-shell.js',
         'scripts/architecture_debt.py','tests/test_opinion_valor.py','tests/golden/http_contract_effective.json',
-        'index.html'})
+        'index.html','tests/test_opinion_valor_mantenimiento.py','core/config.py'})
     # Inmuebles filters (exact date, several property types): the same change is
     # in the design snapshot (cecil/filtros-inmuebles).
     allowed_changes.update({'filtro-fecha.js','propiedades.html','propiedades-plus.js','propiedades-plus.css','contactos.html',
@@ -229,6 +240,16 @@ def build(output):
     # Cecil Max. Already Cecil-branded; copied as-is into the build below.
     allowed_changes.update({'ampi-morelia.html','convenios/ampi-logo.svg','convenios/ampi-logo-blanco.svg',
         'convenios/cecil-wordmark.png','routers/convenios.py','tests/test_convenios.py'})
+    # Facebook Ads for Meta App Review (owner, 2026-12-15): read, reply to and
+    # hide Page comments, list and pause/activate single ads. The page script
+    # is in the design snapshot (cecil/facebook-comentarios); backend is shared.
+    allowed_changes.update({'routers/facebook_page_comments.py','routers/facebook_ads_manage.py','facebook-comentarios.js',
+        'facebook-ads.html','app-shell.js','main.py','tests/test_facebook_comentarios.py','tests/golden/http_contract_effective.json'})
+    # Contracts dictated to Cecilia over WhatsApp (advisor mode) and her voice-note
+    # replies (owner, 2026-12-16): backend only, never part of the Cecil artifact.
+    allowed_changes.update({'whatsapp.py','routers/whatsapp_advisor_brain.py','routers/whatsapp_advisor_contrato.py',
+        'routers/whatsapp_voz_respuesta.py','tests/test_whatsapp_advisor_contrato.py','scripts/build_cecil_canary.py',
+        'routers/agente.py','app-shell.js','tests/test_agente_contrato.py'})
     changed=set(git('diff','--name-only',BASE_REF,'HEAD').decode().splitlines())
     # Backend-only API, MCP and Zapier app of Cecil (cecil_api/, zapier/cecil/,
     # their tests, SQL and the api.cecilapp.co Worker): never part of the artifact.
@@ -277,6 +298,15 @@ def build(output):
                             raise ValueError('Missing legacy pinch-zoom guard: review the approved transformation')
                         marker='    if (!profile) return; // redirected to login/landing'
                         if marker not in text:raise ValueError('Missing shell authentication hook')
+                        # Cecilia por voz: si pregunta algo, vuelve a escuchar
+                        # (manos libres, p. ej. manejando) y el PDF que abre el servidor
+                        # dice qué es (un contrato ya no se anuncia como "ficha").
+                        for old_js,new_js in (("      window.speechSynthesis.speak(u);",
+                                "      u.onend = () => { if (/\\?\\s*$/.test(text)) setTimeout(startScwVoice, 300); };\n      window.speechSynthesis.speak(u);"),
+                                ("        'Tu ficha está lista: <a href=\"' + url",
+                                "        (ac.etiqueta || 'Tu ficha está lista') + ': <a href=\"' + url")):
+                            if text.count(old_js)!=1:raise ValueError('Cecil app-shell.js changed: review the assistant voice/PDF patch')
+                            text=text.replace(old_js,new_js,1)
                         text=text.replace(marker,marker+"\n    const rollout=document.createElement('script');rollout.src='/ui/cecil-rollout.js';rollout.onload=()=>window.bkCecilRollout?.({api:API_BASE,getToken,userId:profile.user.id});document.head.appendChild(rollout);",1)
                     if relative==Path('legal.html'):
                         text=cecil_legal(text, brand)
@@ -308,6 +338,10 @@ def build(output):
                         text = text.replace('</head>', '<link rel="stylesheet" href="/cecil/mobile-fields.css"/>\n</head>', 1)
                         text = with_llegada(text, llegada)
                         pages.append(str(relative))
+                    # The assistant's official name is "Cecilia" (owner, 2026-12-17):
+                    # the design snapshot and its brand step still say "Cecil IA".
+                    text=re.sub(r'(?<![\w-])(?:Cecil IA|CecilIA|CeciliA|CECILia)(?![\w-])','Cecilia',text)
+                    text=re.sub(r'(?<![\w-])CECIL IA(?![\w-])','CECILIA',text)
                     target.write_text(text)
                 else:target.write_bytes(path.read_bytes())
             brand.write_brand_artwork(source,output)
