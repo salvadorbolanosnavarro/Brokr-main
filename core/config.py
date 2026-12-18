@@ -142,6 +142,8 @@ class Settings:
     cecil_api_activa: bool = False
     cecil_api_url: str = "https://api.cecilapp.co"
     cecil_api_secreto: str = ""
+    # Convenio AMPI Morelia: código de socio que activa Cecil Max sin cobro.
+    convenio_ampi_morelia_codigo: str = ""
     acm_recoleccion_enabled: bool = False
     acm_recoleccion_hora: int = 3
 
@@ -164,6 +166,7 @@ class Settings:
             cecil_api_activa=_env_bool("CECIL_API_ACTIVA"),
             cecil_api_url=os.getenv("CECIL_API_URL", "https://api.cecilapp.co").strip().rstrip("/"),
             cecil_api_secreto=os.getenv("CECIL_API_SECRETO", "").strip(),
+            convenio_ampi_morelia_codigo=os.getenv("CONVENIO_AMPI_MORELIA_CODIGO", "").strip(),
             # Recolección nocturna del ACM (routers/acm_datos.py): gasta
             # crédito de búsqueda, Firecrawl e IA, así que viene APAGADA y se
             # enciende en UNA sola instancia. Hora local (0-23) de la corrida.
