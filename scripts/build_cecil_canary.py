@@ -33,8 +33,10 @@ ROOT = Path(__file__).resolve().parents[1]
 # warm avatars and the Estadísticas funnel in Cecil oranges
 # (cecil/diseno-botones-fotos, c261ba6 on 2ec1d12) and Help
 # instructions that match Cecil's menu (72c9c0f on c261ba6).
-# Previous: 2ec1d12, ee6b4e6, 4a7586e, ae7e555, 4372a9b, 9a1f2b2, f6bb95f, 97763b9, eee3be9, f1fbffa, 524b87d, 2a8a51f, 60aa01e, df49373.
-DESIGN_REF = '72c9c0f19dd142b18f0c890894dbd91bcd35c191'
+# Opinión de valor shows only the maintenance message when the reading service
+# fails (cecil/opinion-mantenimiento, 27bf3f8 on 72c9c0f).
+# Previous: 72c9c0f, 2ec1d12, ee6b4e6, 4a7586e, ae7e555, 4372a9b, 9a1f2b2, f6bb95f, 97763b9, eee3be9, f1fbffa, 524b87d, 2a8a51f, 60aa01e, df49373.
+DESIGN_REF = '27bf3f84e9517868858dea5c72c383de8bca0e59'
 BASE_REF = '2a1f4f58f9cfa6df772c8956a1dc09f5ab72c56d'
 EXTENSIONS = {'.html', '.js', '.css', '.svg', '.png', '.jpg', '.jpeg', '.webp', '.ico', '.woff', '.woff2', '.ttf', '.gif', '.mp4', '.webm'}
 FOLDERS = {'brand', 'fonts', 'ui', 'styles', 'vendor', 'videos'}
@@ -213,7 +215,7 @@ def build(output):
     allowed_changes.update({'core/opinion_valor.py','core/opinion_valor_tarjetas.py','routers/opinion_valor.py',
         'routers/avm_websearch.py','main.py','opinion-valor.html','opinion-valor.js','app-shell.js',
         'scripts/architecture_debt.py','tests/test_opinion_valor.py','tests/golden/http_contract_effective.json',
-        'index.html'})
+        'index.html','tests/test_opinion_valor_mantenimiento.py','core/config.py'})
     # Inmuebles filters (exact date, several property types): the same change is
     # in the design snapshot (cecil/filtros-inmuebles).
     allowed_changes.update({'filtro-fecha.js','propiedades.html','propiedades-plus.js','propiedades-plus.css','contactos.html',
