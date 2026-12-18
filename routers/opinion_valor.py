@@ -640,6 +640,76 @@ async def buscar_en_vivo(s: Dict[str, Any], fin: float) -> Tuple[List[Dict[str, 
     return anuncios, estados
 
 
+# ── Mantenimiento y aviso al dueño ─────────────────────────────────────────
+# Si el lector de páginas (Firecrawl) se queda sin créditos o sin llave, el
+# asesor ve sólo un mensaje de mantenimiento y el dueño recibe un correo con
+# la causa real. Nunca se le dice al usuario qué servicio falló.
+
+MENSAJE_MANTENIMIENTO = ("Por el momento el equipo de Cecil está dando mantenimiento a este módulo. "
+                         "Por favor intenta más tarde y disculpa las molestias")
+ALERTA_CADA_S = 3 * 3600          # a lo más un correo cada 3 horas por causa
+ALERTA_EMAIL_DEFECTO = "hola@broquer.app"
+
+
+def causa_de_falla(estados: Dict[str, Dict[str, Any]]) -> Optional[str]:
+    """Causa de servicio (no de mercado) en los errores de los portales:
+    créditos agotados, llave inválida o servicio caído. None si no hubo."""
+    errores = " ".join(" ".join(e.get("errores") or []) for e in estados.values())
+    if "http_402" in errores:
+        return "Firecrawl sin créditos (HTTP 402): recarga créditos en firecrawl.dev"
+    if "http_401" in errores or "http_403" in errores:
+        return "Firecrawl rechazó la llave (HTTP 401/403): revisa FIRECRAWL_API_KEY en Railway"
+    if "sin_llave" in errores:
+        return "Falta FIRECRAWL_API_KEY en el servidor"
+    if re.search(r"firecrawl:http_5\d\d", errores):
+        return "Firecrawl está caído (HTTP 5xx)"
+    return None
+
+
+def todo_fallo(estados: Dict[str, Dict[str, Any]]) -> bool:
+    """Ningún portal se pudo leer por error (no por falta de anuncios ni de tiempo)."""
+    activos = [e for e in estados.values() if e.get("estado") not in ("sin_paginas", "bloqueado_pruebas")]
+    return bool(activos) and all(e.get("estado") == "fallo" for e in activos)
+
+
+def _alerta_html(causa: str, s: Dict[str, Any], total: bool) -> str:
+    impacto = ("Los asesores están viendo el mensaje de mantenimiento: no se puede calcular ninguna opinión de valor."
+               if total else "Algunos portales no se pudieron leer; las opiniones salen con menos comparables.")
+    ejemplo = ", ".join(str(s.get(k) or "") for k in ("colonia", "municipio", "estado") if s.get(k))
+    return (f"<p><b>Opinión de valor: {causa}.</b></p><p>{impacto}</p>"
+            f"<p>Última consulta afectada: {ejemplo} ({s.get('tipo')}, {s.get('operacion')}).</p>"
+            "<p>Este aviso se repite cada 3 horas mientras siga el problema.</p>")
+
+
+async def avisar_al_dueno(causa: str, s: Dict[str, Any], total: bool) -> bool:
+    """Correo al dueño (ALERTAS_EMAIL, o hola@broquer.app) por Resend, a lo
+    más uno cada ALERTA_CADA_S por causa. Devuelve True si lo mandó."""
+    llave = f"opinion-valor:alerta:{causa[:40]}"
+    if cache_get(llave):
+        return False
+    cache_set(llave, True, ttl=ALERTA_CADA_S)
+    log.error("[opinion-valor][ALERTA] %s (total=%s)", causa, total)
+    if not settings.resend_api_key:
+        return False
+    import os
+    para = [c.strip() for c in (os.getenv("ALERTAS_EMAIL") or ALERTA_EMAIL_DEFECTO).split(",") if c.strip()]
+    asunto = ("🔴 Opinión de valor en mantenimiento: " if total else "🟠 Opinión de valor con fallas: ") + causa.split(" (")[0]
+    try:
+        async with httpx.AsyncClient(timeout=15) as client:
+            r = await client.post("https://api.resend.com/emails",
+                                  headers={"Authorization": f"Bearer {settings.resend_api_key}",
+                                           "Content-Type": "application/json"},
+                                  json={"from": settings.resend_from, "to": para, "subject": asunto,
+                                        "html": _alerta_html(causa, s, total)})
+        if r.status_code not in (200, 201, 202):
+            log.warning("[opinion-valor][ALERTA] Resend -> %s %s", r.status_code, r.text[:200])
+            return False
+    except Exception as exc:
+        log.warning("[opinion-valor][ALERTA] Resend falló: %s", exc)
+        return False
+    return True
+
+
 # ── Dinero ─────────────────────────────────────────────────────────────────
 
 async def _tipo_cambio() -> float:
@@ -803,6 +873,16 @@ async def estimar(s: Dict[str, Any], *, descuento_pct: Optional[float] = None, a
     r["tipo_cambio_usd"] = tc
     r["segundos"] = round(time.monotonic() - inicio, 1)
     r["comparables"] = [_publico(c) for c in r["comparables"]]
+    if not origen["cache"]:
+        causa = causa_de_falla(estados)
+        total = todo_fallo(estados) and not anuncios
+        if causa or total:
+            _en_fondo(avisar_al_dueno(causa or "Ningún portal se pudo leer (causa desconocida, revisa los logs)",
+                                      dict(s), total))
+        if total:
+            r["mantenimiento"] = True
+            r["mensaje"] = MENSAJE_MANTENIMIENTO
+            r["portales"] = []
     r["mismo_inmueble"] = [_publico(c) for c in r.get("mismo_inmueble") or []][:3]
     r["atipicos"] = [_publico(c) for c in r["atipicos"]][:20]
     return r
