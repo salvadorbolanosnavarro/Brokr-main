@@ -129,6 +129,12 @@
   }
 
   function pintar(r) {
+    if (r.mantenimiento) {
+      g('ov-res').innerHTML = '<div class="bk-alert bk-alert--info ov-res">' + esc(r.mensaje ||
+        'Por el momento el equipo de Cecil está dando mantenimiento a este módulo. Por favor intenta más tarde y disculpa las molestias') + '.</div>';
+      g('ov-res').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
     var conf = CONF[r.confianza] || CONF.sin_datos;
     var op = r.sujeto.operacion === 'renta' ? ' al mes' : '';
     var cab = r.emitido
