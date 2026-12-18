@@ -564,6 +564,10 @@ app.include_router(subscription_cancel_router)
 from routers.subscription_activate import router as subscription_activate_router
 app.include_router(subscription_activate_router)
 
+# Convenios con asociaciones (AMPI Morelia): Cecil Max sin cobro en Stripe.
+from routers.convenios import router as convenios_router
+app.include_router(convenios_router)
+
 # Webhook de suscripciones web vía Stripe.
 from routers.stripe_webhook import router as stripe_webhook_router
 app.include_router(stripe_webhook_router)

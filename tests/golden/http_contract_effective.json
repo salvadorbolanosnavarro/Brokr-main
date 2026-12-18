@@ -1,5 +1,5 @@
 {
-  "count": 384,
+  "count": 385,
   "operations": [
     {
       "body": false,
@@ -1055,6 +1055,18 @@
       "path": "/contrato/machotes",
       "responses": [
         "200"
+      ]
+    },
+    {
+      "body": false,
+      "method": "POST",
+      "params": [
+        "path:slug!"
+      ],
+      "path": "/convenio/{slug}/activar",
+      "responses": [
+        "200",
+        "422"
       ]
     },
     {
