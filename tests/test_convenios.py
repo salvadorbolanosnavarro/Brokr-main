@@ -1,6 +1,6 @@
 """Convenio AMPI Morelia: Cecil Max sin Stripe, solo con el código correcto."""
 import asyncio
-import os
+import dataclasses
 import unittest
 from unittest import mock
 
@@ -24,7 +24,7 @@ def run(coro):
 class ConvenioActivarTests(unittest.TestCase):
     def setUp(self):
         conv._FALLOS.clear()
-        self.env = mock.patch.dict(os.environ, {"CONVENIO_AMPI_MORELIA_CODIGO": "MORELIA2026"})
+        self.env = mock.patch.object(conv, "settings", dataclasses.replace(conv.settings, convenio_ampi_morelia_codigo="MORELIA2026"))
         self.env.start()
         self.addCleanup(self.env.stop)
         self.posted = []
@@ -67,7 +67,7 @@ class ConvenioActivarTests(unittest.TestCase):
         self.assertEqual(self.posted, [])
 
     def test_sin_variable_el_convenio_esta_cerrado(self):
-        with mock.patch.dict(os.environ, {"CONVENIO_AMPI_MORELIA_CODIGO": ""}):
+        with mock.patch.object(conv, "settings", dataclasses.replace(conv.settings, convenio_ampi_morelia_codigo="")):
             with self.assertRaises(HTTPException) as e:
                 run(conv.convenio_activar("ampi-morelia", _Req({"codigo": ""})))
         self.assertEqual(e.exception.status_code, 503)

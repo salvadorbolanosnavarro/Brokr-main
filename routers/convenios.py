@@ -17,7 +17,6 @@ Para listar los socios activados (y cobrarle a la asociación):
 from __future__ import annotations
 
 import hmac
-import os
 import time
 from datetime import datetime
 
@@ -25,6 +24,7 @@ import httpx
 from fastapi import APIRouter, HTTPException, Request
 
 from core.auth import require_user_id
+from core.config import settings
 from core.database import get_rows, post_rows
 from core.organizations import get_org_id_for_user
 from core.subscriptions import ACTIVE_SUBSCRIPTION_STATUSES, find_latest_subscription
@@ -36,7 +36,7 @@ CONVENIOS = {
     "ampi-morelia": {
         "nombre": "AMPI Morelia",
         "plan_nombre": "Cecil Max · AMPI Morelia",
-        "env": "CONVENIO_AMPI_MORELIA_CODIGO",
+        "codigo": "convenio_ampi_morelia_codigo",  # env CONVENIO_AMPI_MORELIA_CODIGO
     },
 }
 
@@ -54,7 +54,7 @@ def _bloqueado(user_id: str) -> bool:
 
 
 def _codigo_valido(convenio: dict, codigo: str) -> bool:
-    esperado = (os.getenv(convenio["env"]) or "").strip()
+    esperado = (getattr(settings, convenio["codigo"], "") or "").strip()
     if not esperado:
         raise HTTPException(status_code=503, detail="Este convenio todavía no está disponible.")
     recibido = (codigo or "").strip().upper().encode()
