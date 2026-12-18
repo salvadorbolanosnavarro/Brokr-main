@@ -92,7 +92,7 @@ class AvisoThrottleTest(unittest.TestCase):
 
         ov.cache_set("opinion-valor:alerta:prueba-throttle", None)
         with mock.patch.object(ov.httpx, "AsyncClient", Cliente), \
-             mock.patch.object(ov, "settings", mock.Mock(resend_api_key="x", resend_from="Cecil <hola@broquer.app>")):
+             mock.patch.object(ov, "settings", mock.Mock(resend_api_key="x", resend_from="Cecil <hola@broquer.app>", alertas_email="")):
             a = asyncio.run(ov.avisar_al_dueno("prueba-throttle", SUJETO, True))
             b = asyncio.run(ov.avisar_al_dueno("prueba-throttle", SUJETO, True))
         self.assertTrue(a)

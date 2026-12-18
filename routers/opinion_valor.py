@@ -691,8 +691,7 @@ async def avisar_al_dueno(causa: str, s: Dict[str, Any], total: bool) -> bool:
     log.error("[opinion-valor][ALERTA] %s (total=%s)", causa, total)
     if not settings.resend_api_key:
         return False
-    import os
-    para = [c.strip() for c in (os.getenv("ALERTAS_EMAIL") or ALERTA_EMAIL_DEFECTO).split(",") if c.strip()]
+    para = [c.strip() for c in (getattr(settings, "alertas_email", "") or ALERTA_EMAIL_DEFECTO).split(",") if c.strip()]
     asunto = ("🔴 Opinión de valor en mantenimiento: " if total else "🟠 Opinión de valor con fallas: ") + causa.split(" (")[0]
     try:
         async with httpx.AsyncClient(timeout=15) as client:
