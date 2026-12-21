@@ -112,14 +112,14 @@ export function parseNatural(text: string, lang: Lang = 'es'): NLResult {
     if (names.some(n => n && new RegExp(`\\b${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(t))) { (f.zona ||= []).push(z.slug); understood.push((lang === 'es' ? 'Zona: ' : 'Area: ') + z.name); }
   }
   // Presupuesto: "hasta 6 millones", "menos de 4.5 mdp", "max 20 mil", "up to 6 million"
-  const money = /(hasta|menos de|maximo|max|tope|up to|under|below|less than)\s*\$?\s*([\d.,]+)\s*(millones|millon|mdp|m|mil|k|million|millions)?/.exec(t);
+  const money = /(hasta|menos de|maximo|max|tope|up to|under|below|less than)\s*\$?\s*([\d.,]+)\s*(millones|millon|millions|million|mdp|mil|k|m)?\b/.exec(t);
   if (money) {
     let n = Number(money[2].replace(/,/g, ''));
     const u = money[3] || '';
     if (/^(millones|millon|mdp|m|million|millions)$/.test(u)) n *= 1_000_000; else if (/^(mil|k)$/.test(u)) n *= 1000;
     if (n > 0) { f.max = n; understood.push((lang === 'es' ? 'Presupuesto máximo: $' : 'Max budget: $') + n.toLocaleString('es-MX')); }
   }
-  const minMoney = /(desde|mas de|minimo|from|over|at least)\s*\$?\s*([\d.,]+)\s*(millones|millon|mdp|m|mil|k|million|millions)?/.exec(t);
+  const minMoney = /(desde|mas de|minimo|from|over|at least)\s*\$?\s*([\d.,]+)\s*(millones|millon|millions|million|mdp|mil|k|m)?\b/.exec(t);
   if (minMoney) {
     let n = Number(minMoney[2].replace(/,/g, '')); const u = minMoney[3] || '';
     if (/^(millones|millon|mdp|m|million|millions)$/.test(u)) n *= 1_000_000; else if (/^(mil|k)$/.test(u)) n *= 1000;
@@ -148,6 +148,8 @@ export function parseNatural(text: string, lang: Lang = 'es'): NLResult {
   const near = /(cerca de|cerca del|junto a|near|close to)\s+([a-z0-9 ]{2,40})/.exec(t);
   if (near) pending.push(lang === 'es' ? `Cercanía a “${near[2].trim()}”: todavía no tenemos trayectos verificados; lo revisamos contigo.` : `Proximity to “${near[2].trim()}”: we don't have verified travel times yet; we'll review it with you.`);
   if (/\b(credito|infonavit|fovissste|hipoteca|mortgage|loan)\b/.test(t)) pending.push(lang === 'es' ? 'Créditos: solo indicamos los confirmados por ficha; hoy ninguna ficha tiene créditos confirmados.' : 'Mortgages: we only show financing confirmed per listing; none is confirmed yet.');
+  // Sin operación explícita, un presupuesto de compra (≥ 300 mil) implica venta.
+  if (!f.op && ((f.max ?? 0) >= 300_000 || (f.min ?? 0) >= 300_000)) { f.op = 'venta'; understood.unshift(lang === 'es' ? 'Operación: compra' : 'Operation: buy'); }
   if (!understood.length && t.trim()) f.q = text.trim().slice(0, 80);
   return { filters: f, understood, pending };
 }

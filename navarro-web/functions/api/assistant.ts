@@ -92,7 +92,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     if (!r.total && nl.filters.amen?.length) { const f2 = { ...nl.filters, amen: nl.filters.amen.filter(a => a !== 'mascotas') }; const r2 = search(pub, f2, 4); if (r2.total) { r = r2; relaxed = es ? ' Ninguna ficha marca mascotas con esos criterios; te muestro las que cumplen lo demás.' : ' No listing marks pets with those criteria; here are the ones matching the rest.'; } }
     const href = P(lang, '/propiedades') + '?' + filtersToParams(nl.filters).toString();
     const head = es ? `Entendí: ${nl.understood.join(' · ')}.` : `I understood: ${nl.understood.join(' · ')}.`;
-    const body = r.total ? (es ? ` Encontré ${r.total} opción${r.total === 1 ? '' : 'es'}.` : ` I found ${r.total} option${r.total === 1 ? '' : 's'}.`) : (es ? ' No encontré opciones con todo eso. Prueba ampliar presupuesto o zona.' : ' No matches for all of that. Try widening budget or area.');
+    const body = r.total ? (es ? ` Encontré ${r.total} ${r.total === 1 ? 'opción' : 'opciones'}.` : ` I found ${r.total} option${r.total === 1 ? '' : 's'}.`) : (es ? ' No encontré opciones con todo eso. Prueba ampliar presupuesto o zona.' : ' No matches for all of that. Try widening budget or area.');
     return json({ text: head + body + relaxed + (nl.pending.length ? ' ' + nl.pending.join(' ') : ''), results: r.items.map(x => card(byId.get(x.id)!, lang)),
       actions: [{ label: es ? 'Ver todos y ajustar filtros' : 'See all and refine', href }, { label: 'WhatsApp', href: waLink(lang) }] });
   }
