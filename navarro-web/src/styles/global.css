@@ -279,3 +279,4 @@ input, select, textarea { font-size: 16px; } /* iOS no hace zoom */
 .card:hover h3 a, .card h3 a:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
 .nv-tiles { filter: grayscale(1) contrast(.9) brightness(1.06); }
 .leaflet-container { background: #eef0ec; }
+[hidden] { display: none !important; }

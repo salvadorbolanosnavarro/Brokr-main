@@ -96,6 +96,10 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     return json({ text: head + body + relaxed + (nl.pending.length ? ' ' + nl.pending.join(' ') : ''), results: r.items.map(x => card(byId.get(x.id)!, lang)),
       actions: [{ label: es ? 'Ver todos y ajustar filtros' : 'See all and refine', href }, { label: 'WhatsApp', href: waLink(lang) }] });
   }
+  if (/\b(credito|creditos|infonavit|fovissste|hipoteca|hipotecario|mortgage|loan|financing)\b/.test(t)) {
+    return json({ text: es ? 'Los créditos que acepta cada propiedad se confirman ficha por ficha y todavía no tenemos ninguno confirmado. Abre la propiedad que te interesa y pregúntame, o calcula tu mensualidad con la calculadora de hipoteca.' : 'Accepted financing is confirmed listing by listing, and none is confirmed yet. Open the property you like and ask me, or estimate payments with the mortgage calculator.',
+      actions: [{ label: es ? 'Calculadora de hipoteca' : 'Mortgage calculator', href: P(lang, '/calculadoras/hipoteca') }, { label: 'WhatsApp', href: waLink(lang) }] });
+  }
   if (/\b(zona|zonas|colonia|colonias|donde vivir|areas|neighborhoods)\b/.test(t)) {
     return json({ text: es ? `Trabajamos sobre todo en ${ZONES.slice(0, 6).map(z => z.name).join(', ')} y más. Puedes compararlas en Explora Morelia.` : `We mainly work in ${ZONES.slice(0, 6).map(z => z.name).join(', ')} and more. Compare them in Explore Morelia.`, actions: [{ label: es ? 'Explora Morelia' : 'Explore Morelia', href: P(lang, '/zonas') }] });
   }
