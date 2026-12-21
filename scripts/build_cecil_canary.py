@@ -82,6 +82,25 @@ def cecil_production_css(text):
     return text + '\nhtml body .w2-search[data-ui-search=true] svg{position:static;transform:none;flex:none}\n'
 
 
+RECORRIDO = ('<div class="ln-frame" id="mv-frame">'
+    '<video controls playsinline preload="none" poster="/brand/cecil-recorrido.webp"'
+    ' aria-label="Cecil en acción" style="width:100%;height:100%;display:block;object-fit:cover">'
+    # The video comes straight from GitHub Pages: the cecilapp.co Worker does
+    # not forward Range requests, and Safari/iOS will not play an MP4 without them.
+    '<source src="https://broquer.app/cecil/brand/cecil-recorrido.mp4" type="video/mp4"/></video></div>')
+
+
+def cecil_landing_video(text):
+    """The landing's tour plays Cecil's own video (owner, 2026-12-21), served
+    from the build (cecil_api/marca/recorrido.mp4), instead of the design
+    snapshot's YouTube embed. Without the poster button the YouTube script
+    finds nothing to wire and stops."""
+    text, n = re.subn(r'<div class="ln-frame" id="mv-frame"[^>]*>.*?</button>\s*</div>',
+                      lambda _m: RECORRIDO, text, count=1, flags=re.S)
+    if n != 1: raise ValueError('Cecil landing.html lost the tour video frame')
+    return text
+
+
 LLEGADA_MARK ='<script data-cecil-llegada>'
 
 
@@ -272,7 +291,8 @@ def build(output):
         # tab/logo monogram and touch/manifest icon replace the design snapshot's.
         # Assistant lockup (owner, 2026-12-21): one word "Cecilia", "Cecil" orange + "ia" black.
         for name, src in (('cecil-icon.png','touch-icon.png'),('cecil-monogram.png','monograma.png'),('cecil-monogram.svg','monograma.svg'),
-                          ('cecil-assistant.webp','asistente.webp')):
+                          ('cecil-assistant.webp','asistente.webp'),
+                          ('cecil-recorrido.mp4','recorrido.mp4'),('cecil-recorrido.webp','recorrido-portada.webp')):
             (source/'brand'/name).parent.mkdir(parents=True,exist_ok=True)
             (source/'brand'/name).write_bytes((ROOT/'cecil_api'/'marca'/src).read_bytes())
         spec=importlib.util.spec_from_file_location('cecil_brand',source/'scripts/staging_brand.py')
@@ -312,6 +332,8 @@ def build(output):
                         text=text.replace(marker,marker+"\n    const rollout=document.createElement('script');rollout.src='/ui/cecil-rollout.js';rollout.onload=()=>window.bkCecilRollout?.({api:API_BASE,getToken,userId:profile.user.id});document.head.appendChild(rollout);",1)
                     if relative==Path('legal.html'):
                         text=cecil_legal(text, brand)
+                    if relative==Path('landing.html'):
+                        text=cecil_landing_video(text)
                     if relative==Path('whatsapp.html'):
                         # Connecting a number must use production's Meta
                         # configuration (the one whose access never expires),
