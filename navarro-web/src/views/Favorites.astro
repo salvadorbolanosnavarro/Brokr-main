@@ -1,0 +1,42 @@
+---
+import Base from '../layouts/Base.astro';
+import { path } from '../lib/i18n.ts';
+const { lang, route } = Astro.props;
+const es = lang === 'es';
+---
+<Base lang={lang} route={route} title={es ? 'Favoritos' : 'Saved listings'}>
+  <div class="wrap page-head">
+    <h1 class="display d-lg">{es ? 'Favoritos' : 'Saved'}</h1>
+    <p class="lead">{es ? 'Se guardan en este dispositivo. Cuando abramos las cuentas podrás llevarlos a todos tus dispositivos.' : 'Saved on this device. Once accounts open you will be able to sync them across devices.'}</p>
+  </div>
+  <div class="wrap" style="padding-bottom:96px">
+    <div class="grid-3" data-favs-list></div>
+    <div class="empty" data-favs-empty hidden>
+      <p class="display d-sm">{es ? 'Aún no guardas inmuebles' : 'Nothing saved yet'}</p>
+      <p class="muted">{es ? 'Toca el corazón en cualquier ficha para guardarla aquí.' : 'Tap the heart on any listing to save it here.'}</p>
+      <a class="btn btn-primary" href={path(lang, '/propiedades')}>{es ? 'Explorar inmuebles' : 'Browse listings'}</a>
+    </div>
+    <p class="notice" data-favs-gone hidden></p>
+  </div>
+  <script>
+    import { Favs } from '../scripts/store.ts';
+    import { cardHtml } from '../lib/card.ts';
+    const lang = document.body.dataset.lang as 'es' | 'en';
+    const list = document.querySelector<HTMLElement>('[data-favs-list]')!;
+    const empty = document.querySelector<HTMLElement>('[data-favs-empty]')!;
+    const gone = document.querySelector<HTMLElement>('[data-favs-gone]')!;
+    let all: any[] = [];
+    const paint = () => {
+      const ids = Favs.all();
+      const items = ids.map(id => all.find(l => l.id === id)).filter(Boolean);
+      const missing = ids.filter(id => !all.some(l => l.id === id));
+      // Un inmueble retirado desaparece de favoritos: se informa y se limpia
+      if (missing.length) { Favs.set(ids.filter(id => !missing.includes(id))); gone.hidden = false; gone.textContent = lang === 'es' ? `${missing.length} inmueble(s) guardado(s) ya no están disponibles y se quitaron de tu lista.` : `${missing.length} saved listing(s) are no longer available and were removed.`; }
+      list.innerHTML = items.map(l => cardHtml(l, lang)).join('');
+      empty.hidden = items.length > 0;
+      window.dispatchEvent(new Event('navarro:favs'));
+    };
+    fetch('/data/listings.json').then(r => r.json()).then(d => { all = d; paint(); });
+    window.addEventListener('navarro:favs', () => { if (all.length && list.children.length !== Favs.all().length) paint(); });
+  </script>
+</Base>

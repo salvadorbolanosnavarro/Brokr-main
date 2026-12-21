@@ -1,0 +1,37 @@
+---
+import Base from '../layouts/Base.astro';
+const { lang, route } = Astro.props;
+const es = lang === 'es';
+---
+<Base lang={lang} route={route} title={es ? 'Calculadora de hipoteca' : 'Mortgage calculator'}>
+  <div class="wrap page-head"><h1 class="display d-lg">{es ? 'Calculadora de hipoteca' : 'Mortgage calculator'}</h1><p class="lead">{es ? 'Estimación de mensualidad con pagos fijos. No incluye seguros, comisiones ni gastos de escrituración.' : 'Fixed-payment estimate. Excludes insurance, fees and closing costs.'}</p></div>
+  <div class="wrap mc" style="padding-bottom:96px">
+    <form class="form" data-mc>
+      <div class="field"><label for="mc-p">{es ? 'Precio del inmueble (MXN)' : 'Property price (MXN)'}</label><input id="mc-p" name="p" type="number" inputmode="numeric" min="0" step="10000" value="4000000" required /></div>
+      <div class="row2">
+        <div class="field"><label for="mc-d">{es ? 'Enganche (%)' : 'Down payment (%)'}</label><input id="mc-d" name="d" type="number" inputmode="decimal" min="0" max="95" step="1" value="20" /></div>
+        <div class="field"><label for="mc-y">{es ? 'Plazo (años)' : 'Term (years)'}</label><select id="mc-y" name="y">{[5, 10, 15, 20].map(y => <option value={y} selected={y === 20}>{y}</option>)}</select></div>
+      </div>
+      <div class="field"><label for="mc-r">{es ? 'Tasa de interés anual (%)' : 'Annual interest rate (%)'}</label><input id="mc-r" name="r" type="number" inputmode="decimal" min="0" max="40" step="0.05" value="11" /><p class="hint">{es ? 'Valor de ejemplo editable: consulta la tasa que te ofrece tu banco o institución.' : 'Editable example value: check the rate your lender offers.'}</p></div>
+    </form>
+    <div class="mc-out" aria-live="polite">
+      <p class="eyebrow">{es ? 'Mensualidad estimada' : 'Estimated monthly payment'}</p>
+      <p class="display d-lg" data-m>—</p>
+      <dl><div><dt>{es ? 'Monto del crédito' : 'Loan amount'}</dt><dd data-l>—</dd></div><div><dt>{es ? 'Intereses totales' : 'Total interest'}</dt><dd data-i>—</dd></div><div><dt>{es ? 'Total pagado' : 'Total paid'}</dt><dd data-t>—</dd></div></dl>
+      <p class="muted" style="font-size:13px">{es ? 'Fórmula de amortización con pagos fijos: M = P·r / (1 − (1 + r)^−n). Actualizada el 21 de diciembre de 2026. No es una oferta de crédito.' : 'Fixed-payment amortization: M = P·r / (1 − (1 + r)^−n). Updated December 21, 2026. Not a loan offer.'}</p>
+    </div>
+  </div>
+  <script>
+    import { schedule } from '../lib/mortgage.ts';
+    import { money } from '../lib/format.ts';
+    const lang = document.body.dataset.lang as 'es' | 'en';
+    const f = document.querySelector<HTMLFormElement>('[data-mc]')!;
+    const q = new URLSearchParams(location.search).get('precio'); if (q && Number(q) > 0) (f.elements.namedItem('p') as HTMLInputElement).value = String(Number(q));
+    const out = (s: string, v: string) => document.querySelector(s)!.textContent = v;
+    const calc = () => { const fd = new FormData(f); const p = Number(fd.get('p')), d = Number(fd.get('d')), y = Number(fd.get('y')), r = Number(fd.get('r'));
+      const P = p * (1 - Math.min(95, Math.max(0, d)) / 100); const s = schedule(P, r, y);
+      out('[data-m]', s.monthly ? money(Math.round(s.monthly), 'MXN', lang) : '—'); out('[data-l]', money(Math.round(P), 'MXN', lang)); out('[data-i]', money(Math.round(s.interest), 'MXN', lang)); out('[data-t]', money(Math.round(s.total), 'MXN', lang)); };
+    f.addEventListener('input', calc); calc();
+  </script>
+  <style>.mc { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; } .mc-out { background: var(--ink); color: #fff; border-radius: 8px; padding: 32px; align-self: start; } .mc-out .eyebrow, .mc-out .muted { color: rgba(255,255,255,.8); } .mc-out .display { color: #fff; } .mc-out dl div { display: flex; justify-content: space-between; border-top: 1px solid rgba(255,255,255,.16); padding: 12px 0; } .mc-out dd { margin: 0; font-weight: 600; } @media (max-width: 860px) { .mc { grid-template-columns: 1fr; } }</style>
+</Base>

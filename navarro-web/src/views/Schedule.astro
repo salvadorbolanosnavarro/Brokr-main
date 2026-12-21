@@ -1,0 +1,23 @@
+---
+import Base from '../layouts/Base.astro';
+import LeadForm from '../components/LeadForm.astro';
+import { byId } from '../lib/data.ts';
+import { displayTitle } from '../lib/card.ts';
+import { money } from '../lib/format.ts';
+import { path } from '../lib/i18n.ts';
+const { lang, route, params } = Astro.props;
+const es = lang === 'es';
+const l = byId.get(params.id)!;
+const title = displayTitle(l.title);
+---
+<Base lang={lang} route={route} title={(es ? 'Agendar visita · ' : 'Book a visit · ') + title} activeListing={{ id: l.id, name: title }}>
+  <div class="wrap sch">
+    <div>
+      <a class="sch-card" href={path(lang, '/property/' + l.slug)}><img src={`/media/${l.id}-480.webp`} alt="" width="480" height="360" /><span><strong>{title}</strong>{l.price ? money(l.price, l.currency, lang) : ''} · {l.colonia}</span></a>
+      <h1 class="display d-lg" style="margin-top:28px">{es ? 'Agendar visita' : 'Book a visit'}</h1>
+      <p class="lead">{es ? 'Elige día y horario preferidos. Un asesor revisa disponibilidad con el propietario y te confirma por WhatsApp. La visita no está confirmada hasta recibir esa confirmación.' : 'Choose a preferred day and time. An advisor checks availability with the owner and confirms on WhatsApp. The visit is not confirmed until you receive that confirmation.'}</p>
+    </div>
+    <div style="background:#fff;border:1px solid var(--line);border-radius:8px;padding:28px"><LeadForm lang={lang} kind="visita" listingId={l.id} /></div>
+  </div>
+  <style>.sch { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; padding-top: 48px; padding-bottom: 96px; } .sch-card { display: grid; grid-template-columns: 120px 1fr; gap: 16px; align-items: center; text-decoration: none; } .sch-card img { border-radius: 6px; aspect-ratio: 4/3; object-fit: cover; } .sch-card strong { display: block; color: var(--ink); } @media (max-width: 860px) { .sch { grid-template-columns: 1fr; gap: 28px; } }</style>
+</Base>

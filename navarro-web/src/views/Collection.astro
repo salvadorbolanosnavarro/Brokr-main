@@ -1,0 +1,15 @@
+---
+import Base from '../layouts/Base.astro';
+import { COLLECTIONS, toPublic } from '../lib/data.ts';
+import { cardHtml } from '../lib/card.ts';
+const { lang, route, params } = Astro.props;
+const c = COLLECTIONS[params.slug];
+const items = c.items();
+---
+<Base lang={lang} route={route} title={c.title[lang]} description={c.intro[lang]}>
+  <div class="wrap page-head">
+    <h1 class="display d-lg">{c.title[lang]}</h1>
+    <p class="lead">{c.intro[lang]} {items.length} {lang === 'es' ? 'inmuebles.' : 'listings.'}</p>
+  </div>
+  <div class="wrap" style="padding-bottom:96px"><div class="grid-3">{items.map((l, i) => <Fragment set:html={cardHtml(toPublic(l), lang, { eager: i < 3 })} />)}</div></div>
+</Base>

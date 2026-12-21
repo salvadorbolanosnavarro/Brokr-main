@@ -1,0 +1,29 @@
+---
+import Base from '../layouts/Base.astro';
+import legacy from '../content-src/legacy.json';
+import { path } from '../lib/i18n.ts';
+const { lang, route, params } = Astro.props;
+const es = lang === 'es';
+const clean = (h: string) => h.replace(/<h2>[^<]*\|[^<]*<\/h2>/, '').trim();
+const D: Record<string, { t: Record<string, string>; body: string; note?: string }> = {
+  'aviso-de-privacidad': { t: { es: 'Aviso de privacidad', en: 'Privacy notice' }, body: clean((legacy as any)['aviso-de-privacidad']),
+    note: es ? 'Texto vigente publicado en gruponavarro.mx. Este sitio nuevo es operado por la misma responsable.' : 'Current text published on gruponavarro.mx (Spanish). This new site is operated by the same data controller.' },
+  contrato: { t: { es: 'Contrato de adhesión', en: 'Adhesion contract' }, body: clean((legacy as any)['Contrato']), note: es ? 'Contrato de prestación de servicios publicado en gruponavarro.mx.' : 'Service contract published on gruponavarro.mx (Spanish).' },
+  cookies: { t: { es: 'Cookies y almacenamiento', en: 'Cookies and storage' }, body: es
+    ? `<p>Este sitio no usa cookies publicitarias ni de seguimiento de terceros.</p><h2>Qué guardamos en tu dispositivo</h2><ul><li><strong>Favoritos, comparador y vistos recientemente</strong> (almacenamiento local): para recordar tu selección sin pedirte cuenta.</li><li><strong>Conversación del asistente</strong> (almacenamiento de sesión): se borra al cerrar la pestaña o con “Borrar conversación”.</li><li><strong>Parámetros de campaña (UTM)</strong> (almacenamiento de sesión): para saber de qué campaña llegó una solicitud.</li></ul><h2>Servicios de terceros</h2><p>Los mapas usan teselas de CARTO y OpenStreetMap; las fotos se sirven desde el CDN de EasyBroker. Esos servicios reciben tu dirección IP al cargar imágenes.</p><p>Puedes borrar estos datos desde la configuración de tu navegador.</p>`
+    : `<p>This site does not use advertising or third-party tracking cookies.</p><h2>What we store on your device</h2><ul><li><strong>Saved listings, compare and recently viewed</strong> (local storage).</li><li><strong>Assistant conversation</strong> (session storage), deleted when you close the tab or clear the chat.</li><li><strong>Campaign parameters (UTM)</strong> (session storage).</li></ul><h2>Third-party services</h2><p>Maps use CARTO and OpenStreetMap tiles; photos are served from EasyBroker's CDN. These services receive your IP address when loading images.</p>` },
+  'informacion-legal': { t: { es: 'Información legal', en: 'Legal information' }, body: es
+    ? `<p><strong>Responsable:</strong> BolNav, S.A.P.I. de C.V., que opera la marca Grupo Navarro®.</p><p><strong>Domicilio:</strong> Artilleros de 1847 núm. 28 int. 02, Col. Chapultepec Sur, C.P. 58260, Morelia, Michoacán.</p><p><strong>Contacto:</strong> contacto@gruponavarro.mx · 443 410 1638.</p><p>Inventario proveniente de EasyBroker. Precios y disponibilidad sujetos a confirmación. Las opiniones de valor no son avalúos formales.</p>`
+    : `<p><strong>Controller:</strong> BolNav, S.A.P.I. de C.V., operating the Grupo Navarro® brand.</p><p><strong>Address:</strong> Artilleros de 1847 núm. 28 int. 02, Col. Chapultepec Sur, C.P. 58260, Morelia, Michoacán, Mexico.</p><p><strong>Contact:</strong> contacto@gruponavarro.mx · +52 443 410 1638.</p><p>Listings sourced from EasyBroker. Prices and availability subject to confirmation. Value opinions are not formal appraisals.</p>` },
+  terminos: { t: { es: 'Términos de uso', en: 'Terms of use' }, note: es ? 'Versión preliminar pendiente de revisión jurídica.' : 'Preliminary version pending legal review.', body: es
+    ? `<p>La información de los inmuebles (precio, superficie, características y disponibilidad) proviene de las fichas publicadas por nuestros asesores y puede cambiar sin aviso. Confirma los datos con un asesor antes de tomar decisiones.</p><p>Las ubicaciones en mapa son aproximadas. Las estadísticas de zona son precios de oferta del inventario propio, no precios de cierre.</p><p>El asistente responde con datos publicados y no sustituye la asesoría de una persona. Una solicitud de visita no está confirmada hasta que un asesor la confirma.</p><p>Las fotografías y textos pertenecen a Grupo Navarro o a sus titulares y no pueden reutilizarse sin autorización.</p>`
+    : `<p>Listing information (price, size, features and availability) comes from listings published by our advisors and may change without notice. Confirm details with an advisor before making decisions.</p><p>Map locations are approximate. Area statistics are asking prices from our own inventory, not closing prices.</p><p>The assistant answers from published data and does not replace a human advisor. A visit request is not confirmed until an advisor confirms it.</p><p>Photos and texts belong to Grupo Navarro or their owners and may not be reused without permission.</p>` },
+};
+const d = D[params.slug];
+---
+<Base lang={lang} route={route} title={d.t[lang]}>
+  <div class="wrap page-head"><h1 class="display d-lg">{d.t[lang]}</h1>{d.note && <p class="muted" style="margin-top:14px">{d.note}</p>}</div>
+  <div class="wrap" style="padding-bottom:96px"><div class="prose legal-body" lang={['aviso-de-privacidad', 'contrato'].includes(params.slug) ? 'es' : undefined} set:html={d.body} />
+    <p style="margin-top:40px"><a href={path(lang, '/informacion-legal')}>{es ? 'Información legal' : 'Legal information'}</a> · <a href={path(lang, '/cookies')}>Cookies</a> · <a href={path(lang, '/terminos')}>{es ? 'Términos' : 'Terms'}</a></p></div>
+  <style is:global>.legal-body h2 { font-size: 24px !important; } .legal-body table { border-collapse: collapse; width: 100%; } .legal-body td, .legal-body th { border: 1px solid var(--line); padding: 8px; font-size: 15px; }</style>
+</Base>

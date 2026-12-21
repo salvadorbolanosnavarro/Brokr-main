@@ -1,0 +1,66 @@
+---
+import { path, SITE } from '../lib/i18n.ts';
+import type { Lang } from '../lib/taxonomy.ts';
+interface Props { lang: Lang; route: string }
+const { lang } = Astro.props;
+const es = lang === 'es';
+const year = new Date().getFullYear();
+---
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="cols">
+      <div>
+        <a class="brand" href={path(lang, '/')}><img src="/img/navarro-blanco-480.png" alt="Navarro" width="480" height="73" loading="lazy" /></a>
+        <p style="max-width:34ch;margin:0 0 18px">{es ? 'Inmobiliaria en Morelia, Michoacán, desde 2006. Compra, venta y renta de casas, departamentos, terrenos y locales.' : 'Real estate agency in Morelia, Michoacán, since 2006. Homes, apartments, land and commercial space for sale and rent.'}</p>
+        <ul>
+          <li><a href={`https://wa.me/${SITE.whatsapp}`} rel="noopener" target="_blank">WhatsApp {SITE.whatsappDisplay}</a></li>
+          <li><a href={`tel:+${SITE.whatsapp}`}>{es ? 'Teléfono' : 'Phone'} {SITE.whatsappDisplay}</a></li>
+          <li><a href={`mailto:${SITE.email}`}>{SITE.email}</a></li>
+          <li>{SITE.city}</li>
+        </ul>
+      </div>
+      <div>
+        <h3>{es ? 'Buscar' : 'Search'}</h3>
+        <ul>
+          <li><a href={path(lang, '/venta')}>{es ? 'Comprar' : 'Buy'}</a></li>
+          <li><a href={path(lang, '/renta')}>{es ? 'Rentar' : 'Rent'}</a></li>
+          <li><a href={path(lang, '/mapa')}>{es ? 'Buscar en el mapa' : 'Map search'}</a></li>
+          <li><a href={path(lang, '/novedades')}>{es ? 'Novedades' : 'New listings'}</a></li>
+          <li><a href={path(lang, '/preventa')}>{es ? 'Preventa' : 'Pre-sale'}</a></li>
+          <li><a href={path(lang, '/desarrollos')}>{es ? 'Desarrollos' : 'Developments'}</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>{es ? 'Servicios' : 'Services'}</h3>
+        <ul>
+          <li><a href={path(lang, '/vender')}>{es ? 'Vender mi propiedad' : 'Sell my property'}</a></li>
+          <li><a href={path(lang, '/rentar-mi-propiedad')}>{es ? 'Rentar mi propiedad' : 'Rent out my property'}</a></li>
+          <li><a href={path(lang, '/opinion-de-valor')}>{es ? 'Opinión de valor' : 'Value opinion'}</a></li>
+          <li><a href={path(lang, '/asesoria-juridica')}>{es ? 'Asesoría jurídica' : 'Legal advice'}</a></li>
+          <li><a href={path(lang, '/calculadoras/hipoteca')}>{es ? 'Calculadora de hipoteca' : 'Mortgage calculator'}</a></li>
+          <li><a href={path(lang, '/zonas')}>{es ? 'Guía de zonas' : 'Area guide'}</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>Navarro</h3>
+        <ul>
+          <li><a href={path(lang, '/nosotros')}>{es ? 'Nosotros' : 'About us'}</a></li>
+          <li><a href={path(lang, '/contacto')}>{es ? 'Contacto' : 'Contact'}</a></li>
+          <li><a href={path(lang, '/preguntas-frecuentes')}>{es ? 'Preguntas frecuentes' : 'FAQ'}</a></li>
+          <li><a href={SITE.social.instagram} rel="noopener" target="_blank">Instagram</a> · <a href={SITE.social.facebook} rel="noopener" target="_blank">Facebook</a></li>
+          <li><a href={SITE.social.youtube} rel="noopener" target="_blank">YouTube</a> · <a href={SITE.social.tiktok} rel="noopener" target="_blank">TikTok</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="legal">
+      <span>© {year} Grupo Navarro · Morelia, Michoacán</span>
+      <span>
+        <a href={path(lang, '/aviso-de-privacidad')}>{es ? 'Aviso de privacidad' : 'Privacy notice'}</a> ·
+        <a href={path(lang, '/terminos')}>{es ? 'Términos' : 'Terms'}</a> ·
+        <a href={path(lang, '/cookies')}>Cookies</a> ·
+        <a href={path(lang, '/informacion-legal')}>{es ? 'Información legal' : 'Legal information'}</a> ·
+        <a href={path(lang, '/mapa-del-sitio')}>{es ? 'Mapa del sitio' : 'Sitemap'}</a>
+      </span>
+    </div>
+  </div>
+</footer>

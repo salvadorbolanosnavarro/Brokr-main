@@ -1,0 +1,45 @@
+---
+import { allRoutes } from '../lib/routes.ts';
+import Home from '../views/Home.astro';
+import Search from '../views/Search.astro';
+import MapView from '../views/MapView.astro';
+import Property from '../views/Property.astro';
+import Favorites from '../views/Favorites.astro';
+import Compare from '../views/Compare.astro';
+import Collection from '../views/Collection.astro';
+import Developments from '../views/Developments.astro';
+import Development from '../views/Development.astro';
+import Zones from '../views/Zones.astro';
+import Zone from '../views/Zone.astro';
+import ZonesCompare from '../views/ZonesCompare.astro';
+import Owners from '../views/Owners.astro';
+import Valuation from '../views/Valuation.astro';
+import Page from '../views/Page.astro';
+import Contact from '../views/Contact.astro';
+import Faq from '../views/Faq.astro';
+import Legal from '../views/Legal.astro';
+import SiteMap from '../views/SiteMap.astro';
+import Calculators from '../views/Calculators.astro';
+import Mortgage from '../views/Mortgage.astro';
+import Account from '../views/Account.astro';
+import Schedule from '../views/Schedule.astro';
+import Received from '../views/Received.astro';
+import Market from '../views/Market.astro';
+
+export function getStaticPaths() {
+  const out: any[] = [];
+  for (const r of allRoutes()) for (const lang of ['es', 'en'] as const) {
+    const p = (lang === 'en' ? 'en' + r.path : r.path.slice(1)).replace(/\/$/, '');
+    out.push({ params: { path: p || undefined }, props: { route: r, lang } });
+  }
+  return out;
+}
+const { route, lang } = Astro.props as any;
+const V: Record<string, any> = { home: Home, search: Search, map: MapView, property: Property, favorites: Favorites, compare: Compare, collection: Collection,
+  developments: Developments, development: Development, prototype: Development, zones: Zones, zone: Zone, zonesCompare: ZonesCompare, living: Page, market: Market,
+  owners: Owners, valuation: Valuation, page: Page, contact: Contact, faq: Faq, legal: Legal, sitemap: SiteMap, calculators: Calculators, mortgage: Mortgage,
+  account: Account, schedule: Schedule, received: Received };
+const C = V[route.view];
+const params = route.view === 'living' ? { slug: 'vivir-en-morelia' } : route.params;
+---
+<C lang={lang} route={route.path} params={params} view={route.view} />

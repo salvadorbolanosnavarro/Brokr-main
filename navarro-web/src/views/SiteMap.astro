@@ -1,0 +1,15 @@
+---
+import Base from '../layouts/Base.astro';
+import { allRoutes } from '../lib/routes.ts';
+import { path } from '../lib/i18n.ts';
+const { lang, route } = Astro.props;
+const es = lang === 'es';
+const rs = allRoutes().filter(r => r.index && !['property', 'schedule'].includes(r.view) && !(r.params as any)?.catalog);
+const cat = allRoutes().filter(r => (r.params as any)?.catalog).length;
+---
+<Base lang={lang} route={route} title={es ? 'Mapa del sitio' : 'Sitemap'}>
+  <div class="wrap page-head"><h1 class="display d-lg">{es ? 'Mapa del sitio' : 'Sitemap'}</h1></div>
+  <div class="wrap" style="padding-bottom:96px"><ul class="sm">{rs.map(r => <li><a href={path(lang, r.path)}>{r.path}</a></li>)}</ul>
+  <p class="muted">{es ? `Además: ${cat} páginas de catálogo por operación, tipo, ciudad y zona, y una ficha por cada inmueble publicado.` : `Plus ${cat} catalog pages and one page per listing.`}</p></div>
+  <style>.sm { columns: 3 220px; padding: 0; list-style: none; } .sm li { padding: 4px 0; break-inside: avoid; }</style>
+</Base>

@@ -1,0 +1,57 @@
+---
+import '../styles/global.css';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import Assistant from '../components/Assistant.astro';
+import { path as lp, SITE } from '../lib/i18n.ts';
+import type { Lang } from '../lib/taxonomy.ts';
+
+interface Props {
+  lang: Lang; title: string; description?: string; route: string; hero?: boolean; image?: string;
+  activeListing?: { id: string; name: string } | null; jsonld?: object | null; nav?: string; noAssistant?: boolean;
+}
+const { lang, title, description = '', route, hero = false, image, activeListing = null, jsonld = null, nav, noAssistant = false } = Astro.props;
+const origin = (import.meta.env.PUBLIC_SITE_URL || 'https://navarro-morelia.pages.dev').replace(/\/$/, '');
+const fullTitle = title.includes('Navarro') ? title : `${title} · Navarro`;
+const url = origin + lp(lang, route);
+const indexing = import.meta.env.PUBLIC_INDEXING === 'true'; // false durante la convivencia con gruponavarro.mx
+---
+<!doctype html>
+<html lang={lang === 'es' ? 'es-MX' : 'en'}>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>{fullTitle}</title>
+  {description && <meta name="description" content={description} />}
+  {!indexing && <meta name="robots" content="noindex, nofollow" />}
+  <link rel="canonical" href={url} />
+  <link rel="alternate" hreflang="es-MX" href={origin + lp('es', route)} />
+  <link rel="alternate" hreflang="en" href={origin + lp('en', route)} />
+  <link rel="alternate" hreflang="x-default" href={origin + lp('es', route)} />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content={fullTitle} />
+  {description && <meta property="og:description" content={description} />}
+  <meta property="og:url" content={url} />
+  <meta property="og:locale" content={lang === 'es' ? 'es_MX' : 'en_US'} />
+  {image && <meta property="og:image" content={image.startsWith('http') ? image : origin + image} />}
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="theme-color" content="#092F26" />
+  <link rel="icon" href="/favicon.png" type="image/png" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="preload" href="/fonts/anton-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="/fonts/manrope-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <slot name="head" />
+  {jsonld && <script type="application/ld+json" set:html={JSON.stringify(jsonld)} />}
+</head>
+<body class:list={[{ 'has-hero': hero }]} data-lang={lang} data-route={route} data-listing={activeListing?.id || ''} data-listing-name={activeListing?.name || ''}>
+  <a class="skip" href="#main">{lang === 'es' ? 'Saltar al contenido' : 'Skip to content'}</a>
+  <Header lang={lang} route={route} active={nav} />
+  <main id="main"><slot /></main>
+  <Footer lang={lang} route={route} />
+  {!noAssistant && <Assistant lang={lang} />}
+  <script>
+    import '../scripts/site.ts';
+  </script>
+</body>
+</html>

@@ -1,0 +1,96 @@
+---
+import Icon from './Icon.astro';
+import { path, t } from '../lib/i18n.ts';
+import { TYPES, ZONES } from '../lib/taxonomy.ts';
+import { LISTINGS } from '../lib/data.ts';
+import type { Lang } from '../lib/taxonomy.ts';
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const es = lang === 'es';
+const usedTypes = TYPES.filter(tp => LISTINGS.some(l => l.type === tp.slug));
+const colonias = Array.from(new Set(LISTINGS.map(l => l.colonia).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'es'));
+const SALE = [2_000_000, 3_000_000, 4_000_000, 5_000_000, 6_000_000, 8_000_000, 10_000_000, 15_000_000];
+const RENT = [10_000, 15_000, 20_000, 30_000, 50_000];
+const fmt = (n: number) => n >= 1_000_000 ? `${es ? 'Hasta' : 'Up to'} $${n / 1_000_000} ${es ? 'millones' : 'million'}` : `${es ? 'Hasta' : 'Up to'} $${n.toLocaleString('es-MX')}${es ? ' al mes' : '/mo'}`;
+const action = path(lang, '/propiedades');
+---
+<form class="searchbar" action={action} method="get" role="search" aria-label={t('searchProps', lang)} data-searchbar data-sale={JSON.stringify(SALE.map(n => [n, fmt(n)]))} data-rent={JSON.stringify(RENT.map(n => [n, fmt(n)]))}>
+  <div class="f f-op">
+    <label class="sr-only" for="sb-op">{es ? 'Operación' : 'Operation'}</label>
+    <select id="sb-op" name="op" data-op>
+      <option value="venta">{t('opBuy', lang)}</option>
+      <option value="renta">{t('opRent', lang)}</option>
+    </select>
+  </div>
+  <div class="f f-loc">
+    <Icon name="pin" />
+    <label class="sr-only" for="sb-q">{t('where', lang)}</label>
+    <input id="sb-q" name="q" type="search" list="sb-places" placeholder={t('wherePh', lang)} autocomplete="off" enterkeyhint="search" maxlength="120" />
+  </div>
+  <div class="f f-type">
+    <label class="sr-only" for="sb-type">{t('type', lang)}</label>
+    <select id="sb-type" name="tipo">
+      <option value="">{t('type', lang)}</option>
+      {usedTypes.map(tp => <option value={tp.slug}>{es ? tp.esPl : tp.enPl}</option>)}
+    </select>
+  </div>
+  <div class="f f-budget">
+    <label class="sr-only" for="sb-max">{t('budget', lang)}</label>
+    <select id="sb-max" name="max" data-budget>
+      <option value="">{t('budget', lang)}</option>
+      {SALE.map(n => <option value={n}>{fmt(n)}</option>)}
+    </select>
+  </div>
+  <button class="btn btn-primary" type="submit"><Icon name="search" /> {t('search', lang)}</button>
+</form>
+
+<form class="m-search" action={action} method="get" role="search" aria-label={t('searchProps', lang)} data-searchbar data-sale={JSON.stringify(SALE.map(n => [n, fmt(n)]))} data-rent={JSON.stringify(RENT.map(n => [n, fmt(n)]))}>
+  <input type="hidden" name="op" value="venta" data-op />
+  <div class="m-tabs" role="group" aria-label={es ? 'Operación' : 'Operation'}>
+    <button type="button" aria-pressed="true" data-op-tab="venta">{t('opBuy', lang)}</button>
+    <button type="button" aria-pressed="false" data-op-tab="renta">{t('opRent', lang)}</button>
+  </div>
+  <label class="m-field">
+    <Icon name="search" />
+    <span class="sr-only">{t('where', lang)}</span>
+    <input name="q" type="search" list="sb-places" placeholder={t('wherePh', lang)} autocomplete="off" enterkeyhint="search" maxlength="120" />
+  </label>
+  <details class="m-more">
+    <summary><Icon name="filter" /> {es ? 'Tipo y presupuesto' : 'Type and budget'}</summary>
+    <div class="grid2">
+      <select name="tipo" aria-label={t('type', lang)}>
+        <option value="">{t('anyType', lang)}</option>
+        {usedTypes.map(tp => <option value={tp.slug}>{es ? tp.esPl : tp.enPl}</option>)}
+      </select>
+      <select name="max" aria-label={t('budget', lang)} data-budget>
+        <option value="">{t('anyBudget', lang)}</option>
+        {SALE.map(n => <option value={n}>{fmt(n)}</option>)}
+      </select>
+    </div>
+  </details>
+  <button class="btn btn-primary btn-block" type="submit">{t('searchProps', lang)}</button>
+</form>
+<datalist id="sb-places">
+  {ZONES.map(z => <option value={z.name} />)}
+  {colonias.filter(c => !ZONES.some(z => z.name === c)).map(c => <option value={c} />)}
+</datalist>
+<script>
+  document.querySelectorAll<HTMLFormElement>('[data-searchbar]').forEach(form => {
+    const sale = JSON.parse(form.dataset.sale!), rent = JSON.parse(form.dataset.rent!);
+    const budget = form.querySelector<HTMLSelectElement>('[data-budget]')!;
+    const opEl = form.querySelector<HTMLInputElement | HTMLSelectElement>('[data-op]')!;
+    const paint = (op: string) => {
+      const first = budget.options[0].cloneNode(true);
+      budget.innerHTML = ''; budget.append(first);
+      for (const [v, l] of op === 'renta' ? rent : sale) budget.append(new Option(l, v));
+    };
+    opEl.addEventListener('change', () => paint(opEl.value));
+    form.querySelectorAll<HTMLButtonElement>('[data-op-tab]').forEach(b => b.addEventListener('click', () => {
+      opEl.value = b.dataset.opTab!; paint(opEl.value);
+      form.querySelectorAll('[data-op-tab]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    }));
+    // No enviar campos vacíos: URL limpia y compartible
+    form.addEventListener('submit', () => form.querySelectorAll<HTMLInputElement>('input[name],select[name]').forEach(el => { if (!el.value) el.disabled = true; }));
+    window.addEventListener('pageshow', () => form.querySelectorAll<HTMLInputElement>('[disabled]').forEach(el => el.disabled = false));
+  });
+</script>

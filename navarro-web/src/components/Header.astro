@@ -1,0 +1,45 @@
+---
+import Icon from './Icon.astro';
+import { path, t, altPath } from '../lib/i18n.ts';
+import type { Lang } from '../lib/taxonomy.ts';
+interface Props { lang: Lang; route: string; active?: string }
+const { lang, route, active } = Astro.props;
+const items = [
+  { k: 'buy', href: '/venta' }, { k: 'rent', href: '/renta' }, { k: 'developments', href: '/desarrollos' },
+  { k: 'explore', href: '/zonas' }, { k: 'about', href: '/nosotros' },
+];
+---
+<header class="site-header" id="site-header">
+  <div class="wrap bar">
+    <a class="brand" href={path(lang, '/')} aria-label="Navarro — inicio">
+      <img class="logo-white" src="/img/navarro-blanco-480.png" alt="Navarro" width="480" height="73" />
+      <img class="logo-ink" src="/img/navarro-verde-480.png" alt="Navarro" width="480" height="73" />
+    </a>
+    <nav class="nav" aria-label={lang === 'es' ? 'Principal' : 'Main'}>
+      {items.map(i => <a href={path(lang, i.href)} aria-current={active === i.k ? 'page' : undefined}>{t(i.k, lang)}</a>)}
+    </nav>
+    <div class="tools">
+      <a class="tool hide-m" href={path(lang, '/favoritos')} aria-label={t('favorites', lang)} title={t('favorites', lang)}><Icon name="heart" /><span class="badge" data-fav-count></span></a>
+      <a class="tool hide-m" href={path(lang, '/ingresar')} aria-label={t('account', lang)} title={t('account', lang)}><Icon name="user" /></a>
+      <a class="tool lang hide-m" href={altPath(lang, route)} hreflang={lang === 'es' ? 'en' : 'es'} data-lang-switch lang={lang === 'es' ? 'en' : 'es'}>{lang === 'es' ? 'EN' : 'ES'}</a>
+      <a class="btn btn-outline header-cta" href={path(lang, '/vender')}>{t('sell', lang)}</a>
+      <button class="tool menu-btn" type="button" aria-label={t('menu', lang)} aria-expanded="false" aria-controls="drawer" data-menu-open><Icon name="menu" /></button>
+    </div>
+  </div>
+</header>
+<div class="drawer" id="drawer" role="dialog" aria-modal="true" aria-label={t('menu', lang)}>
+  <div class="top">
+    <img src="/img/navarro-blanco-480.png" alt="Navarro" width="480" height="73" />
+    <button class="tool" type="button" style="color:#fff" aria-label={t('close', lang)} data-menu-close><Icon name="close" /></button>
+  </div>
+  <nav aria-label={lang === 'es' ? 'Principal' : 'Main'}>
+    {items.map(i => <a href={path(lang, i.href)}>{t(i.k, lang)}</a>)}
+  </nav>
+  <div class="secondary">
+    <a href={path(lang, '/favoritos')}><Icon name="heart" />{t('favorites', lang)} <span data-fav-count></span></a>
+    <a href={path(lang, '/ingresar')}><Icon name="user" />{t('account', lang)}</a>
+    <a href={path(lang, '/mapa')}><Icon name="map" />{t('map', lang)}</a>
+    <a href={altPath(lang, route)} data-lang-switch lang={lang === 'es' ? 'en' : 'es'}><Icon name="globe" />{t('language', lang)}</a>
+  </div>
+  <a class="btn btn-light btn-block" href={path(lang, '/vender')} style="margin-top:28px">{t('sell', lang)}</a>
+</div>

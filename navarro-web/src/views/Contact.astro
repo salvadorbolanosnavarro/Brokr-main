@@ -1,0 +1,26 @@
+---
+import Base from '../layouts/Base.astro';
+import Icon from '../components/Icon.astro';
+import LeadForm from '../components/LeadForm.astro';
+import { SITE } from '../lib/i18n.ts';
+const { lang, route } = Astro.props;
+const es = lang === 'es';
+---
+<Base lang={lang} route={route} title={es ? 'Contacto' : 'Contact'}>
+  <div class="wrap page-head"><h1 class="display d-xl">{es ? 'Contacto' : 'Contact'}</h1><p class="lead">{es ? 'La forma más rápida es WhatsApp. También puedes llamarnos, escribir un correo o dejarnos tus datos.' : 'WhatsApp is fastest. You can also call, email or leave your details.'}</p></div>
+  <div class="wrap c-grid">
+    <div class="c-ways">
+      <a class="c-way" href={`https://wa.me/${SITE.whatsapp}`} target="_blank" rel="noopener"><Icon name="whatsapp" /><span><strong>WhatsApp</strong>{SITE.whatsappDisplay}</span></a>
+      <a class="c-way" href={`tel:+${SITE.whatsapp}`}><Icon name="phone" /><span><strong>{es ? 'Teléfono' : 'Phone'}</strong>{SITE.whatsappDisplay}</span></a>
+      <a class="c-way" href={`mailto:${SITE.email}`}><Icon name="mail" /><span><strong>{es ? 'Correo' : 'Email'}</strong>{SITE.email}</span></a>
+      <div class="c-way"><Icon name="pin" /><span><strong>{es ? 'Oficina' : 'Office'}</strong>Col. Chapultepec Sur, Morelia, Michoacán</span></div>
+    </div>
+    <div style="background:#fff;border:1px solid var(--line);border-radius:8px;padding:28px"><LeadForm lang={lang} kind="contacto" /></div>
+  </div>
+  <style>
+    .c-grid { display: grid; grid-template-columns: 1fr 1.2fr; gap: 56px; padding-bottom: 96px; }
+    .c-ways { display: grid; gap: 0; align-content: start; } .c-way { display: flex; gap: 16px; align-items: center; padding: 20px 0; border-top: 1px solid var(--line); text-decoration: none; font-size: 17px; }
+    .c-way .icon { width: 28px; height: 28px; color: var(--green-btn); } .c-way strong { display: block; color: var(--ink); }
+    @media (max-width: 900px) { .c-grid { grid-template-columns: 1fr; } }
+  </style>
+</Base>

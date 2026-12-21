@@ -1,0 +1,157 @@
+---
+import Base from '../layouts/Base.astro';
+import Icon from '../components/Icon.astro';
+import SearchBar from '../components/SearchBar.astro';
+import { path, t, SITE } from '../lib/i18n.ts';
+import { seleccion, toPublic, ZONES, zoneStats, LISTINGS, DEVELOPMENTS, COLLECTIONS, bySlug } from '../lib/data.ts';
+import { cardHtml, displayTitle } from '../lib/card.ts';
+import hero from '../data/hero.json';
+import legacy from '../content-src/legacy.json';
+const { lang } = Astro.props;
+const es = lang === 'es';
+const h = hero.images[0];
+const heroListing = LISTINGS.find(l => l.key === h.key);
+const picks = seleccion().slice(0, 6);
+const featuredZones = ['altozano', 'tres-marias', 'chapultepec'].map(s => ZONES.find(z => z.slug === s)!);
+const zoneCover = (slug: string) => { const st = zoneStats(slug); const pick = st.items.find(l => ['casas', 'casas-en-condominio', 'departamentos'].includes(l.type) && l.images.length > 8) || st.items[0]; return { st, pick }; };
+const devs = DEVELOPMENTS.map(d => ({ d, units: LISTINGS.filter(l => l.dev === d.slug) })).filter(x => x.units.length);
+const ownerImg = LISTINGS.find(l => l.key === 'EB-IG1794');
+const novedades = COLLECTIONS.novedades.items().slice(0, 3);
+const jsonld = { '@context': 'https://schema.org', '@type': 'RealEstateAgent', name: 'Grupo Navarro', url: SITE.currentSite, telephone: '+' + SITE.whatsapp, email: SITE.email, foundingDate: '2006', areaServed: 'Morelia, Michoacán', address: { '@type': 'PostalAddress', addressLocality: 'Morelia', addressRegion: 'Michoacán', addressCountry: 'MX' } };
+---
+<Base lang={lang} route="/" hero title={es ? 'Navarro · Inmobiliaria en Morelia desde 2006' : 'Navarro · Real estate in Morelia since 2006'} description={es ? 'Casas, departamentos, terrenos y locales en venta y renta en Morelia. Selección Navarro, guía de zonas y opinión de valor para propietarios.' : 'Homes, apartments, land and commercial space for sale and rent in Morelia, Mexico.'} image={`/media/hero-${h.name}-1280.webp`} jsonld={jsonld}>
+  <Fragment slot="head">
+    <link rel="preload" as="image" href={`/media/hero-${h.name}-1920.webp`} imagesrcset={`/media/hero-${h.name}-768.webp 768w, /media/hero-${h.name}-1280.webp 1280w, /media/hero-${h.name}-1920.webp 1920w`} imagesizes="100vw" fetchpriority="high" />
+  </Fragment>
+  <section class="hero" aria-labelledby="hero-title">
+    <img class="hero-img" src={`/media/hero-${h.name}-1920.webp`} srcset={`/media/hero-${h.name}-768.webp 768w, /media/hero-${h.name}-1280.webp 1280w, /media/hero-${h.name}-1920.webp 1920w`} sizes="100vw" alt="" fetchpriority="high" decoding="async" />
+    <div class="wrap">
+      <p class="eyebrow">{t('eyebrow', lang)}</p>
+      <h1 id="hero-title" class="display">{t('heroTitle', lang)}</h1>
+      <SearchBar lang={lang} />
+    </div>
+    {heroListing && <a class="hero-credit" href={path(lang, '/property/' + heroListing.slug)}>{h.caption[lang]} <Icon name="arrowUp" class="icon" /></a>}
+  </section>
+
+  <section class="section tight" aria-labelledby="sel-title">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2 id="sel-title" class="display d-lg">{t('selection', lang)}</h2>
+        <a class="link-arrow" href={path(lang, '/coleccion')}>{t('seeAll', lang)} <Icon name="arrow" /></a>
+      </div>
+      <div class="grid-3">
+        {picks.map((l, i) => <Fragment set:html={cardHtml(toPublic(l), lang, { eager: i < 3 })} />)}
+      </div>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top:0" aria-labelledby="zones-title">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <div>
+          <p class="eyebrow">{t('guide', lang)}</p>
+          <h2 id="zones-title" class="display d-lg">{t('zoneByZone', lang)}</h2>
+        </div>
+        <a class="link-arrow link-under" href={path(lang, '/zonas/comparar')}>{t('compareZones', lang)} <Icon name="arrowUp" /></a>
+      </div>
+      <div class="grid-3">
+        {featuredZones.map(z => { const { st, pick } = zoneCover(z.slug); return (
+          <a class="zone-card reveal" href={path(lang, '/zonas/' + z.slug)}>
+            {pick && <img src={`/media/${pick.id}-800.webp`} srcset={`/media/${pick.id}-480.webp 480w, /media/${pick.id}-800.webp 800w`} sizes="(max-width: 620px) 100vw, 33vw" alt="" loading="lazy" decoding="async" width="800" height="600" />}
+            <span class="zc"><strong>{z.name}</strong><span>{st.count} {es ? 'inmuebles' : 'listings'} <Icon name="arrowUp" class="icon" /></span></span>
+          </a>); })}
+      </div>
+      <div class="chips" style="margin-top:22px">
+        {ZONES.filter(z => !featuredZones.includes(z)).map(z => <a class="chip" href={path(lang, '/zonas/' + z.slug)}>{z.name}</a>)}
+      </div>
+    </div>
+  </section>
+
+  {devs.length > 0 && (
+  <section class="section" style="background:#fff" aria-labelledby="dev-title">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <div><p class="eyebrow">{es ? 'Obra nueva' : 'New construction'}</p><h2 id="dev-title" class="display d-lg">{t('developments', lang)}</h2></div>
+        <a class="link-arrow" href={path(lang, '/desarrollos')}>{es ? 'Ver desarrollos' : 'All developments'} <Icon name="arrow" /></a>
+      </div>
+      <div class="dev-grid">
+        {devs.map(({ d, units }) => { const prices = units.map(u => u.price!).filter(Boolean); const min = Math.min(...prices); const cover = units.slice().sort((a,b)=>b.images.length-a.images.length)[0]; return (
+          <a class="dev-card reveal" href={path(lang, '/desarrollos/' + d.slug)}>
+            <div class="ph"><img src={`/media/${cover.id}-800.webp`} alt="" loading="lazy" width="800" height="600" /></div>
+            <div class="dc">
+              <strong class="display d-sm">{d.name}</strong>
+              <span>{ZONES.find(z => z.slug === d.zone)?.name} · {units.length} {es ? 'opciones disponibles' : 'available units'}</span>
+              <span class="from">{es ? 'Desde' : 'From'} ${min.toLocaleString('es-MX')} MXN</span>
+            </div>
+          </a>); })}
+      </div>
+    </div>
+  </section>)}
+
+  <section class="owners" aria-labelledby="own-title">
+    <div class="txt reveal">
+      <p class="eyebrow">{t('owners', lang)}</p>
+      <h2 id="own-title" class="display d-lg">{t('howMuch', lang)}</h2>
+      <p>{es ? 'Te damos una opinión de valor con base en lo que de verdad se vende en tu zona, revisada por un asesor. No es un avalúo formal.' : 'Get a value opinion based on what actually sells in your area, reviewed by an advisor. It is not a formal appraisal.'}</p>
+      <div style="display:flex;gap:12px;flex-wrap:wrap">
+        <a class="btn btn-light" href={path(lang, '/opinion-de-valor')}>{t('requestOpinion', lang)} <Icon name="arrow" /></a>
+        <a class="btn btn-ghost-light" href={path(lang, '/vender')}>{es ? 'Cómo vendemos' : 'How we sell'}</a>
+      </div>
+    </div>
+    <div class="img">{ownerImg && <img src={`/media/${ownerImg.id}-800.webp`} alt="" loading="lazy" width="800" height="600" />}</div>
+  </section>
+
+  <section class="section" aria-labelledby="new-title">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <div><p class="eyebrow">{es ? 'Recién publicadas' : 'Just listed'}</p><h2 id="new-title" class="display d-md">{es ? 'Novedades' : 'New listings'}</h2></div>
+        <a class="link-arrow" href={path(lang, '/novedades')}>{t('seeAll', lang)} <Icon name="arrow" /></a>
+      </div>
+      <div class="grid-3">{novedades.map(l => <Fragment set:html={cardHtml(toPublic(l), lang)} />)}</div>
+    </div>
+  </section>
+
+  <section class="section" style="background:#fff" aria-labelledby="tra-title">
+    <div class="wrap">
+      <div class="two-col reveal">
+        <div>
+          <p class="eyebrow">{es ? 'Trayectoria' : 'Track record'}</p>
+          <h2 id="tra-title" class="display d-lg">{es ? 'Veinte años encontrando casa en Morelia' : 'Twenty years finding homes in Morelia'}</h2>
+        </div>
+        <p class="lead">{es ? 'Trabajamos de la mano con el despacho Bolaños Navarro & Asociados: antes de que firmes, nuestro equipo jurídico revisa los papeles del inmueble, sin costo adicional.' : 'We work alongside the law firm Bolaños Navarro & Asociados: before you sign, our legal team reviews the property documents at no extra cost.'}</p>
+      </div>
+      <div class="stats reveal">
+        <div><strong>2006</strong><span>{es ? 'Año de fundación' : 'Founded'}</span></div>
+        <div><strong>+1,000</strong><span>{es ? 'Operaciones intermediadas, entre ventas y rentas' : 'Sales and rentals brokered'}</span></div>
+        <div><strong>+$500 M</strong><span>{es ? 'Pesos transaccionados' : 'Pesos transacted'}</span></div>
+        <div><strong>{LISTINGS.length}</strong><span>{es ? 'Inmuebles publicados hoy' : 'Listings published today'}</span></div>
+      </div>
+      <p class="muted" style="font-size:13px;margin-top:18px">{es ? 'Fuente: Grupo Navarro (gruponavarro.mx/about). Inventario: fichas publicadas en EasyBroker, ' : 'Source: Grupo Navarro (gruponavarro.mx/about). Inventory: listings published on EasyBroker, '}{new Date().toLocaleDateString(es ? 'es-MX' : 'en-US', { day: 'numeric', month: 'long', year: 'numeric' })}.</p>
+    </div>
+  </section>
+
+  <section class="section cta-band" aria-labelledby="cta-title">
+    <div class="wrap cta-inner reveal">
+      <h2 id="cta-title" class="display d-md">{es ? '¿Ya viste un inmueble que te gustó?' : 'Found a place you like?'}</h2>
+      <p class="lead">{es ? 'Escríbenos y un asesor te responde por WhatsApp. También podemos buscar por ti.' : 'Message us and an advisor will reply on WhatsApp. We can also search for you.'}</p>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center">
+        <a class="btn btn-primary" href={`https://wa.me/${SITE.whatsapp}?text=${encodeURIComponent(es ? 'Hola, quiero ayuda para encontrar un inmueble en Morelia.' : 'Hello, I would like help finding a property in Morelia.')}`} target="_blank" rel="noopener"><Icon name="whatsapp" /> WhatsApp {SITE.whatsappDisplay}</a>
+        <a class="btn btn-outline" href={path(lang, '/contacto')}>{es ? 'Otras formas de contacto' : 'Other ways to reach us'}</a>
+      </div>
+    </div>
+  </section>
+</Base>
+<style>
+  .dev-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: clamp(14px, 1.6vw, 24px); }
+  .dev-card { display: grid; grid-template-columns: 1.1fr 1fr; background: var(--ivory); border-radius: var(--radius); overflow: hidden; text-decoration: none; color: inherit; min-height: 300px; }
+  .dev-card .ph { position: relative; overflow: hidden; } .dev-card .ph img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .8s var(--ease); }
+  .dev-card:hover .ph img { transform: scale(1.04); }
+  .dev-card .dc { padding: 28px; display: flex; flex-direction: column; gap: 10px; justify-content: flex-end; }
+  .dev-card .dc span { color: var(--muted); font-size: 15px; } .dev-card .from { color: var(--ink) !important; font-weight: 600; font-size: 17px !important; }
+  @media (max-width: 900px) { .dev-grid { grid-template-columns: 1fr; } }
+  @media (max-width: 520px) { .dev-card { grid-template-columns: 1fr; } .dev-card .ph { aspect-ratio: 16/10; } }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: end; margin-bottom: 40px; }
+  @media (max-width: 860px) { .two-col { grid-template-columns: 1fr; gap: 16px; } }
+  .cta-inner { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 18px; }
+  .cta-inner .lead { margin: 0 auto; }
+</style>

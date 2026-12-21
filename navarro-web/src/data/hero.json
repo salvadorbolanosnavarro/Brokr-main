@@ -1,0 +1,19 @@
+{
+ "images": [
+  {
+   "name": "altozano",
+   "key": "EB-OX5579",
+   "src": "https://assets.easybroker.com/property_images/4145579/68703278/EB-OX5579.jpeg?s=eba287ad418843e9&version=1700931422",
+   "crop": [
+    0,
+    0.08,
+    1,
+    0.92
+   ],
+   "caption": {
+    "es": "Altozano, Morelia",
+    "en": "Altozano, Morelia"
+   }
+  }
+ ]
+}
