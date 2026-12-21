@@ -270,7 +270,9 @@ def build(output):
                 target.write_bytes(archive.extractfile(entry).read())
         # The fin icon is defined once (ios-app/gen-master-assets.py → cecil_api/marca):
         # tab/logo monogram and touch/manifest icon replace the design snapshot's.
-        for name, src in (('cecil-icon.png','touch-icon.png'),('cecil-monogram.png','monograma.png'),('cecil-monogram.svg','monograma.svg')):
+        # Assistant lockup (owner, 2026-12-21): one word "Cecilia", "Cecil" orange + "ia" black.
+        for name, src in (('cecil-icon.png','touch-icon.png'),('cecil-monogram.png','monograma.png'),('cecil-monogram.svg','monograma.svg'),
+                          ('cecil-assistant.webp','asistente.webp')):
             (source/'brand'/name).parent.mkdir(parents=True,exist_ok=True)
             (source/'brand'/name).write_bytes((ROOT/'cecil_api'/'marca'/src).read_bytes())
         spec=importlib.util.spec_from_file_location('cecil_brand',source/'scripts/staging_brand.py')
@@ -342,6 +344,11 @@ def build(output):
                     # the design snapshot and its brand step still say "Cecil IA".
                     text=re.sub(r'(?<![\w-])(?:Cecil IA|CecilIA|CeciliA|CECILia)(?![\w-])','Cecilia',text)
                     text=re.sub(r'(?<![\w-])CECIL IA(?![\w-])','CECILIA',text)
+                    if relative==Path('app-shell.js'):
+                        # The chat header shows the assistant lockup ("Cecil" orange + "ia" black).
+                        text,n=re.subn(r'<div class="bk-shk-name">Cecilia</div>',
+                            '<div class="bk-shk-name"><img class="cecil-assistant-logo" src="/cecil/brand/cecil-assistant.webp" alt="Cecilia"></div>',text)
+                        if n!=1:raise ValueError('Cecil app-shell.js lost the chat header name')
                     target.write_text(text)
                 else:target.write_bytes(path.read_bytes())
             brand.write_brand_artwork(source,output)
