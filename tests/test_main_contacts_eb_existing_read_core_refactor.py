@@ -16,19 +16,16 @@ class MainContactsEbExistingReadCoreRefactorTests(unittest.TestCase):
 
     def test_core_database_io_preserves_fail_soft_and_write_contracts(self):
         block = self.block
-        self.assertIn('existing = await get_rows(\n            "contactos",', block)
-        self.assertIn('"select": "id,telefono,email,nombre,empresa,notas,fuente,probabilidad,calle,mpio,cp,wa,etiquetas"', block)
-        self.assertIn('timeout=15', block)
-        self.assertIn('except httpx.HTTPStatusError:\n        existing = []', block)
-        self.assertIn('await patch_rows(\n                            "contactos",', block)
-        self.assertIn('{"id": f"eq.{existente[\'id\']}", **filtro_patch}', block)
+        self.assertIn('filas = await get_rows("contactos", {**filtro, "select": SELECT_EXISTENTES}, timeout=60)', block)
+        self.assertIn('SELECT_EXISTENTES_VIEJO = "id,telefono,email,nombre,empresa,notas,fuente,probabilidad,calle,mpio,cp,wa,etiquetas"', block)
+        self.assertIn('except httpx.HTTPStatusError:\n            filas = []', block)
+        self.assertIn('await _escribir(patch_rows, "contactos", {"id": f"eq.{existente[\'id\']}", **filtro_patch},', block)
         self.assertIn('accepted_statuses=(200, 204)', block)
         self.assertNotIn('rb = await client.patch(', block)
-        self.assertIn('await post_rows(\n                        "contactos",', block)
+        self.assertIn('await _escribir(post_rows, "contactos", fila=nuevo,', block)
         self.assertIn('accepted_statuses=(200, 201)', block)
         self.assertNotIn('ri = await client.post(', block)
         self.assertNotIn('/rest/v1/contactos', block)
-
 
 if __name__ == "__main__":
     unittest.main()

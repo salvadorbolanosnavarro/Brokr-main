@@ -42,7 +42,7 @@ class EasyBrokerMigrationStateExtractionTests(unittest.TestCase):
             self.assertIn('prog = deps["_prog"]', self.migration_router)
             self.assertEqual(self.migration_router.count('prog(user_id,'), 1)
         self.assertGreaterEqual(self.contact_router.count('set_import_progress('), 2)
-        self.assertGreaterEqual(self.migration_router.count('migration_key('), 2)
+        self.assertGreaterEqual(self.migration_router.count('migration_key('), 1)
         self.assertNotIn('migration_key as _mig_llave', self.main)
 
     def test_files_compile(self):

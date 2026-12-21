@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import asyncio
-import re
 import time
 import uuid as _uuid
 from datetime import datetime
@@ -10,8 +9,10 @@ import httpx
 from fastapi import APIRouter, HTTPException, Request
 
 from core.auth import get_user_id_from_token
+from core.catalogo_inmuebles import es_error_columna_faltante
 from core.contact_import import map_org_agents
-from core.telefonos import clave_telefono, normalize_phone_mx
+from core.eb_contactos import fila_nueva, mapear_contacto, parche_existente, resolver_agente
+from core.telefonos import clave_telefono
 from core.database import get_rows, patch_rows, post_rows
 from core.easybroker import EB_BASE, _EB_LOTE, _EB_PAUSA_LOTE, _eb_get_reintentos, eb_headers
 from core.easybroker_migration import set_import_progress
@@ -20,6 +21,117 @@ from routers.organizaciones import get_org_id_for_user
 
 
 router = APIRouter()
+
+SELECT_EXISTENTES = ("id,telefono,email,nombre,empresa,notas,fuente,probabilidad,calle,mpio,cp,wa,etiquetas,"
+                     "tipo,estatus,asignado_a,created_at,eb_id,eb_estatus")
+SELECT_EXISTENTES_VIEJO = "id,telefono,email,nombre,empresa,notas,fuente,probabilidad,calle,mpio,cp,wa,etiquetas"
+
+
+class IndiceContactos:
+    """Contactos ya en Cecil, por eb_id, teléfono (cualquier escritura) y correo.
+
+    1 a 1 con EasyBroker: un contacto de Cecil que ya representa a OTRO
+    contacto de EasyBroker (otro eb_id) no se reutiliza aunque comparta
+    teléfono o correo; esos duplicados los junta después el script de
+    limpieza, que conserva los eb_id fusionados."""
+
+    def __init__(self, filas: list[dict]):
+        self.por_eb: dict = {}
+        self.por_tel: dict = {}
+        self.por_mail: dict = {}
+        for c in filas:
+            self.agregar(c)
+
+    def agregar(self, c: dict) -> None:
+        if c.get("eb_id"):
+            self.por_eb[str(c["eb_id"])] = c
+        if c.get("telefono"):
+            self.por_tel.setdefault(clave_telefono(c["telefono"]), c)
+        if c.get("email"):
+            self.por_mail.setdefault(c["email"].strip().lower(), c)
+
+    def buscar(self, m: dict):
+        if m.get("eb_id") and m["eb_id"] in self.por_eb:
+            return self.por_eb[m["eb_id"]]
+        for cand in ((self.por_tel.get(clave_telefono(m["telefono"])) if m.get("telefono") else None),
+                     (self.por_mail.get(m["email"]) if m.get("email") else None)):
+            if cand and (not cand.get("eb_id") or not m.get("eb_id") or str(cand["eb_id"]) == m["eb_id"]):
+                return cand
+        return None
+
+
+async def leer_indice_contactos(org_id, user_id) -> IndiceContactos:
+    filtro = {"org_id": f"eq.{org_id}"} if org_id else {"user_id": f"eq.{user_id}"}
+    try:
+        filas = await get_rows("contactos", {**filtro, "select": SELECT_EXISTENTES}, timeout=60)
+    except httpx.HTTPStatusError:
+        # Base sin las columnas de la migración completa: lo de siempre.
+        try:
+            filas = await get_rows("contactos", {**filtro, "select": SELECT_EXISTENTES_VIEJO}, timeout=60)
+        except httpx.HTTPStatusError:
+            filas = []
+    return IndiceContactos(filas)
+
+
+COLUMNAS_MIGRACION = ("eb_id", "eb_estatus")
+
+
+async def _escribir(fn, *args, fila: dict, **kw):
+    """Escribe; si la base aún no tiene las columnas de la migración completa
+    reintenta sin ellas (el contacto se guarda igual)."""
+    try:
+        return await fn(*args, fila, **kw)
+    except httpx.HTTPStatusError as e:
+        if not es_error_columna_faltante(e.response.text):
+            raise
+        sin = {k: v for k, v in fila.items() if k not in COLUMNAS_MIGRACION}
+        if not sin or sin == fila:
+            raise
+        return await fn(*args, sin, **kw)
+
+
+async def guardar_contactos(detalles: list[dict], *, indice: IndiceContactos, org_id, user_id,
+                            mapa_agentes, generados: dict | None = None) -> dict:
+    """Guarda una tanda de contactos (detalle de EasyBroker). Idempotente.
+
+    ``generados``: {eb_id: generated_at} del paquete del conector, que la API
+    pública no trae."""
+    conteo = {"importados": 0, "actualizados": 0, "omitidos": 0, "errores": 0}
+    filtro_patch = {"org_id": f"eq.{org_id}"} if org_id else {"user_id": f"eq.{user_id}"}
+    for c in detalles:
+        if generados and str(c.get("id")) in generados and generados[str(c.get("id"))]:
+            c = {**c, "generated_at": generados[str(c.get("id"))]}
+        m = mapear_contacto(c)
+        if not m["nombre"] and not m["telefono"] and not m["email"]:
+            conteo["omitidos"] += 1
+            continue
+        now_iso = datetime.utcnow().isoformat()
+        agente = resolver_agente(c, mapa_agentes)
+        existente = indice.buscar(m)
+        if existente:
+            patch = parche_existente(existente, m, agente, now_iso)
+            if not patch:
+                conteo["omitidos"] += 1
+                continue
+            try:
+                await _escribir(patch_rows, "contactos", {"id": f"eq.{existente['id']}", **filtro_patch},
+                                fila=patch, timeout=20, accepted_statuses=(200, 204))
+                existente.update(patch)
+                indice.agregar(existente)
+                conteo["actualizados"] += 1
+            except httpx.HTTPStatusError:
+                conteo["errores"] += 1
+        else:
+            nuevo = fila_nueva(m, org_id=org_id, user_id=user_id, agente_uid=agente,
+                               ahora=now_iso, contacto_id=str(_uuid.uuid4()))
+            try:
+                await _escribir(post_rows, "contactos", fila=nuevo, prefer="return=minimal", timeout=20,
+                                accepted_statuses=(200, 201))
+                indice.agregar(nuevo)
+                conteo["importados"] += 1
+            except httpx.HTTPStatusError:
+                conteo["errores"] += 1
+    return conteo
 
 
 @router.post("/contactos/importar-eb")
@@ -34,84 +146,10 @@ async def importar_contactos_eb(request: Request):
         raise HTTPException(status_code=400, detail="No tienes una API Key de EasyBroker configurada. Ve a Configuración → Integraciones.")
 
     org_id_import = await get_org_id_for_user(user_id)
-    filtro_existentes = ({"org_id": f"eq.{org_id_import}"} if org_id_import
-                         else {"user_id": f"eq.{user_id}"})
-    try:
-        existing = await get_rows(
-            "contactos",
-            {**filtro_existentes,
-             "select": "id,telefono,email,nombre,empresa,notas,fuente,probabilidad,calle,mpio,cp,wa,etiquetas"},
-            timeout=15,
-        )
-    except httpx.HTTPStatusError:
-        existing = []
-    # Same phone in any spelling (+52, 521…, 10 digits) = same contact.
-    existing_by_tel = {clave_telefono(c["telefono"]): c for c in existing if c.get("telefono")}
-    existing_by_email = {c["email"]: c for c in existing if c.get("email")}
-
-    importados = 0
-    actualizados = 0
-    omitidos = 0
-    errores = 0
+    indice = await leer_indice_contactos(org_id_import, user_id)
     total_eb = 0
     page = 1
-
-    _PROB = {"low": "baja", "medium": "media", "high": "alta"}
-
-    def _tel_wa(c):
-        tel, wa = "", ""
-        for p in (c.get("phones") or []):
-            num = re.sub(r"[^+\d]", "", p.get("phone") or "")
-            if not num:
-                continue
-            t = (p.get("type") or "").lower()
-            if t == "whatsapp" and not wa:
-                wa = num
-            if not tel or t in ("mobile", "whatsapp"):
-                tel = num
-        return tel[:20], wa[:20]
-
-    def _first_email(c):
-        for e in (c.get("emails") or []):
-            if e.get("email"):
-                return e["email"].strip().lower()[:120]
-        return ""
-
     mapa_ag = await map_org_agents(org_id_import, user_id)
-
-    def _user_de_agente_eb(c):
-        ag = c.get("agent") or {}
-        em = (ag.get("email") or "").strip().lower()
-        if em and em in mapa_ag["por_email"]:
-            return mapa_ag["por_email"][em]
-        for llave in ("full_name", "name"):
-            nm = mapa_ag["_nrm"](ag.get(llave))
-            if nm and nm in mapa_ag["por_nombre"]:
-                return mapa_ag["por_nombre"][nm]
-        return None
-
-    def _mapear(c):
-        nombre = (c.get("full_name")
-                  or " ".join(x for x in [c.get("first_name"), c.get("last_name")] if x)
-                  or "").strip()[:120]
-        tel, wa = _tel_wa(c)
-        tel, wa = normalize_phone_mx(tel) if tel else tel, normalize_phone_mx(wa) if wa else wa
-        dirs = c.get("addresses") or []
-        dom = dirs[0] if dirs else {}
-        return {
-            "nombre": nombre,
-            "telefono": tel,
-            "wa": wa,
-            "email": _first_email(c),
-            "empresa": (c.get("company") or "")[:120],
-            "notas": (c.get("private_description") or "")[:2000],
-            "etiquetas": [t for t in (c.get("tags") or []) if t][:40],
-            "fuente": (c.get("source") or None),
-            "probabilidad": _PROB.get((c.get("probability") or "").lower()),
-            "calle": (dom.get("street") or "")[:160],
-            "mpio": (dom.get("city") or "")[:80],
-            "cp": (dom.get("postal_code") or "")[:12],
-        }
 
     eb_ids = []
     async with httpx.AsyncClient(timeout=20) as client:
@@ -170,79 +208,12 @@ async def importar_contactos_eb(request: Request):
             if lotes_fallidos_seguidos >= 4:
                 raise HTTPException(status_code=429, detail="EasyBroker está limitando las peticiones de tu cuenta (429 sostenido). Espera 10-15 minutos y vuelve a correr la migración: lo ya importado no se pierde ni se duplica.")
 
-    async with httpx.AsyncClient(timeout=20) as client:
-        for _idx_c, c in enumerate(detalles):
-            if _idx_c % 25 == 0:
-                set_import_progress(user_id, f"guardando contactos {_idx_c} de {len(detalles)}")
-            m = _mapear(c)
-            if not m["nombre"] and not m["telefono"] and not m["email"]:
-                omitidos += 1
-                continue
+    conteo = {"importados": 0, "actualizados": 0, "omitidos": 0, "errores": 0}
+    for i in range(0, len(detalles), 25):
+        set_import_progress(user_id, f"guardando contactos {i} de {len(detalles)}")
+        parcial = await guardar_contactos(detalles[i:i + 25], indice=indice, org_id=org_id_import,
+                                          user_id=user_id, mapa_agentes=mapa_ag)
+        for k, v in parcial.items():
+            conteo[k] += v
 
-            now_iso = datetime.utcnow().isoformat()
-            existente = existing_by_tel.get(clave_telefono(m["telefono"] or "") or None) or existing_by_email.get(m["email"])
-
-            if existente:
-                patch = {}
-                for campo in ("nombre", "telefono", "email", "wa", "empresa",
-                              "notas", "fuente", "probabilidad", "calle", "mpio", "cp"):
-                    if not existente.get(campo) and m.get(campo):
-                        patch[campo] = m[campo]
-                if m["etiquetas"]:
-                    prev = existente.get("etiquetas") or []
-                    union = list(dict.fromkeys([*prev, *m["etiquetas"]]))
-                    if union != prev:
-                        patch["etiquetas"] = union
-                if patch:
-                    patch["updated_at"] = now_iso
-                    filtro_patch = ({"org_id": f"eq.{org_id_import}"} if org_id_import
-                                    else {"user_id": f"eq.{user_id}"})
-                    try:
-                        await patch_rows(
-                            "contactos",
-                            {"id": f"eq.{existente['id']}", **filtro_patch},
-                            patch,
-                            timeout=20,
-                            accepted_statuses=(200, 204),
-                        )
-                        actualizados += 1
-                    except httpx.HTTPStatusError:
-                        errores += 1
-                else:
-                    omitidos += 1
-            else:
-                nuevo = {
-                    "id": str(_uuid.uuid4()),
-                    "user_id": _user_de_agente_eb(c) or user_id,
-                    "org_id": org_id_import,
-                    "tipo": "otro",
-                    "created_at": now_iso,
-                    "updated_at": now_iso,
-                    **m,
-                }
-                nuevo["nombre"] = m["nombre"] or "Sin nombre"
-                nuevo = {k: v for k, v in nuevo.items() if v not in ("", None, [])}
-                try:
-                    await post_rows(
-                        "contactos",
-                        nuevo,
-                        prefer="return=minimal",
-                        timeout=20,
-                        accepted_statuses=(200, 201),
-                    )
-                    importados += 1
-                    if m["telefono"]:
-                        existing_by_tel[clave_telefono(m["telefono"])] = nuevo
-                    if m["email"]:
-                        existing_by_email[m["email"]] = nuevo
-                except httpx.HTTPStatusError:
-                    errores += 1
-
-    return {
-        "ok": True,
-        "total": total_eb,
-        "importados": importados,
-        "actualizados": actualizados,
-        "omitidos": omitidos,
-        "errores": errores,
-    }
+    return {"ok": True, "total": total_eb, **conteo}
