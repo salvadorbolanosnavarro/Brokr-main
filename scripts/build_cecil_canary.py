@@ -14,6 +14,11 @@ import subprocess
 import tarfile
 import tempfile
 
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import cecil_design  # noqa: E402  Cecil's menu and small page changes
+
 ROOT = Path(__file__).resolve().parents[1]
 # Production polish on branch cecil/produccion-pulido (built on design
 # df49373 = 3776420 + ACM hidden, base 2a1f4f5): tokens, shared heading,
@@ -313,6 +318,8 @@ def build(output):
     allowed_changes.update({'whatsapp.py','routers/whatsapp_advisor_brain.py','routers/whatsapp_advisor_contrato.py',
         'routers/whatsapp_voz_respuesta.py','tests/test_whatsapp_advisor_contrato.py','scripts/build_cecil_canary.py',
         'routers/agente.py','app-shell.js','tests/test_agente_contrato.py'})
+    # Cecil-only changes over the snapshot (menu, Inicio, Mi sitio): used by this builder.
+    allowed_changes.add('scripts/cecil_design.py')
     changed=set(git('diff','--name-only',BASE_REF,'HEAD').decode().splitlines())
     # Backend-only API, MCP and Zapier app of Cecil (cecil_api/, zapier/cecil/,
     # their tests, SQL and the api.cecilapp.co Worker): never part of the artifact.
@@ -354,7 +361,7 @@ def build(output):
                 if path.name in {'demo-runtime.js','staging-auth-guard.js'}:continue
                 target=output/relative;target.parent.mkdir(parents=True,exist_ok=True)
                 if path.suffix in {'.html','.js','.css','.json','.svg'}:
-                    text=path.read_text()
+                    text=cecil_design.apply(relative.as_posix(), path.read_text())
                     if path.suffix in {'.html','.js','.json','.svg'} and relative.parts[0]!='brand':text=brand.brand_asset(str(relative),text)
                     if relative==Path('app-shell.js'):
                         # Exact mobile fix approved in PR220: size before focus,

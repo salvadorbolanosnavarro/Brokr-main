@@ -63,3 +63,9 @@ Plan:
 ## Módulos que Cecil toma directo de main (23/dic/2026)
 
 El diseño de Cecil es una foto fija (`DESIGN_REF`), pero `scripts/build_cecil_canary.py` toma de `main` en cada publicación los archivos de `MODULOS_PRODUCCION`: los seis `whatsapp-*.js` de la bandeja (estado de entrega, adjuntos y notas de voz, plantillas y flujos con archivo, asignar chats, seguimiento automático, IA propia) y `colegas-pendientes.js`. También el permiso `ver_whatsapp_equipo` de `equipo.html`. Cambiarlos en `main` los cambia en Broquer y en Cecil.
+
+## Menú y cambios propios de Cecil (23/dic/2026)
+
+`scripts/cecil_design.py` aplica sobre la foto fija lo que es solo de Cecil: el menú sin categorías (listas `MENU`, `CRM` y `MENU_MOVIL`, un solo lugar para cambiar el orden), las tarjetas de Inicio, Campañas y Video escondidos (sus páginas siguen abriendo por liga directa), Firma electrónica desde Contratos, Ficha técnica desde Inmuebles y Editor de imágenes, y Sitio web editable en el celular. También trae de `main` el aviso de suscripción al eliminar la cuenta, los links de WhatsApp sin doble 52, "Cambios que hizo la IA" en Contactos y los avisos de conexión de los números. Si el diseño cambia y algo ya no embona, la construcción se detiene.
+
+En la app de iOS, `contentInset` es `always`: con `automatic` las pantallas de alto casi igual al del teléfono brincaban sin parar. Solo llega con una versión nueva de la app.
