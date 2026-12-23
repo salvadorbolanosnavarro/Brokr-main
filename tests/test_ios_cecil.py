@@ -28,6 +28,9 @@ class IOSCecilIdentityTests(unittest.TestCase):
         self.assertEqual(cfg["appName"], "Cecil")
         self.assertEqual(cfg["ios"]["scheme"], "Cecil")
         self.assertEqual(cfg["webDir"], "www")
+        # "automatic" turns the safe-area margin on and off when a page is about as
+        # tall as the screen: Clientes, Estadísticas... jumped up and down forever.
+        self.assertEqual(cfg["ios"]["contentInset"], "always")
 
     def test_xcode_bundle_unchanged(self):
         pbx = (IOS / "ios" / "App" / "App.xcodeproj" / "project.pbxproj").read_text(encoding="utf-8")
