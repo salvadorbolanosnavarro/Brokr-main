@@ -4,7 +4,7 @@
   "webDir": "www",
   "ios": {
     "scheme": "Cecil",
-    "contentInset": "automatic",
+    "contentInset": "always",
     "limitsNavigationsToAppBoundDomains": false,
     "backgroundColor": "#FFFFFF"
   },

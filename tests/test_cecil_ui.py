@@ -56,6 +56,33 @@ class PilotTests(unittest.TestCase):
         self.assertEqual(page.count(LLEGADA_MARK),1)
         with self.assertRaises(ValueError):with_llegada('<html><header></header></html>',tag)
 
+    def check_owner_menu(self,output):
+        """Owner's menu (2026-12-23) and what production had and Cecil did not."""
+        read=lambda name:(output/name).read_text()
+        shell=read('app-shell.js')
+        self.assertIn("const MENU = ['whatsapp','opinion-valor','isr','impuestos','contratos','crm','cumplimiento','mi-sitio','image-cleaner','finanzas'];",shell)
+        self.assertIn("const MENU_CRM = ['props','contactos','clientes','buzon','buscador','estadisticas'];",shell)
+        self.assertNotIn('TOOL_GROUPS',shell)
+        self.assertNotIn('>Campañas</a>',shell)
+        for key in ('video','firmas','ficha-manual','facebook-ads'):
+            self.assertRegex(shell,r"\{ key:'"+key+r"',.*hidden:true")
+        cards=re.findall(r'data-tool="([^"]+)"',read('index.html'))
+        self.assertEqual(cards,['whatsapp.html','opinion-valor.html','isr.html','contratos.html','crm','cumplimiento.html','mi-sitio.html','image-cleaner.html','finanzas.html'])
+        cleaner=read('image-cleaner.html')
+        self.assertIn('onclick="useInFicha()"',cleaner)
+        self.assertNotIn('onclick="useInVideo()"',cleaner)
+        self.assertNotIn('onclick="useInFacebookAds()"',cleaner)
+        self.assertIn('href="firmas.html"',read('contratos.html'))
+        # Phones open the site's settings, not the public page.
+        self.assertIn("window.bkOpenMiSitio = function () { location.href = 'mi-sitio.html'; };",shell)
+        self.assertIn('id="pd-del-sub-aviso"',shell)
+        self.assertIn('err.detalle',shell)
+        self.assertIn('/usuario/eliminar-cuenta/suscripcion',read('guia-agente.html'))
+        for name in ('contactos.html','clientes.html','contactos-ficha.js','clientes-ficha.js'):
+            self.assertNotIn('wa.me/52',read(name),name)
+        self.assertIn('ctCargarCambiosIA(c.id);',read('contactos-ficha.js'))
+        self.assertIn('solo a Cecil</div>',read('whatsapp.html'))
+
     def test_pilot_state_machine_preserves_session(self):
         subprocess.run(['node','tests/check_cecil_pilot_state.cjs'],cwd=Path(__file__).resolve().parents[1],check=True,capture_output=True)
 
@@ -127,13 +154,35 @@ class PilotTests(unittest.TestCase):
             # Connecting WhatsApp in Cecil uses production's Meta configuration.
             prod_cfg=re.search(r"const WA_CONFIG_ID = '(\d+)';",(ROOT/'whatsapp.html').read_text(encoding='utf-8')).group(1)
             self.assertIn(f"const WA_CONFIG_ID = '{prod_cfg}';",(output/'whatsapp.html').read_text())
+            # Production modules the design lacks: shipped, branded and hooked.
+            from scripts.build_cecil_canary import MODULOS_PRODUCCION
+            for name in MODULOS_PRODUCCION:
+                self.assertNotIn('Broquer',(output/name).read_text(),name)
+            wa=(output/'whatsapp.html').read_text()
+            self.assertEqual(wa.count('<script src="whatsapp-estados.js"></script>'),1)
+            self.assertLess(wa.index('whatsapp-estados.js'),wa.index('const API_BASE'))
+            self.assertIn('const fallo = w2EstadoMsg(m);',wa)
+            for name in re.findall(r"src = '([\w-]+\.js)",(output/'whatsapp-estados.js').read_text()):
+                self.assertTrue((output/name).is_file(),name)
+            self.assertIn('src="colegas-pendientes.js"',(output/'propiedades.html').read_text())
+            self.assertIn("clave: 'ver_whatsapp_equipo'",(output/'equipo.html').read_text())
+            self.assertIn("d.tipo === 'colegas_pendientes'",(output/'capacitor-bridge.js').read_text())
             # "12 contactos" (not "12਌ontactos") and the WhatsApp search icon beside the text.
             prod_css=(output/'ui/cecil-production.css').read_text()
             self.assertIn("content:'\\00a0 contactos'",prod_css)
             self.assertIn("content:'\\00a0 clientes'",prod_css)
             self.assertNotIn("content:'\\00a0c",prod_css)
             self.assertIn('.w2-search[data-ui-search=true] svg{position:static',prod_css)
+            self.check_owner_menu(output)
             with self.assertRaises(ValueError):build(output)
+
+
+class CecilDesignTests(unittest.TestCase):
+    def test_design_change_stops_the_build(self):
+        from scripts import cecil_design
+        for name in ('app-shell.js','index.html','contactos-ficha.js','whatsapp.html','mi-sitio.html'):
+            with self.assertRaises(ValueError,msg=name):cecil_design.apply(name,'otro diseño')
+        self.assertEqual(cecil_design.apply('blog.html','igual'),'igual')
 
 
 class CecilLegalTests(unittest.TestCase):
