@@ -127,6 +127,19 @@ class PilotTests(unittest.TestCase):
             # Connecting WhatsApp in Cecil uses production's Meta configuration.
             prod_cfg=re.search(r"const WA_CONFIG_ID = '(\d+)';",(ROOT/'whatsapp.html').read_text(encoding='utf-8')).group(1)
             self.assertIn(f"const WA_CONFIG_ID = '{prod_cfg}';",(output/'whatsapp.html').read_text())
+            # Production modules the design lacks: shipped, branded and hooked.
+            from scripts.build_cecil_canary import MODULOS_PRODUCCION
+            for name in MODULOS_PRODUCCION:
+                self.assertNotIn('Broquer',(output/name).read_text(),name)
+            wa=(output/'whatsapp.html').read_text()
+            self.assertEqual(wa.count('<script src="whatsapp-estados.js"></script>'),1)
+            self.assertLess(wa.index('whatsapp-estados.js'),wa.index('const API_BASE'))
+            self.assertIn('const fallo = w2EstadoMsg(m);',wa)
+            for name in re.findall(r"src = '([\w-]+\.js)",(output/'whatsapp-estados.js').read_text()):
+                self.assertTrue((output/name).is_file(),name)
+            self.assertIn('src="colegas-pendientes.js"',(output/'propiedades.html').read_text())
+            self.assertIn("clave: 'ver_whatsapp_equipo'",(output/'equipo.html').read_text())
+            self.assertIn("d.tipo === 'colegas_pendientes'",(output/'capacitor-bridge.js').read_text())
             # "12 contactos" (not "12਌ontactos") and the WhatsApp search icon beside the text.
             prod_css=(output/'ui/cecil-production.css').read_text()
             self.assertIn("content:'\\00a0 contactos'",prod_css)

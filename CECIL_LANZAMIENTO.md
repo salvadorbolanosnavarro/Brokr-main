@@ -59,3 +59,7 @@ Plan:
 - `ios-app/sync-web.sh` debe empaquetar la construcción de Cecil (`scripts/build_cecil_canary.py`) en lugar de la raíz.
 - `appName`/`scheme` "Cecil", ícono de la aleta y pantalla de inicio; en App Store Connect: nombre, capturas y descripción.
 - Codemagic compila y sube; revisión de Apple 1–3 días.
+
+## Módulos que Cecil toma directo de main (23/dic/2026)
+
+El diseño de Cecil es una foto fija (`DESIGN_REF`), pero `scripts/build_cecil_canary.py` toma de `main` en cada publicación los archivos de `MODULOS_PRODUCCION`: los seis `whatsapp-*.js` de la bandeja (estado de entrega, adjuntos y notas de voz, plantillas y flujos con archivo, asignar chats, seguimiento automático, IA propia) y `colegas-pendientes.js`. También el permiso `ver_whatsapp_equipo` de `equipo.html`. Cambiarlos en `main` los cambia en Broquer y en Cecil.
