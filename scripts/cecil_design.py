@@ -176,7 +176,7 @@ def _home_design(text):
 CSS = """
 /* Menú sin categorías (scripts/cecil_design.py) */
 .bk-tools-menu__list{grid-template-columns:minmax(248px,1fr);gap:2px;padding:12px;max-height:calc(100dvh - var(--cp-header) - 16px);overflow:auto}
-html body .bk-tools-menu__list .cp-crm__btn{display:flex;align-items:center;justify-content:flex-start;gap:10px;width:100%;height:36px;min-height:36px;padding:7px 8px!important;border:0!important;border-radius:8px;background:none;box-shadow:none;color:inherit!important;font:inherit;font-weight:inherit!important;font-size:14px;text-align:left;cursor:pointer}
+html body .bk-tools-menu__list .cp-crm__btn{display:flex;align-items:center;justify-content:flex-start;gap:10px;width:100%;height:36px;min-height:36px;padding:7px 8px!important;border:0!important;border-radius:8px;background:none;box-shadow:none;color:var(--cp-ink)!important;font:inherit;font-weight:inherit!important;font-size:14px;text-align:left;cursor:pointer}
 .cp-crm__btn:hover{background:var(--cp-soft)}
 .cp-crm__btn svg{width:16px;height:16px;flex:none;color:var(--cp-muted)}
 .cp-crm__btn::after{content:'';width:6px;height:6px;margin:0 4px 0 auto;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-2px) rotate(45deg)}
