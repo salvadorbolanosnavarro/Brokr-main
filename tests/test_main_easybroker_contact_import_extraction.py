@@ -40,17 +40,19 @@ class EasyBrokerContactImportExtractionTests(unittest.TestCase):
         r = self.router
         self.assertIn('org_id_import = await get_org_id_for_user(user_id)', r)
         self.assertIn('mapa_ag = await map_org_agents(org_id_import, user_id)', r)
-        self.assertIn('existing_by_tel', r)
-        self.assertIn('existing_by_email', r)
-        self.assertIn('if not existente.get(campo) and m.get(campo):', r)
-        self.assertIn('union = list(dict.fromkeys([*prev, *m["etiquetas"]]))', r)
+        self.assertIn('indice = await leer_indice_contactos(org_id_import, user_id)', r)
+        self.assertIn('self.por_tel', r)
+        self.assertIn('self.por_mail', r)
+        mapeo = (ROOT / "core" / "eb_contactos.py").read_text(encoding="utf-8")
+        self.assertIn('if not existente.get(campo) and m.get(campo):', mapeo)
+        self.assertIn('union = list(dict.fromkeys([*prev, *m["etiquetas"]]))', mapeo)
         self.assertIn('accepted_statuses=(200, 204)', r)
         self.assertIn('accepted_statuses=(200, 201)', r)
         self.assertNotIn('/rest/v1/', r)
 
     def test_legacy_http_failure_semantics_are_preserved(self):
         r = self.router
-        self.assertIn('except httpx.HTTPStatusError:\n        existing = []', r)
+        self.assertIn('except httpx.HTTPStatusError:\n            filas = []', r)
         self.assertGreaterEqual(r.count('except httpx.HTTPStatusError:'), 3)
         self.assertIn('except Exception:\n            pass', r)
         self.assertIn('EasyBroker no respondió tras varios intentos', r)
