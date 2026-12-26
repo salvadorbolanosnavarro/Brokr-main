@@ -99,6 +99,31 @@ class RevisarOrgTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             self.correr(llave="")
 
+    def test_whatsapp_directo_usa_la_clave_de_manychat(self):
+        s = sol(source="WhatsApp directo", property_id=None,
+                message="Mensaje: Hola | Chat: https://app.manychat.com/fb1/chat/77")
+        self.assertEqual(R.referencia_de(s), "manychat-77")
+        self.assertEqual(R.referencia_de(sol()), "eb-9-EB-AA1111")
+
+    def test_arranca_una_sola_vez(self):
+        from fastapi import FastAPI
+        vueltas = []
+
+        async def ciclo(orgs, inicio):
+            vueltas.append(orgs)
+
+        async def correr():
+            app = FastAPI()
+            app.include_router(R.router)
+            async with app.router.lifespan_context(app):
+                await asyncio.sleep(0)
+
+        with mock.patch.object(R, "configuracion", lambda: (["o1"], DESDE)), mock.patch.object(R, "_ciclo", ciclo), \
+                mock.patch.object(R, "_tarea", None), \
+                mock.patch.object(R, "settings", mock.Mock(reminders_enabled=True)):
+            asyncio.run(correr())
+        self.assertEqual(vueltas, [["o1"]])
+
     def test_apagada_por_defecto(self):
         from core.config import Settings
         with mock.patch.dict("os.environ", {}, clear=True):
