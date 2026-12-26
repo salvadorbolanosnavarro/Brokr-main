@@ -82,6 +82,40 @@ def _require_response_status(
     )
 
 
+# Supabase (PostgREST) corta cada respuesta en "Max rows" (1000 por defecto)
+# aunque se pida un limit mayor, sin avisar. get_rows pagina por offset hasta
+# traer todo. Si en el proyecto se cambió Max rows, este valor debe ser igual.
+SUPABASE_PAGE_SIZE = 1000
+# Tope de seguridad para no ciclar sin fin si el servidor ignora el offset.
+_MAX_PAGINAS = 5000
+
+
+def _entero(valor: Any) -> Optional[int]:
+    try:
+        n = int(str(valor).strip())
+    except (TypeError, ValueError):
+        return None
+    return n if n >= 0 else None
+
+
+async def _get_page(
+    client: httpx.AsyncClient,
+    table: str,
+    params: Mapping[str, Any],
+    headers: Mapping[str, str],
+) -> list[dict[str, Any]]:
+    response = await client.get(
+        rest_url(table),
+        headers=dict(headers),
+        params=dict(params),
+    )
+    response.raise_for_status()
+    payload = response.json()
+    if not isinstance(payload, list):
+        raise RuntimeError(f"Unexpected Supabase response for table {table}")
+    return payload
+
+
 async def _get_rows(
     table: str,
     params: Mapping[str, Any],
@@ -89,17 +123,74 @@ async def _get_rows(
     headers: Mapping[str, str],
     timeout: httpx.Timeout | float,
 ) -> list[dict[str, Any]]:
+    """Lee filas paginando por offset hasta traer todas.
+
+    - Sin ``limit``: trae todas las filas que cumplan el filtro.
+    - Con ``limit``: trae hasta ese número (ya no se queda en 1000).
+    - ``offset`` del llamador se respeta como punto de partida.
+    - Una sola petición cuando el resultado cabe en una página, igual que antes.
+    - Si hace falta más de una página y no hay ``order``, se ordena por ``id``
+      para que las páginas no se encimen ni se salten filas; si la tabla no
+      tiene ``id`` se sigue sin orden.
+    """
+    page = SUPABASE_PAGE_SIZE
+    base = dict(params)
+    tope = _entero(base.pop("limit")) if "limit" in base else None
+    inicio = (_entero(base.pop("offset")) or 0) if "offset" in base else 0
+
+    async with httpx.AsyncClient(timeout=timeout) as client:
+        primera_pedida = page if tope is None else min(page, tope)
+        primera = await _get_page(
+            client, table, {**base, "limit": str(primera_pedida), **({"offset": str(inicio)} if inicio else {})}, headers)
+        if len(primera) < page or (tope is not None and tope <= page):
+            return primera
+
+        filas = primera
+        if "order" not in base:
+            # Rehacer desde el inicio con un orden estable.
+            try:
+                filas = await _get_page(
+                    client, table, {**base, "order": "id.asc", "limit": str(page),
+                                    **({"offset": str(inicio)} if inicio else {})}, headers)
+                base["order"] = "id.asc"
+            except httpx.HTTPStatusError as e:
+                if e.response.status_code != 400:
+                    raise
+                filas = primera
+        ultimo_lleno = len(filas) >= page
+        for _ in range(_MAX_PAGINAS):
+            if not ultimo_lleno or (tope is not None and len(filas) >= tope):
+                break
+            pedir = page if tope is None else min(page, tope - len(filas))
+            lote = await _get_page(
+                client, table, {**base, "limit": str(pedir), "offset": str(inicio + len(filas))}, headers)
+            filas.extend(lote)
+            ultimo_lleno = len(lote) >= pedir and len(lote) > 0
+    return filas if tope is None else filas[:tope]
+
+
+async def count_rows(
+    table: str,
+    params: Mapping[str, Any],
+    *,
+    timeout: httpx.Timeout | float = DEFAULT_TIMEOUT,
+) -> int:
+    """Cuenta filas exacto (Prefer: count=exact) sin traerlas."""
+    base = {k: v for k, v in dict(params).items() if k not in ("limit", "offset", "order")}
+    base.setdefault("select", "id")
     async with httpx.AsyncClient(timeout=timeout) as client:
         response = await client.get(
             rest_url(table),
-            headers=dict(headers),
-            params=dict(params),
+            headers={**service_headers(prefer="count=exact"), "Range-Unit": "items", "Range": "0-0"},
+            params=base,
         )
-    response.raise_for_status()
-    payload = response.json()
-    if not isinstance(payload, list):
-        raise RuntimeError(f"Unexpected Supabase response for table {table}")
-    return payload
+    if response.status_code not in (200, 206, 416):
+        response.raise_for_status()
+    rango = response.headers.get("Content-Range") or ""
+    total = rango.rsplit("/", 1)[-1] if "/" in rango else ""
+    if not total.isdigit():
+        raise RuntimeError(f"Supabase no devolvió el conteo de {table}")
+    return int(total)
 
 
 async def get_rows(

@@ -35,7 +35,7 @@ async def easybroker_import_stats(request: Request):
     try:
         propiedades_importadas = await get_rows(
             "propiedades",
-            {**filtro_org, "eb_public_id": "not.is.null", "select": "id,eb_public_id", "limit": "5000"},
+            {**filtro_org, "eb_public_id": "not.is.null", "select": "id,eb_public_id"},
             timeout=20,
         )
     except httpx.HTTPStatusError:
@@ -47,7 +47,7 @@ async def easybroker_import_stats(request: Request):
     try:
         existentes = await get_rows(
             "contactos",
-            {**filtro_org, "select": "id,telefono,email,es_potencial", "limit": "10000"},
+            {**filtro_org, "select": "id,telefono,email,es_potencial"},
             timeout=20,
         )
     except httpx.HTTPStatusError:
@@ -56,7 +56,7 @@ async def easybroker_import_stats(request: Request):
     try:
         vinculos_existentes = await get_rows(
             "contactos_propiedades",
-            {"select": "contacto_id,propiedad_id", "relacion": "eq.interes", "limit": "20000"},
+            {"select": "contacto_id,propiedad_id", "relacion": "eq.interes"},
             timeout=20,
         )
     except httpx.HTTPStatusError:

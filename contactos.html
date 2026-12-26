@@ -1611,11 +1611,10 @@ async function migracionCompleta() {
     puestas[clave] = true;
     el.sumEl.innerHTML += '<div>' + html + '</div>';
   };
-  const MENSAJES = {
-    1: 'Paso 1 de 3 — Importando tus propiedades con su código de EasyBroker. Puede tardar varios minutos si tienes muchas.',
-    2: 'Paso 2 de 3 — Importando tus contactos con teléfonos, correos, etiquetas, fuente y notas.',
-    3: 'Paso 3 de 3 — Reconstruyendo el historial de leads y ligándolo a cada propiedad por su código.'
-  };
+  const MENSAJES = ['', 'propiedades (publicadas, no publicadas, reservadas, vendidas, rentadas y suspendidas)',
+    'contactos con etapa, agente y fecha de alta', 'tareas pendientes y completadas',
+    'historial: notas, llamadas y cambios de estatus', 'operaciones como cierres con comisiones',
+    'intereses con estatus y comentario', 'conversaciones del buzón', 'listas', 'reporte EasyBroker vs Cecil'];
 
   let p = 4;
   const tick = setInterval(() => { p = Math.min(96, p + 0.6); el.fillEl.style.width = p + '%'; }, 900);
@@ -1660,7 +1659,7 @@ async function migracionCompleta() {
       if (!est.existe) { el.msgEl.textContent = 'Arrancando la migración en el servidor.'; continue; }
 
       if (!est.terminado) {
-        el.msgEl.textContent = (MENSAJES[est.paso] || 'Migrando.')
+        el.msgEl.textContent = (MENSAJES[est.paso] ? 'Paso ' + est.paso + ' de 9 — ' + MENSAJES[est.paso] + '.' : 'Migrando.')
           + (est.detalle ? ' (' + est.detalle + ')' : '');
       }
       const d1 = est.propiedades, d2 = est.contactos, d3 = est.historial;
@@ -1674,6 +1673,10 @@ async function migracionCompleta() {
       }
       if (d3) {
         linea('h', 'Historial: <b>' + (d3.creados || 0) + '</b> leads nuevos, <b>' + ((d3.ya_estaban || 0) + (d3.marcados || 0)) + '</b> ya estaban, <b>' + (d3.vinculos || 0) + '</b> intereses ligados a propiedades.');
+      }
+      if (est.reporte) {
+        const dif = (est.reporte.diferencias || []).length;
+        linea('r', est.reporte.cuadra ? 'Reporte: <b>cuadra 1 a 1</b>.' : 'Reporte: <b>' + dif + '</b> diferencia(s).');
       }
       if (est.terminado) break;
     }

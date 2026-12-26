@@ -11,9 +11,8 @@ from fastapi import APIRouter, HTTPException, Request
 from core.auth import get_user_id_from_token
 from core.catalogo_inmuebles import es_error_columna_faltante
 from core.contact_import import map_org_agents
-from core.easybroker_mapping import eb_extras, quitar_columnas_extendidas
+from core.easybroker_mapping import aplicar_estatus_eb, eb_extras, quitar_columnas_extendidas
 from core.easybroker_migration import MIGRACIONES, PROGRESO_IMPORT, migration_key
-from core.legacy_main_config import legacy_main_settings
 from routers.organizaciones import get_org_id_for_user
 
 
@@ -22,6 +21,8 @@ router = APIRouter()
 # Columnas que la Fase 9 llena desde EasyBroker (existen desde antes en
 # propiedades; si una base vieja no las tiene, el guardado reintenta sin ellas).
 EB_COLUMNAS_FASE9 = ("clave_interna", "codigo_llave", "etiquetas", "asignado_a")
+# Columnas de la migración completa (migracion-easybroker-completa.sql).
+EB_COLUMNAS_MIGRACION = ("eb_estatus",)
 
 
 def fusionar_fase9(inmueble: dict, prev: dict, extras: dict, agente_uid) -> None:
@@ -42,20 +43,44 @@ def fusionar_fase9(inmueble: dict, prev: dict, extras: dict, agente_uid) -> None
             inmueble["notas"] = (actuales + "\n\n" if actuales else "") + "Descripción privada (EasyBroker):\n" + nota
 
 
-async def ligar_propietarios(org_id: str, user_id: str, por_pid: dict, get_rows_dep) -> tuple:
+def lotes_por_llaves(filas: list[dict], tam: int) -> list[list[dict]]:
+    """Parte en lotes que PostgREST acepte: exige que todos los objetos de un
+    insert masivo traigan las mismas llaves (PGRST102). «notas» sólo existe
+    cuando EasyBroker trae descripción privada, así que un inmueble sin ella
+    tiraba el lote entero. Se agrupa por juego de llaves en vez de rellenar
+    con None: los existentes se leen por user_id pero el upsert resuelve por
+    org_id, y un None borraría las notas que otro usuario ya trabajó."""
+    grupos: dict[tuple, list[dict]] = {}
+    for f in filas:
+        grupos.setdefault(tuple(sorted(f)), []).append(f)
+    return [g[i:i + tam] for g in grupos.values() for i in range(0, len(g), tam)]
+
+
+async def indice_contactos_org(org_id: str, get_rows_dep) -> dict:
+    """Índice teléfono (10 dígitos) / correo → id de TODOS los contactos de la
+    organización (get_rows pagina; ya no se corta en 5000)."""
+    contactos = await get_rows_dep("contactos", {"org_id": f"eq.{org_id}", "select": "id,telefono,email"}, timeout=60)
+    return {"por_tel": {c["telefono"][-10:]: c["id"] for c in contactos if c.get("telefono")},
+            "por_mail": {c["email"].lower(): c["id"] for c in contactos if c.get("email")}}
+
+
+async def ligar_propietarios(org_id: str, user_id: str, por_pid: dict, get_rows_dep, indice: dict | None = None) -> tuple:
     """Crea (o reutiliza) el contacto del propietario y lo liga al inmueble
-    con relación «propietario». Idempotente: no duplica contactos ni ligas."""
+    con relación «propietario». Idempotente: no duplica contactos ni ligas.
+    ``indice`` (de indice_contactos_org) evita releer todos los contactos en
+    cada página de la migración persistente; se actualiza en sitio."""
     from core.database import post_rows
     ligados, errores = 0, []
     try:
         props = await get_rows_dep("propiedades", {"org_id": f"eq.{org_id}", "eb_public_id": f"in.({','.join(por_pid)})",
                                                    "select": "id,eb_public_id"}, timeout=20)
-        contactos = await get_rows_dep("contactos", {"org_id": f"eq.{org_id}", "select": "id,telefono,email", "limit": "5000"}, timeout=20)
+        if indice is None:
+            indice = await indice_contactos_org(org_id, get_rows_dep)
     except Exception as e:
         return 0, [{"id": "propietarios", "error": f"No se pudieron ligar propietarios: {str(e)[:150]}"}]
     id_por_eb = {p["eb_public_id"]: p["id"] for p in props}
-    por_tel = {c["telefono"][-10:]: c["id"] for c in contactos if c.get("telefono")}
-    por_mail = {c["email"].lower(): c["id"] for c in contactos if c.get("email")}
+    por_tel = indice["por_tel"]
+    por_mail = indice["por_mail"]
     for pid, d in por_pid.items():
         prop_id = id_por_eb.get(pid)
         if not prop_id:
@@ -82,82 +107,151 @@ async def ligar_propietarios(org_id: str, user_id: str, por_pid: dict, get_rows_
     return ligados, errores
 
 
-async def _job_migracion_eb(llave: str, auth_header: str):
-    est = MIGRACIONES[llave]
-    base = f"http://127.0.0.1:{legacy_main_settings.port}"
-    pasos = [
-        ("propiedades", "/easybroker/import-all", {"fotos_diferidas": True}),
-        ("contactos", "/contactos/importar-eb", None),
-        ("historial", "/easybroker/import-stats", None),
-    ]
-    try:
-        async with httpx.AsyncClient(timeout=1800) as client:
-            for idx, (nombre, ruta, body) in enumerate(pasos, start=1):
-                est["paso"] = idx
-                r = await client.post(
-                    base + ruta,
-                    headers={"Authorization": auth_header,
-                             "Content-Type": "application/json"},
-                    json=body if body is not None else {},
-                )
-                try:
-                    d = r.json()
-                except Exception:
-                    d = {}
-                if r.status_code != 200:
-                    est["error"] = (d.get("detail")
-                                    or f"Error {r.status_code} al importar {nombre}")
-                    est["terminado"] = True
-                    return
-                est[nombre] = d
-        est["terminado"] = True
-    except Exception as e:
-        est["error"] = f"El trabajo se interrumpió: {str(e)[:150]}"
-        est["terminado"] = True
+def _resumen_compat(pasos: dict) -> dict:
+    """La pantalla de avance de contactos.html lee propiedades / contactos /
+    historial con los campos del migrador viejo de 3 pasos."""
+    c = lambda n: (pasos.get(n) or {}).get("conteos") or {}
+    hecho = lambda n: (pasos.get(n) or {}).get("estado") == "terminado"
+    prop, cont = c("propiedades"), c("contactos")
+    hist, inter = c("historial"), c("intereses")
+    return {
+        "propiedades": ({**prop, "importadas": prop.get("guardadas", 0), "actualizadas": 0}
+                        if hecho("propiedades") else None),
+        "contactos": cont if hecho("contactos") else None,
+        "historial": ({"creados": hist.get("guardados", 0), "ya_estaban": 0, "marcados": 0,
+                       "vinculos": inter.get("guardados", 0)} if hecho("intereses") else None),
+    }
 
 
 @router.post("/easybroker/migracion/iniciar")
 async def migracion_eb_iniciar(request: Request):
+    """Inicia (o reanuda) la migración completa como trabajo persistente.
+    Idempotente: si ya va en curso no arranca una segunda."""
+    from core.eb_migracion_job import Db, Estado, DUENO_PROCESO, NOMBRES_PASOS, lanzar
     user_id = await get_user_id_from_token(request)
     if not user_id:
         raise HTTPException(status_code=401, detail="Tu sesión expiró. Vuelve a iniciar sesión.")
     org_id = await get_org_id_for_user(user_id)
-    llave = migration_key(org_id, user_id)
-
-    previa = MIGRACIONES.get(llave)
-    if previa and not previa.get("terminado") \
-       and time.time() - previa.get("inicio", 0) < 1800:
+    if not org_id:
+        raise HTTPException(status_code=403, detail="Tu cuenta no está configurada. Contacta a soporte.")
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    repetir = tuple(p for p in ((body or {}).get("repetir") or []) if p in NOMBRES_PASOS)
+    db = Db()
+    try:
+        previa = await db.get("eb_migracion", {"org_id": f"eq.{org_id}", "select": "estado,lease_hasta"})
+    except httpx.HTTPStatusError:
+        raise HTTPException(status_code=503, detail="Falta correr migracion-easybroker-completa.sql en Supabase.")
+    if previa and previa[0].get("estado") == "en_curso" and not repetir:
+        lanzar(org_id, user_id)  # si murió el proceso que la llevaba, éste la toma al vencer el lease
         return {"ok": True, "en_curso": True}
-
-    auth_header = request.headers.get("Authorization") or ""
-    MIGRACIONES[llave] = {
-        "paso": 1, "terminado": False, "error": None,
-        "propiedades": None, "contactos": None, "historial": None,
-        "inicio": time.time(),
-    }
-    asyncio.create_task(_job_migracion_eb(llave, auth_header))
+    await Estado(db, org_id, DUENO_PROCESO).crear_o_reanudar(user_id, reiniciar_pasos=repetir)
+    lanzar(org_id, user_id)
+    MIGRACIONES[migration_key(org_id, user_id)] = {"inicio": time.time()}
     return {"ok": True, "en_curso": False}
 
 
 @router.get("/easybroker/migracion/estado")
 async def migracion_eb_estado(request: Request):
+    from core.eb_migracion_job import Db, NOMBRES_PASOS
     user_id = await get_user_id_from_token(request)
     if not user_id:
         raise HTTPException(status_code=401, detail="Tu sesión expiró. Vuelve a iniciar sesión.")
     org_id = await get_org_id_for_user(user_id)
-    est = MIGRACIONES.get(migration_key(org_id, user_id))
-    if not est:
+    db = Db()
+    try:
+        mig = await db.get("eb_migracion", {"org_id": f"eq.{org_id}", "select": "*"}) if org_id else []
+        pasos_l = await db.get("eb_migracion_pasos", {"org_id": f"eq.{org_id}", "select": "*", "order": "orden.asc"}) if mig else []
+    except httpx.HTTPStatusError:
+        mig, pasos_l = [], []
+    if not mig:
         return {"ok": True, "existe": False}
+    m = mig[0]
+    pasos = {p["paso"]: p for p in pasos_l}
+    actual = next((i for i, n in enumerate(NOMBRES_PASOS, start=1)
+                   if (pasos.get(n) or {}).get("estado") != "terminado"), len(NOMBRES_PASOS))
+    terminado = m["estado"] in ("terminada", "error", "pausada")
     return {
         "ok": True, "existe": True,
         "detalle": PROGRESO_IMPORT.get(user_id),
-        "paso": est["paso"],
-        "terminado": est["terminado"],
-        "error": est["error"],
-        "propiedades": est["propiedades"],
-        "contactos": est["contactos"],
-        "historial": est["historial"],
+        "estado": m["estado"],
+        "paso": actual, "total_pasos": len(NOMBRES_PASOS),
+        "paso_nombre": NOMBRES_PASOS[actual - 1],
+        "terminado": terminado,
+        "error": m.get("error"),
+        "pasos": [{"paso": p["paso"], "estado": p["estado"], "paginas": p.get("paginas"),
+                   "conteos": p.get("conteos"), "error": p.get("error")} for p in pasos_l],
+        "reporte": m.get("reporte"),
+        **_resumen_compat(pasos),
     }
+
+
+@router.post("/easybroker/migracion/paquete")
+async def migracion_eb_paquete(request: Request):
+    """Carga al paquete lo que la API pública no expone (viene del conector
+    de EasyBroker). Idempotente por (entidad, eb_id).
+
+    Body: {"entidad": "tarea", "registros": [...],
+           "manifiesto": {"total": 86717, "pending": 120, "completed": 86597}}"""
+    from core.eb_migracion_job import Db, ENTIDADES_PAQUETE, eb_id_interes
+    from routers.organizaciones import exigir_gestion_integraciones
+    user_id = await exigir_gestion_integraciones(request)
+    org_id = await get_org_id_for_user(user_id)
+    body = await request.json()
+    entidad = (body or {}).get("entidad")
+    if entidad not in ENTIDADES_PAQUETE:
+        raise HTTPException(status_code=400, detail=f"entidad debe ser una de: {', '.join(ENTIDADES_PAQUETE)}")
+    registros = (body or {}).get("registros") or []
+    if not isinstance(registros, list) or len(registros) > 1000:
+        raise HTTPException(status_code=400, detail="registros: lista de hasta 1000 por llamada.")
+    filas = []
+    for r in registros:
+        if not isinstance(r, dict):
+            continue
+        eb_id = eb_id_interes(r) if entidad == "interes" else r.get("id")
+        if eb_id in (None, "", "None:None"):
+            continue
+        filas.append({"org_id": org_id, "entidad": entidad, "eb_id": str(eb_id), "payload": r})
+    db = Db()
+    for i in range(0, len(filas), 200):
+        await db.upsert("eb_paquete", filas[i:i + 200], conflict="org_id,entidad,eb_id",
+                        prefer="resolution=merge-duplicates,return=minimal", timeout=60)
+    man = (body or {}).get("manifiesto") or {}
+    if isinstance(man, dict) and man:
+        await db.upsert("eb_paquete_manifiesto",
+                        [{"org_id": org_id, "entidad": entidad, "clave": str(k)[:60], "total": int(v)}
+                         for k, v in man.items() if str(v).isdigit()],
+                        conflict="org_id,entidad,clave", prefer="resolution=merge-duplicates,return=minimal")
+    return {"ok": True, "guardados": len(filas), "descartados": len(registros) - len(filas)}
+
+
+@router.get("/easybroker/migracion/reporte")
+async def migracion_eb_reporte(request: Request):
+    """Rehace y regresa el reporte de conteos EasyBroker vs Cecil."""
+    from core.eb_migracion_job import ErrorFatal, contexto_para
+    from core.eb_migracion_reporte import a_texto, generar_reporte
+    user_id = await get_user_id_from_token(request)
+    if not user_id:
+        raise HTTPException(status_code=401, detail="Tu sesión expiró. Vuelve a iniciar sesión.")
+    org_id = await get_org_id_for_user(user_id)
+    try:
+        ctx = await contexto_para(org_id, user_id)
+    except ErrorFatal as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    rep = await generar_reporte(ctx)
+    return {"ok": True, **rep, "texto": a_texto(rep)}
+
+
+@router.on_event("startup")
+async def _reanudar_migraciones_eb():
+    """Tras un redeploy: retoma las migraciones que iban en curso."""
+    from core.config import settings
+    if settings.sin_trabajos_fondo:
+        return
+    from core.eb_migracion_job import reanudar_pendientes
+    asyncio.get_event_loop().create_task(reanudar_pendientes())
 
 
 def create_import_all_router(get_context: Callable[[], dict[str, Any]]) -> APIRouter:
@@ -272,7 +366,6 @@ def create_import_all_router(get_context: Callable[[], dict[str, Any]]) -> APIRo
             for eb_status in statuses_elegidos:
                 if limite_alcanzado:
                     break
-                brokr_status = eb_status_map[eb_status]
                 pagina = 1
                 while pagina <= 400:
                     r = await eb_get_reintentos(
@@ -303,7 +396,7 @@ def create_import_all_router(get_context: Callable[[], dict[str, Any]]) -> APIRo
                         if pid in estatus_por_pid:
                             descartadas_estatus += 1
                             continue
-                        estatus_por_pid[pid] = brokr_status
+                        estatus_por_pid[pid] = eb_status
                         conteo_por_estatus[eb_status] = conteo_por_estatus.get(eb_status, 0) + 1
                         ids_published.append(pid)
                     if limite_alcanzado:
@@ -357,9 +450,7 @@ def create_import_all_router(get_context: Callable[[], dict[str, Any]]) -> APIRo
                 prop_full = rd.json()
                 inmueble = eb_to_brokr(prop_full, user_id)
                 inmueble["org_id"] = org_id_import
-                eb_estatus = estatus_por_pid.get(pid)
-                if eb_estatus:
-                    inmueble["estatus"] = eb_estatus
+                aplicar_estatus_eb(inmueble, estatus_por_pid.get(pid))
                 prev = existentes_por_eb_id.get(pid)
                 if prev:
                     if prev.get("notas"):
@@ -399,10 +490,10 @@ def create_import_all_router(get_context: Callable[[], dict[str, Any]]) -> APIRo
 
         upserted = 0
         upsert_batch = 50
+        lotes = lotes_por_llaves(inmuebles_listos, upsert_batch)
         async with httpx_dep.AsyncClient(timeout=60) as client:
             _ = client  # Preserve legacy client lifetime although Core owns the upsert call.
-            for i in range(0, len(inmuebles_listos), upsert_batch):
-                chunk = inmuebles_listos[i:i+upsert_batch]
+            for n_lote, chunk in enumerate(lotes):
                 ultimo_fallo = "sin respuesta"
                 guardado = False
                 for intento in range(3):
@@ -424,15 +515,21 @@ def create_import_all_router(get_context: Callable[[], dict[str, Any]]) -> APIRo
                         # esta base: se reintenta con sólo las columnas de siempre
                         # en vez de perder el lote completo.
                         if es_error_columna_faltante(e.response.text):
-                            chunk = [{k: v for k, v in quitar_columnas_extendidas(r).items() if k not in EB_COLUMNAS_FASE9}
+                            chunk = [{k: v for k, v in quitar_columnas_extendidas(r).items()
+                                      if k not in EB_COLUMNAS_FASE9 and k not in EB_COLUMNAS_MIGRACION}
                                      for r in chunk]
                             continue
+                        # Llaves disparejas: reintentar el mismo cuerpo da lo
+                        # mismo tres veces. Se reporta de una.
+                        if "PGRST102" in e.response.text:
+                            ultimo_fallo += " (lote con llaves disparejas: no se reintenta)"
+                            break
                     except Exception as e:
                         ultimo_fallo = str(e)[:200]
                     await asyncio_dep.sleep(1.5 * (2 ** intento))
                 if not guardado:
                     errores.append({
-                        "id": f"lote_{i // upsert_batch}",
+                        "id": f"lote_{n_lote}",
                         "error": ultimo_fallo
                     })
 

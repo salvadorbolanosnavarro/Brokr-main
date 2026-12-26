@@ -61,7 +61,15 @@ class MainPropertyBulkUpsertCoreRefactorTests(unittest.TestCase):
         self.assertIn("except Exception as e:", block)
         self.assertIn("ultimo_fallo = str(e)[:200]", block)
         self.assertIn("if not guardado:", block)
-        self.assertIn('"id": f"lote_{i // ', block)
+        if self.legacy_owned:
+            self.assertIn('"id": f"lote_{i // ', block)
+        else:
+            # Los lotes ya no salen de rebanar por índice: se agrupan por juego
+            # de llaves para no toparse con PGRST102. El error sigue diciendo
+            # cuál lote fue.
+            self.assertIn('"id": f"lote_{n_lote}"', block)
+            self.assertIn("lotes_por_llaves(inmuebles_listos, upsert_batch)", block)
+            self.assertNotIn("for i in range(0, len(inmuebles_listos)", block)
 
 
 if __name__ == "__main__":
