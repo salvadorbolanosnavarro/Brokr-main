@@ -318,6 +318,9 @@ def build(output):
     allowed_changes.update({'whatsapp.py','routers/whatsapp_advisor_brain.py','routers/whatsapp_advisor_contrato.py',
         'routers/whatsapp_voz_respuesta.py','tests/test_whatsapp_advisor_contrato.py','scripts/build_cecil_canary.py',
         'routers/agente.py','app-shell.js','tests/test_agente_contrato.py'})
+    # Hourly EasyBroker check for the Buzón (owner, 2026-12-26): backend only,
+    # never part of the Cecil artifact.
+    allowed_changes.update({'routers/buzon_easybroker.py','tests/test_buzon_easybroker.py','main.py','core/config.py'})
     # Cecil-only changes over the snapshot (menu, Inicio, Mi sitio): used by this builder.
     allowed_changes.add('scripts/cecil_design.py')
     changed=set(git('diff','--name-only',BASE_REF,'HEAD').decode().splitlines())
