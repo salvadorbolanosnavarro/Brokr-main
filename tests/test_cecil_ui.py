@@ -26,9 +26,10 @@ class PilotTests(unittest.TestCase):
         self.app=FastAPI();self.app.include_router(pilot.router)
         self.client=TestClient(self.app)
 
-    def state(self,enabled=False,ids='',user='owner',todos=False,mudanza=False):
+    def state(self,enabled=False,ids='',user='owner',todos=False,mudanza=False,equipo=False):
         cfg=SimpleNamespace(cecil_ui_enabled=enabled,cecil_ui_user_ids=ids,cecil_ui_todos=todos,cecil_mudanza=mudanza)
-        with patch.object(pilot,'settings',cfg),patch.object(pilot,'require_user_id',AsyncMock(return_value=user)):
+        with patch.object(pilot,'settings',cfg),patch.object(pilot,'require_user_id',AsyncMock(return_value=user)),\
+             patch.object(pilot,'es_equipo_de',AsyncMock(side_effect=equipo if isinstance(equipo,Exception) else None,return_value=equipo)):
             return self.client.get('/ui/cecil')
 
     def test_launch_flags_default_off_and_need_master_switch(self):
@@ -46,6 +47,16 @@ class PilotTests(unittest.TestCase):
         self.assertTrue(self.state(True,'owner',mudanza=True).json()['mudanza'])
         self.assertFalse(self.state(True,'owner',user='otra',mudanza=True).json()['mudanza'])
         self.assertTrue(self.state(True,'',user='otra',todos=True,mudanza=True).json()['mudanza'])
+
+    def test_team_of_a_listed_owner_gets_cecil_too(self):
+        r=self.state(True,'owner',user='agente',mudanza=True,equipo=True).json()
+        self.assertEqual(r,{'enabled':True,'user_id':'agente','mudanza':True})
+        self.assertFalse(self.state(False,'owner',user='agente',equipo=True).json()['enabled'])
+
+    def test_team_lookup_failure_is_unknown_never_revoked(self):
+        r=self.state(True,'owner',user='agente',equipo=RuntimeError('db'))
+        self.assertEqual(r.status_code,503);self.assertNotIn('enabled',r.json())
+        self.assertTrue(self.state(True,'owner',equipo=RuntimeError('db')).json()['enabled'])
 
     def test_session_handoff_is_inlined_first_in_every_cecil_page(self):
         from scripts.build_cecil_canary import with_llegada, llegada_script, LLEGADA_MARK

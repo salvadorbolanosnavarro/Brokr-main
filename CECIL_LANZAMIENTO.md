@@ -9,7 +9,7 @@ Tres interruptores en Railway, **todos apagados por defecto**:
 | Variable | Qué hace |
 |---|---|
 | `CECIL_UI_ENABLED` | Interruptor general (ya existía). Sin él, nada de lo demás funciona. |
-| `CECIL_UI_TODOS` | Cecil para **todas** las cuentas, no solo las de `CECIL_UI_USER_IDS`. |
+| `CECIL_UI_TODOS` | Cecil para **todas** las cuentas, no solo las de `CECIL_UI_USER_IDS` y su equipo (los miembros activos de las empresas de esas cuentas, que entran solos). |
 | `CECIL_MUDANZA` | Cada cuenta elegible que abre broquer.app pasa sola a la misma página en cecilapp.co, **con su sesión**. |
 
 Mudanza (`ui/cecil-rollout.js` → `ui/cecil-llegada.js`):
