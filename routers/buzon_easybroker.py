@@ -51,12 +51,26 @@ def _momento(solicitud: dict) -> Optional[datetime]:
     return _fecha(solicitud.get("happened_at") or solicitud.get("created_at"))
 
 
+_CHAT = re.compile(r"app\.manychat\.com/\S+?/chat/(\d+)")
+
+
+def _chat_directo(s: dict) -> Optional[str]:
+    """Id de ManyChat de un "WhatsApp directo": sus flujos registran a la persona
+    con canal zapier y referencia manychat-<id>; aquí se usa la misma clave."""
+    if (s.get("source") or "").strip() != "WhatsApp directo":
+        return None
+    m = _CHAT.search(s.get("message") or "")
+    return m.group(1) if m else None
+
+
 def canal_de(fuente: str) -> str:
     return "portal" if _PORTALES.search(fuente or "") else "easybroker"
 
 
 def referencia_de(s: dict) -> str:
     """Misma forma que usa el flujo de Zapier: una persona por inmueble."""
+    if _chat_directo(s):
+        return f"manychat-{_chat_directo(s)}"
     if s.get("contact_id"):
         return f"eb-{s['contact_id']}-{s.get('property_id') or 'sin-inmueble'}"
     return f"eb-solicitud-{s.get('id')}"
@@ -157,7 +171,7 @@ async def revisar_org(org_id: str, inicio: datetime, ahora: Optional[datetime] =
             filas = await get_rows("propiedades", {"eb_public_id": f"eq.{prop}", "org_id": f"eq.{org_id}",
                                                    "select": "id", "limit": "1"}) if prop else []
             await B.registrar_lead(
-                org_id=org_id, user_id=duenos[0]["user_id"], canal=canal_de(fuente),
+                org_id=org_id, user_id=duenos[0]["user_id"], canal="zapier" if _chat_directo(s) else canal_de(fuente),
                 nombre=(s.get("name") or "").strip(), telefono=(s.get("phone") or "").strip(),
                 email=(s.get("email") or "").strip(), mensaje=(s.get("message") or "").strip(),
                 fuente=fuente or "EasyBroker", propiedad_id=filas[0]["id"] if filas else None,
@@ -192,6 +206,8 @@ _tarea: Optional[asyncio.Task] = None
 @router.on_event("startup")
 async def _iniciar_revision() -> None:
     global _tarea
+    if _tarea:   # FastAPI ejecuta dos veces el arranque de cada router
+        return
     orgs, inicio = configuracion()
     if not orgs or not settings.reminders_enabled:   # sólo en UNA instancia, como las alertas
         return
