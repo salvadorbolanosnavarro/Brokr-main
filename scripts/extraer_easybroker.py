@@ -37,6 +37,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import httpx  # noqa: E402
 
+from core.eb_arranque import Arranque, CupoAgotado, ESTATUS_ARRANQUE  # noqa: E402
 from core.eb_extractor import Almacen, Extractor  # noqa: E402
 from core.eb_mcp_cliente import (ClienteMCP, Credenciales, ErrorConector, REDIRECT,  # noqa: E402
                                  canjear, codigo_de, url_autorizacion)
@@ -114,6 +115,39 @@ async def extraer(al: Almacen, entidades: list[str], desde: date, hasta: date, p
     estado(al)
 
 
+async def arranque(al: Almacen, pausa: float, tope: int | None) -> None:
+    """Lo mínimo para operar: inmuebles publicados y contactos activos, con notas."""
+    cli = ClienteMCP(Credenciales(al), pausa=pausa)
+    x = Arranque(cli.llamar, al, avisar=_avisar, tope=tope)
+    cortado = None
+    try:
+        _avisar("— inmuebles publicados")
+        await x.inmuebles(date(2008, 1, 1), date.today())
+        await x.detalle_inmuebles()
+        _avisar(f"— contactos {'/'.join(ESTATUS_ARRANQUE)}")
+        await x.contactos()
+        await x.detalle_contactos()
+        _avisar("— notas e historial")
+        await x.historial("contact_id", x._del_arranque(), "contactos")
+        await x.historial("property_id", [i for i, _p in al.registros("inmueble")], "inmuebles")
+    except CupoAgotado as err:
+        cortado = str(err)
+    finally:
+        await cli.cerrar()
+    r = x.resumen()
+    print(f"\n{'entidad':<12}{'EasyBroker':>12}{'extraídos':>12}{'con notas':>11}")
+    for ent in ("inmueble", "contacto"):
+        v, f = r[ent], lambda n: "—" if n is None else f"{n:,}"
+        print(f"{ent:<12}{f(v['easybroker']):>12}{f(v['extraidos']):>12}{f(v['con_detalle']):>11}")
+    print(f"{'evento':<12}{'—':>12}{r['evento']['extraidos']:>12,}{'—':>11}")
+    print(f"\nllamadas usadas en esta corrida: {r['llamadas']:,}")
+    if cortado:
+        print(f"\nCORTADO: {cortado}")
+        print("Lo bajado queda guardado. Vuelve a correr «arranque» y retoma donde iba.")
+    else:
+        print("\nArranque completo.")
+
+
 def estado(al: Almacen) -> None:
     x = Extractor(None, al)  # type: ignore[arg-type]
     r = x.resumen()
@@ -130,21 +164,43 @@ def estado(al: Almacen) -> None:
                   f"{item['obtenido']} de {item['esperado']} ({item['motivo']})")
 
 
-async def subir(al: Almacen, email: str, aplicar: bool) -> None:
+def lo_del_arranque(al: Almacen) -> tuple[tuple[str, ...], dict]:
+    """Qué sube «subir --solo-arranque»: los contactos del arranque y sus
+    eventos, nada más. El manifiesto se acota a lo que de verdad se extrajo,
+    porque si se suben los totales de control completos (86,760 tareas,
+    196,410 eventos) el reporte 1 a 1 compara contra ellos y declara que
+    falta el 99%, justo cuando más se necesita confiar en él."""
+    arranque = al.manifiestos().get(("contacto", "arranque"))
+    man = {} if arranque is None else {("contacto", "total"): arranque}
+    return ("contacto", "evento"), man
+
+
+def registros_a_subir(al: Almacen, ent: str, solo_arranque: bool) -> list[tuple[str, dict]]:
+    regs = list(al.registros(ent))
+    if solo_arranque and ent == "contacto":
+        return [(i, p) for i, p in regs if p.get("_arranque")]
+    return regs
+
+
+async def subir(al: Almacen, email: str, aplicar: bool, solo_arranque: bool = False) -> None:
     from core import database as db
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from dedupe_contactos_cuenta import cuenta
     _uid, org = await cuenta(email)
     if not org:
         raise SystemExit(f"{email} no tiene organización.")
-    man = al.manifiestos()
-    for ent in ORDEN:
-        n = al.contar(ent)
+    entidades, man = lo_del_arranque(al) if solo_arranque else (ORDEN, al.manifiestos())
+    if solo_arranque:
+        print("Sólo el arranque: contactos Nuevo/Contactado/Activo y sus eventos.")
+        print("Los inmuebles NO van por aquí: entran por la importación REST de Broquer.\n")
+    for ent in entidades:
+        regs = registros_a_subir(al, ent, solo_arranque)
+        n = len(regs)
         print(f"{ent}: {n} registros" + ("" if aplicar else " (sin --aplicar no se sube nada)"))
         if not aplicar or not n:
             continue
         lote: list[dict] = []
-        for eb_id, payload in al.registros(ent):
+        for eb_id, payload in regs:
             lote.append({"org_id": org, "entidad": ent, "eb_id": eb_id, "payload": payload})
             if len(lote) == 200:
                 await db.upsert_rows("eb_paquete", lote, conflict="org_id,entidad,eb_id",
@@ -172,10 +228,15 @@ def main(argv=None) -> None:
     e.add_argument("--desde", default="2008-01-01")
     e.add_argument("--hasta", default=date.today().isoformat())
     e.add_argument("--pausa", type=float, default=0.35, help="segundos mínimos entre llamadas")
+    r = sub.add_parser("arranque")
+    r.add_argument("--pausa", type=float, default=0.35, help="segundos mínimos entre llamadas")
+    r.add_argument("--tope", type=int, default=None, help="máximo de llamadas en esta corrida")
     sub.add_parser("estado")
     s = sub.add_parser("subir")
     s.add_argument("email")
     s.add_argument("--aplicar", action="store_true")
+    s.add_argument("--solo-arranque", action="store_true",
+                   help="sólo los contactos del arranque y sus eventos, con el manifiesto acotado")
     a = ap.parse_args(argv)
     al = Almacen(a.archivo)
     try:
@@ -183,10 +244,12 @@ def main(argv=None) -> None:
             asyncio.run(conectar(al, a.direccion, a.esperar))
         elif a.cmd == "extraer":
             asyncio.run(extraer(al, a.entidades, date.fromisoformat(a.desde), date.fromisoformat(a.hasta), a.pausa))
+        elif a.cmd == "arranque":
+            asyncio.run(arranque(al, a.pausa, a.tope))
         elif a.cmd == "estado":
             estado(al)
         else:
-            asyncio.run(subir(al, a.email, a.aplicar))
+            asyncio.run(subir(al, a.email, a.aplicar, a.solo_arranque))
     except ErrorConector as err:
         raise SystemExit(str(err))
     finally:

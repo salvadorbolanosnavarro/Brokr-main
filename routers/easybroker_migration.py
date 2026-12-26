@@ -43,6 +43,19 @@ def fusionar_fase9(inmueble: dict, prev: dict, extras: dict, agente_uid) -> None
             inmueble["notas"] = (actuales + "\n\n" if actuales else "") + "Descripción privada (EasyBroker):\n" + nota
 
 
+def lotes_por_llaves(filas: list[dict], tam: int) -> list[list[dict]]:
+    """Parte en lotes que PostgREST acepte: exige que todos los objetos de un
+    insert masivo traigan las mismas llaves (PGRST102). «notas» sólo existe
+    cuando EasyBroker trae descripción privada, así que un inmueble sin ella
+    tiraba el lote entero. Se agrupa por juego de llaves en vez de rellenar
+    con None: los existentes se leen por user_id pero el upsert resuelve por
+    org_id, y un None borraría las notas que otro usuario ya trabajó."""
+    grupos: dict[tuple, list[dict]] = {}
+    for f in filas:
+        grupos.setdefault(tuple(sorted(f)), []).append(f)
+    return [g[i:i + tam] for g in grupos.values() for i in range(0, len(g), tam)]
+
+
 async def indice_contactos_org(org_id: str, get_rows_dep) -> dict:
     """Índice teléfono (10 dígitos) / correo → id de TODOS los contactos de la
     organización (get_rows pagina; ya no se corta en 5000)."""
@@ -477,10 +490,10 @@ def create_import_all_router(get_context: Callable[[], dict[str, Any]]) -> APIRo
 
         upserted = 0
         upsert_batch = 50
+        lotes = lotes_por_llaves(inmuebles_listos, upsert_batch)
         async with httpx_dep.AsyncClient(timeout=60) as client:
             _ = client  # Preserve legacy client lifetime although Core owns the upsert call.
-            for i in range(0, len(inmuebles_listos), upsert_batch):
-                chunk = inmuebles_listos[i:i+upsert_batch]
+            for n_lote, chunk in enumerate(lotes):
                 ultimo_fallo = "sin respuesta"
                 guardado = False
                 for intento in range(3):
@@ -506,12 +519,17 @@ def create_import_all_router(get_context: Callable[[], dict[str, Any]]) -> APIRo
                                       if k not in EB_COLUMNAS_FASE9 and k not in EB_COLUMNAS_MIGRACION}
                                      for r in chunk]
                             continue
+                        # Llaves disparejas: reintentar el mismo cuerpo da lo
+                        # mismo tres veces. Se reporta de una.
+                        if "PGRST102" in e.response.text:
+                            ultimo_fallo += " (lote con llaves disparejas: no se reintenta)"
+                            break
                     except Exception as e:
                         ultimo_fallo = str(e)[:200]
                     await asyncio_dep.sleep(1.5 * (2 ** intento))
                 if not guardado:
                     errores.append({
-                        "id": f"lote_{i // upsert_batch}",
+                        "id": f"lote_{n_lote}",
                         "error": ultimo_fallo
                     })
 

@@ -25,7 +25,8 @@ REDIRECT = "http://127.0.0.1:8765/callback"
 VERSION_MCP = "2025-06-18"
 HERRAMIENTAS_LECTURA = {"search_tasks", "search_history", "search_contacts", "search_transactions",
                         "search_property_interests", "search_conversations", "get_conversation",
-                        "search_lists", "search_team_members", "get_account"}
+                        "search_lists", "search_team_members", "get_account",
+                        "search_properties", "get_property", "get_contact"}
 
 
 class ErrorConector(RuntimeError):
