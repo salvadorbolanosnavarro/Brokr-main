@@ -14,6 +14,11 @@ import subprocess
 import tarfile
 import tempfile
 
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import cecil_design  # noqa: E402  Cecil's menu and small page changes
+
 ROOT = Path(__file__).resolve().parents[1]
 # Production polish on branch cecil/produccion-pulido (built on design
 # df49373 = 3776420 + ACM hidden, base 2a1f4f5): tokens, shared heading,
@@ -79,7 +84,70 @@ def cecil_production_css(text):
         old = "content:'\\00a0" + word + "'"
         if old not in text: raise ValueError('Cecil ui/cecil-production.css lost the ' + word + ' counter')
         text = text.replace(old, "content:'\\00a0 " + word + "'")
-    return text + '\nhtml body .w2-search[data-ui-search=true] svg{position:static;transform:none;flex:none}\n'
+    return (text + '\nhtml body .w2-search[data-ui-search=true] svg{position:static;transform:none;flex:none}\n'
+            # Assigning a chat adds a button: on phones the actions wrap instead of being cut off.
+            '@media (max-width:720px){html body .w2-thread__acts{flex-wrap:wrap}}\n'
+            'html body .w2-asig__op{justify-content:flex-start!important}\n')
+
+
+RECORRIDO = ('<div class="ln-frame" id="mv-frame">'
+    '<video controls playsinline preload="none" poster="/brand/cecil-recorrido.webp"'
+    ' aria-label="Cecil en acción" style="width:100%;height:100%;display:block;object-fit:cover">'
+    # The video comes straight from GitHub Pages: the cecilapp.co Worker does
+    # not forward Range requests, and Safari/iOS will not play an MP4 without them.
+    '<source src="https://broquer.app/cecil/brand/cecil-recorrido.mp4" type="video/mp4"/></video></div>')
+
+
+def cecil_landing_video(text):
+    """The landing's tour plays Cecil's own video (owner, 2026-12-21), served
+    from the build (cecil_api/marca/recorrido.mp4), instead of the design
+    snapshot's YouTube embed. Without the poster button the YouTube script
+    finds nothing to wire and stops."""
+    text, n = re.subn(r'<div class="ln-frame" id="mv-frame"[^>]*>.*?</button>\s*</div>',
+                      lambda _m: RECORRIDO, text, count=1, flags=re.S)
+    if n != 1: raise ValueError('Cecil landing.html lost the tour video frame')
+    return text
+
+
+# Modules the design snapshot does not have (owner, 2026-12-23). They are read
+# from production (ROOT) on every build, so main is their only source: editing
+# them there changes Broquer and Cecil at once.
+MODULOS_PRODUCCION = ('whatsapp-estados.js', 'whatsapp-adjuntos.js', 'whatsapp-plantillas.js',
+    'whatsapp-asignacion.js', 'whatsapp-seguimiento.js', 'whatsapp-ia-propia.js', 'colegas-pendientes.js')
+
+
+def _replace_once(text, old, new, what):
+    if text.count(old) != 1: raise ValueError('Cecil design changed: cannot install ' + what)
+    return text.replace(old, new, 1)
+
+
+def _production_block(name, pattern, what):
+    found = re.search(pattern, (ROOT/name).read_text(encoding='utf-8'), re.S)
+    if not found: raise ValueError('Production ' + name + ' lost ' + what)
+    return found.group(0)
+
+
+def with_production_modules(name, text):
+    """Hook production's modules into the design snapshot's pages."""
+    if name == 'whatsapp.html':
+        # Loads the other five whatsapp-*.js; must run before the inbox script.
+        shell = '<script src="app-shell.js" defer></script>'
+        text = _replace_once(text, shell, shell + '\n<script src="whatsapp-estados.js"></script>', 'the WhatsApp modules')
+        text, n = re.subn(r"const fallo = m\.entrega_error\s*\? `[^`]*` : '';", 'const fallo = w2EstadoMsg(m);', text)
+        if n != 1: raise ValueError('Cecil design changed: cannot install the WhatsApp delivery status')
+    elif name == 'propiedades.html':
+        plus = '<script src="propiedades-plus.js" defer></script>'
+        text = _replace_once(text, plus, plus + '\n<script src="colegas-pendientes.js" defer></script>', 'the colleagues\' properties')
+    elif name == 'equipo.html':
+        block = _production_block(name, r"    \{ clave: 'ver_whatsapp_equipo',.*?\},\n", 'the team WhatsApp permission')
+        after = "    { clave: 'ver_estadisticas_equipo',"
+        text = _replace_once(text, after, block + after, 'the team WhatsApp permission')
+    elif name == 'capacitor-bridge.js':
+        # Tapping a "propiedad"/"colegas_pendientes" notification in the iOS app.
+        block = _production_block(name, r"            \} else if \(d\.tipo === 'propiedad'\) \{.*?(?=            \} else if \(d\.tipo === 'supervision'\))", 'the property notifications')
+        after = "            } else if (d.tipo === 'supervision') {"
+        text = _replace_once(text, after, block + after, 'the property notifications')
+    return text
 
 
 LLEGADA_MARK ='<script data-cecil-llegada>'
@@ -250,6 +318,8 @@ def build(output):
     allowed_changes.update({'whatsapp.py','routers/whatsapp_advisor_brain.py','routers/whatsapp_advisor_contrato.py',
         'routers/whatsapp_voz_respuesta.py','tests/test_whatsapp_advisor_contrato.py','scripts/build_cecil_canary.py',
         'routers/agente.py','app-shell.js','tests/test_agente_contrato.py'})
+    # Cecil-only changes over the snapshot (menu, Inicio, Mi sitio): used by this builder.
+    allowed_changes.add('scripts/cecil_design.py')
     changed=set(git('diff','--name-only',BASE_REF,'HEAD').decode().splitlines())
     # Backend-only API, MCP and Zapier app of Cecil (cecil_api/, zapier/cecil/,
     # their tests, SQL and the api.cecilapp.co Worker): never part of the artifact.
@@ -272,9 +342,13 @@ def build(output):
         # tab/logo monogram and touch/manifest icon replace the design snapshot's.
         # Assistant lockup (owner, 2026-12-21): one word "Cecilia", "Cecil" orange + "ia" black.
         for name, src in (('cecil-icon.png','touch-icon.png'),('cecil-monogram.png','monograma.png'),('cecil-monogram.svg','monograma.svg'),
-                          ('cecil-assistant.webp','asistente.webp')):
+                          ('cecil-assistant.webp','asistente.webp'),
+                          ('cecil-recorrido.mp4','recorrido.mp4'),('cecil-recorrido.webp','recorrido-portada.webp')):
             (source/'brand'/name).parent.mkdir(parents=True,exist_ok=True)
             (source/'brand'/name).write_bytes((ROOT/'cecil_api'/'marca'/src).read_bytes())
+        for name in MODULOS_PRODUCCION:
+            if (source/name).exists(): raise ValueError('Cecil design now ships '+name+': remove it from MODULOS_PRODUCCION')
+            (source/name).write_bytes((ROOT/name).read_bytes())
         spec=importlib.util.spec_from_file_location('cecil_brand',source/'scripts/staging_brand.py')
         brand=importlib.util.module_from_spec(spec);spec.loader.exec_module(brand)
         try:
@@ -287,7 +361,7 @@ def build(output):
                 if path.name in {'demo-runtime.js','staging-auth-guard.js'}:continue
                 target=output/relative;target.parent.mkdir(parents=True,exist_ok=True)
                 if path.suffix in {'.html','.js','.css','.json','.svg'}:
-                    text=path.read_text()
+                    text=cecil_design.apply(relative.as_posix(), path.read_text())
                     if path.suffix in {'.html','.js','.json','.svg'} and relative.parts[0]!='brand':text=brand.brand_asset(str(relative),text)
                     if relative==Path('app-shell.js'):
                         # Exact mobile fix approved in PR220: size before focus,
@@ -310,8 +384,11 @@ def build(output):
                             if text.count(old_js)!=1:raise ValueError('Cecil app-shell.js changed: review the assistant voice/PDF patch')
                             text=text.replace(old_js,new_js,1)
                         text=text.replace(marker,marker+"\n    const rollout=document.createElement('script');rollout.src='/ui/cecil-rollout.js';rollout.onload=()=>window.bkCecilRollout?.({api:API_BASE,getToken,userId:profile.user.id});document.head.appendChild(rollout);",1)
+                    text=with_production_modules(str(relative), text)
                     if relative==Path('legal.html'):
                         text=cecil_legal(text, brand)
+                    if relative==Path('landing.html'):
+                        text=cecil_landing_video(text)
                     if relative==Path('whatsapp.html'):
                         # Connecting a number must use production's Meta
                         # configuration (the one whose access never expires),
