@@ -1,5 +1,5 @@
 {
-  "count": 385,
+  "count": 387,
   "operations": [
     {
       "body": false,
@@ -1487,6 +1487,24 @@
       "method": "POST",
       "params": [],
       "path": "/easybroker/migracion/iniciar",
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "body": false,
+      "method": "POST",
+      "params": [],
+      "path": "/easybroker/migracion/paquete",
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "body": false,
+      "method": "GET",
+      "params": [],
+      "path": "/easybroker/migracion/reporte",
       "responses": [
         "200"
       ]

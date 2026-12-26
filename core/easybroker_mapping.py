@@ -42,10 +42,29 @@ _EB_STATUS_MAP = {
     "reserved": "reservada",
     "sold": "vendida",
     "rented": "rentada",
+    # Suspendidas en EasyBroker: se importan, pero archivadas en Cecil.
+    "suspended": "suspendida",
 }
 
-_EB_STATUS_DEFAULT = ["published", "reserved", "sold", "rented"]
-_EB_LIMITE_PROPIEDADES = 1000
+# Estatus de EasyBroker que entran archivados (no salen en el inventario
+# activo, sitios ni Cecil, pero no se pierden).
+_EB_STATUS_ARCHIVADA = frozenset({"suspended"})
+
+# Migración completa: todo el inventario, publicado o no.
+_EB_STATUS_DEFAULT = ["published", "not_published", "reserved", "sold", "rented", "suspended"]
+_EB_LIMITE_PROPIEDADES = 10000
+
+
+def aplicar_estatus_eb(inmueble: dict, eb_status: Optional[str]) -> dict:
+    """Pone en el inmueble el estatus de Cecil que corresponde al de
+    EasyBroker, guarda el original en eb_estatus (para cuadrar 1 a 1) y
+    archiva los suspendidos."""
+    if not eb_status:
+        return inmueble
+    inmueble["estatus"] = _EB_STATUS_MAP.get(eb_status, inmueble.get("estatus") or "activa")
+    inmueble["eb_estatus"] = eb_status
+    inmueble["archivada"] = eb_status in _EB_STATUS_ARCHIVADA
+    return inmueble
 
 
 def _split_street(s: str):

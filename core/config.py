@@ -148,6 +148,7 @@ class Settings:
     # Convenio AMPI Morelia: código de socio que activa Cecil Max sin cobro.
     convenio_ampi_morelia_codigo: str = ""
     acm_recoleccion_enabled: bool = False
+    sin_trabajos_fondo: bool = False
     acm_recoleccion_hora: int = 3
 
     @classmethod
@@ -174,6 +175,7 @@ class Settings:
             # crédito de búsqueda, Firecrawl e IA, así que viene APAGADA y se
             # enciende en UNA sola instancia. Hora local (0-23) de la corrida.
             acm_recoleccion_enabled=_env_bool("ACM_RECOLECCION_ACTIVA", default=False),
+            sin_trabajos_fondo=_env_bool("BROQUER_SIN_TRABAJOS_FONDO"),
             acm_recoleccion_hora=min(23, _env_nonnegative_int("ACM_RECOLECCION_HORA", 3)),
             supabase_url=supabase_url,
             supabase_anon_key=supabase_anon_key,
