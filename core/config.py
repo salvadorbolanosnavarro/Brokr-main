@@ -88,6 +88,9 @@ class Settings:
     frontend_url: str
     ai_require_session: bool
     reminders_enabled: bool
+    eb_revision_orgs: str
+    eb_revision_desde: str
+    eb_revision_registrar: bool
     buscador_propiedades_enabled: bool
     hourly_anonymous_limit: int
     hourly_user_limit: int
@@ -216,6 +219,12 @@ class Settings:
             # enviadas. Debe correr en UNA sola instancia: cualquier entorno
             # espejo (staging, preview) tiene que apagarlo explícitamente.
             reminders_enabled=_env_bool("RECORDATORIOS_ACTIVOS", default=True),
+            # Revisión horaria de EasyBroker (routers/buzon_easybroker.py):
+            # apagada mientras no se listen organizaciones y fecha de inicio.
+            eb_revision_orgs=os.getenv("EB_REVISION_ORGS", ""),
+            eb_revision_desde=os.getenv("EB_REVISION_DESDE", "").strip(),
+            # En falso sólo reporta en el log lo que registraría.
+            eb_revision_registrar=_env_bool("EB_REVISION_REGISTRAR", default=False),
             # El ciclo del Buscador de propiedades raspa portales con
             # crédito de Firecrawl. Debe correr en UNA sola instancia igual
             # que los recordatorios: cualquier entorno espejo (staging,

@@ -635,6 +635,9 @@ app.include_router(crm_router)
 # Buzón: bandeja única de leads, asignación y webhook de entrada (Zapier).
 from routers.buzon import router as buzon_router
 app.include_router(buzon_router)
+# Red de seguridad cada hora: leads de EasyBroker que no llegaron al Buzón.
+from routers.buzon_easybroker import router as buzon_easybroker_router
+app.include_router(buzon_easybroker_router)
 
 # Alertas de búsqueda: requerimiento ampliado, coincidencias, clientes
 # potenciales y ciclo diario (ver routers/alertas.py).
