@@ -320,6 +320,27 @@ def build(output):
         'routers/agente.py','app-shell.js','tests/test_agente_contrato.py'})
     # Cecil-only changes over the snapshot (menu, Inicio, Mi sitio): used by this builder.
     allowed_changes.add('scripts/cecil_design.py')
+    # Migración de cuentas de EasyBroker (owner, 2026-12-26): extractor por el
+    # conector oficial, importador, deduplicación y su SQL. Es backend, scripts
+    # y pruebas: nada de esto viaja en el artefacto de Cecil.
+    allowed_changes.update({'core/eb_arranque.py','core/eb_extractor.py','core/eb_mcp_cliente.py',
+        'core/eb_contactos.py','core/eb_migracion_job.py','core/eb_migracion_mapeo.py',
+        'core/eb_migracion_reporte.py','core/easybroker_mapping.py','core/contactos_dedupe.py',
+        'core/database.py','routers/easybroker_migration.py','routers/easybroker_import_stats.py',
+        'scripts/extraer_easybroker.py','scripts/dedupe_contactos_cuenta.py',
+        'migracion-easybroker-completa.sql','.gitignore',
+        'tests/test_eb_arranque.py','tests/test_eb_extractor.py','tests/test_eb_subir_arranque.py',
+        'tests/test_eb_contactos_mapeo.py','tests/test_eb_contact_import_guardar.py',
+        'tests/test_eb_migracion_job.py','tests/test_eb_migracion_mapeo.py',
+        'tests/test_easybroker_lotes_llaves.py','tests/test_easybroker_mapping_core.py',
+        'tests/test_contactos_dedupe_y_reporte.py','tests/test_migracion_easybroker_completa_sql.py',
+        'tests/test_core_database_paginacion.py','tests/test_core_database_public_read.py',
+        'tests/test_main_property_bulk_upsert_core_refactor.py',
+        'tests/test_main_easybroker_contact_import_extraction.py',
+        'tests/test_main_easybroker_migration_router_extraction.py',
+        'tests/test_main_easybroker_migration_state_extraction.py',
+        'tests/test_main_contacts_eb_existing_read_core_refactor.py',
+        'tests/test_main_eb_contact_existing_patch_core_refactor.py'})
     changed=set(git('diff','--name-only',BASE_REF,'HEAD').decode().splitlines())
     # Backend-only API, MCP and Zapier app of Cecil (cecil_api/, zapier/cecil/,
     # their tests, SQL and the api.cecilapp.co Worker): never part of the artifact.
