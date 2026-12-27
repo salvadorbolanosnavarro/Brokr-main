@@ -12,6 +12,7 @@ import base64
 import functools
 import http.server
 import json
+import os
 import re
 import threading
 import time
@@ -116,10 +117,12 @@ class _Silencioso(http.server.SimpleHTTPRequestHandler):
 
 
 def servir_repo():
-    handler = functools.partial(_Silencioso, directory=str(ROOT))
+    # E2E_CECIL=<salida de build_pages_pilot>: prueba la interfaz Cecil ya armada.
+    armado = os.environ.get("E2E_CECIL")
+    handler = functools.partial(_Silencioso, directory=armado or str(ROOT))
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
-    return srv, f"http://127.0.0.1:{srv.server_address[1]}"
+    return srv, f"http://127.0.0.1:{srv.server_address[1]}" + ("/cecil" if armado else "")
 
 
 def instalar_mocks(page, db: FakeDB, api_handler=None):

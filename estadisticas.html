@@ -346,6 +346,7 @@ html, body { background: var(--canvas); }
 
 <script src="app-shell.js" defer></script>
 <script src="bk-api.js" defer></script>
+<script src="propiedades-comision.js"></script>
 <script src="estadisticas-plus.js" defer></script>
 
 <script>
@@ -444,7 +445,7 @@ async function cargarTodo() {
     const [et, c, p, ip, ac, tk] = await Promise.all([
       sbFetch('pipeline_etapas?select=nombre,orden,color&order=orden.asc').catch(() => []),
       sbFetch('contactos?select=id,nombre,tipo,estatus,fuente,es_potencial,created_at,fecha_cambio_estatus&limit=5000'),
-      sbFetch('propiedades?select=id,titulo,clave_interna,tipo,operacion,estatus,precio,moneda,archivada,created_at,updated_at,colonia,ciudad,estado,m2_construccion,m2_terreno,recamaras,banos,estacionamientos,anio_construccion,comision_venta_pct,comision_renta_meses,comision_real&limit=3000'),
+      sbFetch('propiedades?select=id,titulo,clave_interna,tipo,operacion,estatus,precio,moneda,archivada,created_at,updated_at,colonia,ciudad,estado,m2_construccion,m2_terreno,recamaras,banos,estacionamientos,anio_construccion,comision_venta_pct,comision_renta_meses,comision_venta_monto,comision_renta_monto,fecha_alta,comision_real&limit=3000'),
       sbFetch('contactos_propiedades?select=contacto_id,propiedad_id,relacion&limit=8000').catch(() => []),
       sbFetch('actividades?select=tipo,created_at,propiedad_id,contacto_id&order=created_at.desc&limit=10000').catch(() => []),
       sbFetch('tareas?select=id,titulo,completada,fecha_entrega,created_at,propiedad_id,contacto_id&limit=3000').catch(() => []),
@@ -457,6 +458,7 @@ async function cargarTodo() {
     }
     contactos = Array.isArray(c) ? c : [];
     props = Array.isArray(p) ? p : [];
+    props.forEach(x => { x.created_at = x.fecha_alta || x.created_at; });
     interes = Array.isArray(ip) ? ip : [];
     actividades = Array.isArray(ac) ? ac : [];
     tareas = Array.isArray(tk) ? tk : [];
@@ -1111,18 +1113,12 @@ function calcProps() {
   const precioProm = conPrecio.length ? conPrecio.reduce((a, p) => a + Number(p.precio), 0) / conPrecio.length : 0;
   let comision = 0;
   act.forEach(p => {
-    const precio = Number(p.precio) || 0;
-    if (!precio) return;
-    if (p.operacion === 'renta') comision += precio * (Number(p.comision_renta_meses) || 0);
-    else comision += precio * ((Number(p.comision_venta_pct) || 0) / 100);
+    comision += bkComision.estimada(p);
   });
   let comisionGanada = 0;
   cerradas.forEach(p => {
     if (p.comision_real != null && p.comision_real !== '') { comisionGanada += Number(p.comision_real) || 0; return; }
-    const precio = Number(p.precio) || 0;
-    if (!precio) return;
-    if (p.operacion === 'renta') comisionGanada += precio * (Number(p.comision_renta_meses) || 0);
-    else comisionGanada += precio * ((Number(p.comision_venta_pct) || 0) / 100);
+    comisionGanada += bkComision.estimada(p);
   });
   const conM2 = act.filter(p => Number(p.m2_construccion) > 0);
   const m2Prom = conM2.length ? Math.round(conM2.reduce((a, p) => a + Number(p.m2_construccion), 0) / conM2.length) : 0;

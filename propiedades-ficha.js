@@ -190,7 +190,8 @@ function pfRenderDetalles(p, fotos) {
     </div>`;
   }
 
-  const calleNum = [p.calle, p.num_exterior].filter(Boolean).join(' ');
+  // Si la calle ya termina en número ("módulo 70"), el exterior va rotulado para no leerse "70 61".
+  const calleNum = [p.calle, p.num_exterior].filter(Boolean).join(/\d\s*$/.test(p.calle || '') ? ', núm. ' : ' ');
   const calleFull = p.num_interior ? `${calleNum} Int. ${p.num_interior}` : calleNum;
   const ubicLine = [calleFull, p.colonia, p.ciudad, p.estado, p.cp].filter(Boolean).join(' · ');
 
@@ -217,14 +218,12 @@ function pfRenderDetalles(p, fotos) {
     ['Orientación', window.bkCat && p.orientacion ? esc(bkCat.orientacionLabel(p.orientacion)) : ''],
     ['Precio en el anuncio', p.mostrar_precio === false ? 'Oculto' : ''],
     // Comisiones: sólo quien tiene el permiso "Ver comisiones".
-    ['Comisión', (window.pPermisos && window.pPermisos.ver_comisiones === false) ? '' : (p.operacion === 'renta'
-      ? (p.comision_renta_meses != null ? p.comision_renta_meses + ' mes(es)' : '')
-      : (p.comision_venta_pct != null ? p.comision_venta_pct + '%' : ''))],
-    ['Exclusiva', p.exclusiva === 'si' ? 'Sí' : (p.exclusiva === 'no' ? 'No' : '')],
-    ['Comparte comisión', p.comision_compartida === true ? 'Sí' : (p.comision_compartida === false ? 'No' : '')],
+    ['Comisión', (window.pPermisos && window.pPermisos.ver_comisiones === false) ? '' : esc(bkComision.texto(p))],
+    ['Exclusiva', p.exclusiva === 'si' ? 'Sí' : (p.exclusiva === 'no' ? 'No' : 'No indicado')],
+    ['Comparte comisión', esc(bkComision.textoComparte(p))],
     ['Clave interna', esc(p.clave_interna || '')],
     ['Código de llave', esc(p.codigo_llave || '')],
-    ['Agregado', esc(fechaCorta(p.created_at))],
+    ['Fecha de alta', esc(fechaCorta(p.fecha_alta || p.created_at))],
   ];
   const datosHTML = datos.map(([l, v]) => bkDato(l, v)).join('');
 
@@ -315,8 +314,8 @@ async function pdCargarBitacora() {
     categorias: catsPorActividad[a.id], editado_en: a.editado_en,
   }));
   const p = allProps.find(x => String(x.id) === String(pid));
-  if (p && p.created_at) {
-    entradas.push({ tipo: 'alta', texto: 'Se dio de alta el inmueble.', fecha: p.created_at });
+  if (p && (p.fecha_alta || p.created_at)) {
+    entradas.push({ tipo: 'alta', texto: 'Se dio de alta el inmueble.', fecha: p.fecha_alta || p.created_at });
   }
 
   bkContador('f-n-bitacora', entradas.length);

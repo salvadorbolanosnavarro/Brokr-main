@@ -30,7 +30,9 @@
   // las tiene, el guardado reintenta sin ellas para no bloquear al usuario.
   var COLS_EXT = ['subtipo', 'operaciones', 'precio_unidad', 'mantenimiento_incluido', 'antiguedad',
     'condicion', 'disposicion', 'orientacion', 'pisos_edificio', 'caracteristicas',
-    'otras_caracteristicas', 'lat', 'lng', 'fecha_cierre', 'videos', 'tours', 'documentos'];
+    'otras_caracteristicas', 'lat', 'lng', 'fecha_cierre', 'videos', 'tours', 'documentos',
+    'comision_venta_monto', 'comision_venta_moneda', 'comision_renta_monto', 'comision_renta_moneda',
+    'comision_compartida_pct', 'fecha_alta'];
   window.pxQuitarExtendidas = function (obj) {
     var out = {};
     Object.keys(obj).forEach(function (k) { if (COLS_EXT.indexOf(k) === -1) out[k] = obj[k]; });
@@ -117,7 +119,7 @@
     if (f.elements['precio']) f.elements['precio'].value = o.precio != null ? String(o.precio) : '';
     if (f.elements['moneda']) f.elements['moneda'].value = o.moneda || moneda0();
     if (f.elements['operaciones_json']) f.elements['operaciones_json'].value = JSON.stringify(ops);
-    if (typeof pfActualizarComision === 'function') pfActualizarComision(C.opLegacy(o.tipo) || '');
+    bkComision.mostrar(ops.map(function (x) { return x.tipo; }));
   }
   window.pxOpCambio = function () {
     // Si cambió el tipo de alguna fila, se repinta para mostrar periodo/unidad.
@@ -361,7 +363,7 @@
     if (F.exclusiva === 'no' && p.exclusiva === 'si') return false;
     if (F.comparte === 'si' && p.comision_compartida !== true && p.en_bolsa !== true) return false;
     if (F.comparte === 'no' && (p.comision_compartida === true || p.en_bolsa === true)) return false;
-    if (!enRango(p.created_at, F.creadaDesde, F.creadaHasta)) return false;
+    if (!enRango(p.fecha_alta || p.created_at, F.creadaDesde, F.creadaHasta)) return false;
     if (!enRango(p.updated_at, F.actDesde, F.actHasta)) return false;
     if (!enRango(p.fecha_cierre, F.cierreDesde, F.cierreHasta)) return false;
     if (!vacio(F.ciudades) && F.ciudades.indexOf(normaliza(p.ciudad)) === -1) return false;
@@ -882,6 +884,10 @@
   function completar(d) {
     var esc = window.bkEsc || function (s) { return String(s == null ? '' : s); };
     var sum = document.getElementById('eb-import-summary');
+    var porCapturar = (d && d.comision_por_capturar) || [];
+    if (sum && porCapturar.length) {
+      sum.insertAdjacentHTML('beforeend', '<div>Captura a mano la comisión de estas rentas (EasyBroker la trae en porcentaje): ' + esc(porCapturar.join(', ')) + '</div>');
+    }
     if (sum && d && (d.propietarios_ligados || d.asignadas_agente)) {
       sum.insertAdjacentHTML('beforeend',
         (d.asignadas_agente ? '<div><b>' + d.asignadas_agente + '</b> con su agente asignado</div>' : '') +

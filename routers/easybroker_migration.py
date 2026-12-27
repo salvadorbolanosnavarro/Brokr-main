@@ -11,6 +11,7 @@ from fastapi import APIRouter, HTTPException, Request
 from core.auth import get_user_id_from_token
 from core.catalogo_inmuebles import es_error_columna_faltante
 from core.contact_import import map_org_agents
+from core.eb_comercial import comision_sin_columna, leer_previos, quitar_comerciales, respetar_cecil
 from core.easybroker_mapping import aplicar_estatus_eb, eb_extras, quitar_columnas_extendidas
 from core.easybroker_migration import MIGRACIONES, PROGRESO_IMPORT, migration_key
 from routers.organizaciones import get_org_id_for_user
@@ -30,7 +31,9 @@ def fusionar_fase9(inmueble: dict, prev: dict, extras: dict, agente_uid) -> None
     de llave sólo se llenan si EasyBroker trae dato (si no, queda el previo),
     las etiquetas se suman, el agente sólo cambia si EasyBroker trae uno que
     es miembro del equipo, y la descripción privada se agrega a las notas
-    internas una sola vez."""
+    internas una sola vez. Comisión, exclusiva, dirección y fecha de alta con
+    valor en Cecil tampoco se tocan (core/eb_comercial.py)."""
+    respetar_cecil(inmueble, prev)
     for k in ("clave_interna", "codigo_llave"):
         inmueble[k] = inmueble.get(k) or prev.get(k) or None
     previas = prev.get("etiquetas") if isinstance(prev.get("etiquetas"), list) else []
@@ -321,38 +324,23 @@ def create_import_all_router(get_context: Callable[[], dict[str, Any]]) -> APIRo
         }
         _ = sb_headers  # Preserve the legacy construction in this behavior-only cut.
 
-        existentes_por_eb_id = {}
+        org_id_import = await get_org_id_for_user_dep(user_id)
+        if not org_id_import:
+            raise HTTPException(status_code=403, detail="Tu cuenta no está configurada. Contacta a soporte.")
+
+        # Por organización, igual que el upsert: si se leyera por usuario, lo que
+        # importó un compañero parecería nuevo y se le pisarían sus datos.
         try:
-            try:
-                filas_existentes = await get_rows_dep(
-                    "propiedades",
-                    {"user_id": f"eq.{user_id}",
-                     "eb_public_id": "not.is.null",
-                     "select": "eb_public_id,notas,estatus," + ",".join(EB_COLUMNAS_FASE9)},
-                    timeout=15,
-                )
-            except httpx_dep.HTTPStatusError:
-                # Base sin alguna columna: lo de siempre (notas y estatus).
-                try:
-                    filas_existentes = await get_rows_dep(
-                        "propiedades",
-                        {"user_id": f"eq.{user_id}",
-                         "eb_public_id": "not.is.null",
-                         "select": "eb_public_id,notas,estatus"},
-                        timeout=15,
-                    )
-                except httpx_dep.HTTPStatusError:
-                    filas_existentes = []
-            for row in filas_existentes:
-                eb_id = row.get("eb_public_id")
-                if eb_id:
-                    existentes_por_eb_id[eb_id] = {
-                        "notas": row.get("notas"),
-                        "estatus": row.get("estatus"),
-                        **{k: row.get(k) for k in EB_COLUMNAS_FASE9},
-                    }
+            filas_existentes, hay_comerciales = await leer_previos(
+                get_rows_dep,
+                {"org_id": f"eq.{org_id_import}", "eb_public_id": "not.is.null"},
+                ("eb_public_id", "notas", "estatus", *EB_COLUMNAS_FASE9),
+                timeout=15,
+            )
         except Exception as e:
             print(f"[import-all] Error leyendo existentes: {e}")
+            raise HTTPException(status_code=503, detail="No se pudo leer tu inventario de Cecil, así que no se importó nada para no pisar tus datos. Intenta de nuevo en unos minutos.")
+        existentes_por_eb_id = {r["eb_public_id"]: r for r in filas_existentes if r.get("eb_public_id")}
 
         estatus_por_pid = {}
         conteo_por_estatus = {}
@@ -408,10 +396,7 @@ def create_import_all_router(get_context: Callable[[], dict[str, Any]]) -> APIRo
         total_eb = len(ids_published)
         errores: list = []
         inmuebles_listos: list = []
-
-        org_id_import = await get_org_id_for_user_dep(user_id)
-        if not org_id_import:
-            raise HTTPException(status_code=403, detail="Tu cuenta no está configurada. Contacta a soporte.")
+        comision_por_capturar: list = []
 
         propietarios_por_pid: dict = {}
         mapa_agentes = None
@@ -461,7 +446,9 @@ def create_import_all_router(get_context: Callable[[], dict[str, Any]]) -> APIRo
                 fusionar_fase9(inmueble, prev or {}, extras, agente_a_usuario(extras.get("agente")))
                 if extras.get("propietario"):
                     propietarios_por_pid[pid] = extras["propietario"]
-                return ("ok", inmueble)
+                if comision_sin_columna(prop_full):
+                    comision_por_capturar.append(pid)
+                return ("ok", inmueble if hay_comerciales else quitar_comerciales(inmueble))
             except Exception as e:
                 return ("err", {"id": pid, "error": str(e)[:120]})
 
@@ -564,6 +551,7 @@ def create_import_all_router(get_context: Callable[[], dict[str, Any]]) -> APIRo
             "fotos_en_proceso": fotos_lanzado,
             "propietarios_ligados": propietarios_ligados,
             "asignadas_agente": asignadas_agente,
+            "comision_por_capturar": comision_por_capturar,
             "errores": errores
         }
 

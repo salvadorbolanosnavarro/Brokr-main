@@ -8,6 +8,7 @@ import argparse
 import importlib.util
 import io
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -114,7 +115,7 @@ def cecil_landing_video(text):
 # them there changes Broquer and Cecil at once.
 MODULOS_PRODUCCION = ('whatsapp-estados.js', 'whatsapp-adjuntos.js', 'whatsapp-plantillas.js',
     'whatsapp-asignacion.js', 'whatsapp-seguimiento.js', 'whatsapp-ia-propia.js', 'colegas-pendientes.js',
-    'lista-por-partes.js')
+    'lista-por-partes.js', 'propiedades-comision.js')
 
 
 def _replace_once(text, old, new, what):
@@ -452,6 +453,14 @@ def build(output):
         'tests/test_main_easybroker_migration_state_extraction.py',
         'tests/test_main_contacts_eb_existing_read_core_refactor.py',
         'tests/test_main_eb_contact_existing_patch_core_refactor.py'})
+    # EasyBroker commission, sharing, address and original date (owner, 2026-12-27).
+    # The pages reach Cecil through scripts/cecil_comisiones.patch; the rest is backend, SQL and tests.
+    allowed_changes.update({'core/catalogo_inmuebles.py','core/easybroker_mapping.py','core/eb_comercial.py','core/eb_migracion_job.py',
+        'core/eb_relleno.py','estadisticas.html','migracion-easybroker-comisiones.sql','propiedades-cierre.js',
+        'propiedades-comision.js','propiedades-ficha.js','propiedades-plus.css','propiedades-plus.js',
+        'propiedades.html','routers/cierres.py','routers/easybroker_migration.py','routers/sitios.py',
+        'scripts/e2e/e2e_comisiones.py','scripts/e2e/harness.py','scripts/relleno_easybroker.py','tests/test_easybroker_comisiones.py',
+        'tests/test_main_easybroker_existing_properties_read_core_refactor.py','scripts/cecil_comisiones.patch'})
     changed=set(git('diff','--name-only',BASE_REF,'HEAD').decode().splitlines())
     # Backend-only API, MCP and Zapier app of Cecil (cecil_api/, zapier/cecil/,
     # their tests, SQL and the api.cecilapp.co Worker): never part of the artifact.
@@ -470,6 +479,10 @@ def build(output):
             if keep or str(path)=='scripts/staging_brand.py':
                 target=source/path; target.parent.mkdir(parents=True,exist_ok=True)
                 target.write_bytes(archive.extractfile(entry).read())
+        # Commission form, sheet and statistics (owner, 2026-12-27). Strict: if a new
+        # design snapshot no longer matches, the build stops instead of shipping without them.
+        subprocess.run(['git','apply',str(ROOT/'scripts'/'cecil_comisiones.patch')],cwd=source,check=True,
+            env={**os.environ,'GIT_CEILING_DIRECTORIES':str(source.parent)})
         # The fin icon is defined once (ios-app/gen-master-assets.py → cecil_api/marca):
         # tab/logo monogram and touch/manifest icon replace the design snapshot's.
         # Assistant lockup (owner, 2026-12-21): one word "Cecilia", "Cecil" orange + "ia" black.

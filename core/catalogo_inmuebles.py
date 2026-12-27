@@ -227,9 +227,15 @@ COLUMNAS_PARIDAD = frozenset({
     "videos", "tours", "documentos",
 })
 
+# Columnas de migracion-easybroker-comisiones.sql.
+COLUMNAS_COMERCIALES = frozenset({
+    "comision_venta_monto", "comision_venta_moneda", "comision_renta_monto",
+    "comision_renta_moneda", "comision_compartida_pct", "fecha_alta",
+})
+
 
 def quitar_columnas_paridad(fila: dict) -> dict:
-    return {k: v for k, v in fila.items() if k not in COLUMNAS_PARIDAD}
+    return {k: v for k, v in fila.items() if k not in COLUMNAS_PARIDAD and k not in COLUMNAS_COMERCIALES}
 
 
 def es_error_columna_faltante(texto) -> bool:
