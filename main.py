@@ -740,6 +740,11 @@ app.include_router(facebook_ad_description_router)
 
 app.include_router(facebook_campaign_toggle_router)
 
+# Siempre DESPUÉS del último include_router: sin esto cada tarea de fondo
+# (recordatorios, alertas, seguimientos…) arranca dos veces.
+from core.arranque import arranque_unico
+arranque_unico(app)
+
 
 
 
