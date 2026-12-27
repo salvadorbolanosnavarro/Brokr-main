@@ -163,6 +163,7 @@ def _revisar_respuesta(r: Optional[httpx.Response], que: str) -> dict:
 async def paso_propiedades(ctx: Contexto, cursor: dict) -> tuple[dict, Optional[dict]]:
     from core.easybroker_mapping import (
         _EB_STATUS_DEFAULT, _eb_to_brokr, aplicar_estatus_eb, completar_obligatorios, eb_extras)
+    from core.eb_comercial import comision_sin_columna, leer_previos, quitar_comerciales
     from core.eb_contactos import resolver_agente
     from routers.easybroker_migration import EB_COLUMNAS_FASE9, fusionar_fase9, indice_contactos_org, ligar_propietarios
 
@@ -184,9 +185,9 @@ async def paso_propiedades(ctx: Contexto, cursor: dict) -> tuple[dict, Optional[
         conteo["errores"] = len(malos)
         if malos:
             conteo["fallidas"] = malos
-        prev_rows = await ctx.db.get("propiedades", {
-            "org_id": f"eq.{ctx.org_id}", "eb_public_id": f"in.({','.join(pids)})",
-            "select": "eb_public_id,notas,estatus,tipo,operacion,precio,operaciones," + ",".join(EB_COLUMNAS_FASE9)}, timeout=30)
+        prev_rows, hay_comerciales = await leer_previos(
+            ctx.db.get, {"org_id": f"eq.{ctx.org_id}", "eb_public_id": f"in.({','.join(pids)})"},
+            ("eb_public_id", "notas", "estatus", "tipo", "operacion", "precio", "operaciones", *EB_COLUMNAS_FASE9), timeout=30)
         prev = {r["eb_public_id"]: r for r in prev_rows}
         filas, propietarios = [], {}
         for full in detalles:
@@ -211,7 +212,9 @@ async def paso_propiedades(ctx: Contexto, cursor: dict) -> tuple[dict, Optional[
             fusionar_fase9(inm, p, extras, resolver_agente({"agent": ag} if isinstance(ag, dict) else {}, ctx.mapa_agentes))
             if extras.get("propietario"):
                 propietarios[pid] = extras["propietario"]
-            filas.append(inm)
+            if comision_sin_columna(full):
+                conteo.setdefault("comision_por_capturar", []).append({"id": pid, "motivo": "renta en porcentaje"})
+            filas.append(inm if hay_comerciales else quitar_comerciales(inm))
         if filas:
             await ctx.db.upsert("propiedades", uniformes(filas), conflict="org_id,eb_public_id",
                                 prefer="resolution=merge-duplicates,return=minimal", timeout=60)

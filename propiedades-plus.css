@@ -13,6 +13,7 @@
   background: var(--paper);
 }
 .px-op .pf-field { gap: 4px; }
+.pf-field[hidden] { display: none; }
 .px-op__del {
   width: 40px; height: 44px; border: 1px solid var(--line-2); border-radius: var(--r);
   background: var(--bone); color: var(--mute); cursor: pointer;

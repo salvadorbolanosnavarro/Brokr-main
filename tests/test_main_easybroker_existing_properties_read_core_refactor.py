@@ -39,14 +39,17 @@ class MainEasyBrokerExistingPropertiesReadCoreRefactorTests(unittest.TestCase):
             self.assertIn('except httpx.HTTPStatusError:\n            filas_existentes = []', block)
             self.assertIn('await upsert_rows(\n                        "propiedades",', block)
         else:
-            self.assertIn('filas_existentes = await get_rows_dep(\n                    "propiedades",', block)
-            # Fase 9: primero con las columnas nuevas; si la base no las tiene,
-            # con las de siempre, y si eso falla, lista vacía.
-            self.assertIn('except httpx_dep.HTTPStatusError:\n                    filas_existentes = []', block)
+            # leer_previos (core/eb_comercial.py) lee con get_rows y tolera una
+            # base sin las columnas nuevas. Si no se puede leer, no se importa:
+            # la lista vacía de antes hacía que se pisaran datos de Cecil.
+            self.assertIn('filas_existentes, hay_comerciales = await leer_previos(\n                get_rows_dep,', block)
+            self.assertNotIn('filas_existentes = []', block)
+            self.assertIn('status_code=503', block)
             self.assertIn('await upsert_rows_dep(\n                            "propiedades",', block)
-        self.assertIn('"user_id": f"eq.{user_id}"', block)
+        # Por organización, igual que el upsert (antes por usuario).
+        self.assertIn('"org_id": f"eq.{org_id_import}"', block)
         self.assertIn('"eb_public_id": "not.is.null"', block)
-        self.assertIn('"select": "eb_public_id,notas,estatus"', block)
+        self.assertIn('("eb_public_id", "notas", "estatus", *EB_COLUMNAS_FASE9)', block)
         self.assertIn('timeout=15', block)
         self.assertIn('print(f"[import-all] Error leyendo existentes: {e}")', block)
         self.assertIn('conflict="org_id,eb_public_id"', block)

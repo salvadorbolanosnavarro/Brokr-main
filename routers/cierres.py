@@ -110,7 +110,9 @@ async def cierre_de_propiedad(propiedad_id: str, request: Request):
                                        "select": "*", "order": "created_at.desc", "limit": "1"})
     return {"cierre": filas[0] if filas else None,
             "propiedad": {k: p.get(k) for k in ("id", "titulo", "operacion", "precio", "moneda", "operaciones",
-                                                 "comision_venta_pct", "comision_renta_meses", "user_id", "asignado_a")}}
+                                                 "comision_venta_pct", "comision_renta_meses", "comision_venta_monto",
+                                                 "comision_venta_moneda", "comision_renta_monto", "comision_renta_moneda",
+                                                 "user_id", "asignado_a")}}
 
 
 class CierreIn(BaseModel):
@@ -364,7 +366,7 @@ async def _filas_reporte(ctx: dict, desde: str, hasta: str, agente: str) -> List
     if pids:
         for i in range(0, len(pids), 150):
             for f in await get_rows("propiedades", {"id": f"in.({','.join(pids[i:i + 150])})",
-                                                    "select": "id,titulo,clave_interna,user_id,asignado_a,created_at"}):
+                                                    "select": "id,titulo,clave_interna,user_id,asignado_a,created_at,fecha_alta"}):
                 props[f["id"]] = f
     miembros = {}
     try:
@@ -380,12 +382,13 @@ async def _filas_reporte(ctx: dict, desde: str, hasta: str, agente: str) -> List
         agente_id = pr.get("asignado_a") or pr.get("user_id")
         if agente and agente != agente_id:
             continue
-        pub = c.get("publicada_en") or pr.get("created_at")
+        alta = pr.get("fecha_alta") or pr.get("created_at")   # la original si vino de EasyBroker
+        pub = c.get("publicada_en") or alta
         pp, pc = _n(c.get("precio_publicacion")), _n(c.get("precio_cierre"))
         out.append({
             "id": pr.get("clave_interna") or str(c["id"])[:8], "tipo_operacion": c.get("tipo_operacion"),
             "inmueble": pr.get("titulo"), "agente": miembros.get(agente_id, ""), "agente_id": agente_id,
-            "fecha_alta": str(pr.get("created_at") or "")[:10], "fecha_publicacion": str(pub or "")[:10],
+            "fecha_alta": str(alta or "")[:10], "fecha_publicacion": str(pub or "")[:10],
             "fecha_cierre": c.get("fecha_cierre"), "dias_publicada": _dias(pub, c.get("fecha_cierre")),
             "precio_publicacion": pp, "precio_cierre": pc,
             "pct_precio": round(pc / pp * 100, 1) if pp and pc else None,
