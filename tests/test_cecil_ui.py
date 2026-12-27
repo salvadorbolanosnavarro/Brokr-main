@@ -93,6 +93,13 @@ class PilotTests(unittest.TestCase):
             self.assertNotIn('wa.me/52',read(name),name)
         self.assertIn('ctCargarCambiosIA(c.id);',read('contactos-ficha.js'))
         self.assertIn('solo a Cecil</div>',read('whatsapp.html'))
+        # EasyBroker commission: fixed amounts, sharing and the original date.
+        self.assertIn('id="pf-comision"',read('propiedades.html'))
+        self.assertIn('bkComision.texto(p)',read('propiedades-ficha.js'))
+        self.assertIn('fecha_alta',read('estadisticas.html'))
+        for name in ('propiedades.html','estadisticas.html'):
+            self.assertIn('src="propiedades-comision.js"',read(name),name)
+        self.assertTrue((output/'propiedades-comision.js').exists())
 
     def test_pilot_state_machine_preserves_session(self):
         subprocess.run(['node','tests/check_cecil_pilot_state.cjs'],cwd=Path(__file__).resolve().parents[1],check=True,capture_output=True)

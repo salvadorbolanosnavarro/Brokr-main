@@ -58,7 +58,7 @@ with sync_playwright() as pw:
 
     def guardar():
         n = len(guardados)
-        page.click("#prop-form .pf-save-btn")
+        page.locator("#prop-modal .pf-save-btn >> visible=true").click(timeout=8000)
         page.wait_for_function("document.getElementById('prop-modal').style.display === 'none'", timeout=8000)
         return guardados[n]
 
