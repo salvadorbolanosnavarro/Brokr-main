@@ -83,6 +83,12 @@ def colaboracion_eb(prop_full: dict) -> dict:
     """Si EasyBroker no lo indica queda «No indicado» (None / no_indicado)."""
     comparte = prop_full.get("share_commission")
     comparte = comparte if isinstance(comparte, bool) else None
+    # EasyBroker manda false por omisión. Sin ninguna comisión capturada nadie lo indicó.
+    capturada = any(isinstance(op, dict) and isinstance(op.get("commission"), dict)
+                    and op["commission"].get("type") not in (None, "unspecified")
+                    for op in prop_full.get("operations") or [])
+    if comparte is False and not capturada:
+        comparte = None
     exclusiva = prop_full.get("exclusive")
     return {
         "comision_compartida": comparte,
@@ -105,7 +111,8 @@ def direccion_eb(prop_full: dict, separar) -> tuple:
 
     def num(k):
         v = loc.get(k) if loc.get(k) not in (None, "") else prop_full.get(k)
-        return (str(v).strip() if v is not None else "") or None
+        v = str(v).strip() if v is not None else ""
+        return v if any(c.isalnum() for c in v) else None  # "." o "-" es "sin número"
 
     ext, inte = num("exterior_number"), num("interior_number")
     if ext or inte or not calle:
