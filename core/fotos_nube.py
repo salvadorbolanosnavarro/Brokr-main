@@ -64,7 +64,7 @@ class Copia:
 
     async def _lote(self) -> bool:
         """Copia un lote. False si ya no queda ninguna."""
-        filas = await self.db.post("rpc/fotos_copia_pendientes", {
+        filas = await self.db.rpc("fotos_copia_pendientes", {
             "p_org": self.org, "p_base": settings.supabase_url, "p_limite": LOTE}, timeout=60)
         if not filas:
             return False
@@ -89,7 +89,7 @@ class Copia:
 
     async def _aplicar(self, ids) -> None:
         if ids:
-            await self.db.post("rpc/fotos_copia_aplicar", {"p_org": self.org, "p_ids": sorted(ids)}, timeout=60)
+            await self.db.rpc("fotos_copia_aplicar", {"p_org": self.org, "p_ids": sorted(ids)}, timeout=60)
 
     async def correr(self) -> str:
         if not await self._turno(espera_hasta=None):

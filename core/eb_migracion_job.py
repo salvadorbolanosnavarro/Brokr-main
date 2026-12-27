@@ -66,6 +66,9 @@ class Db:
     async def count(self, tabla, params, **kw):
         return await _database.count_rows(tabla, params, **kw)
 
+    async def rpc(self, funcion, datos, **kw):
+        return await _database.call_service_rpc(funcion, datos, **kw)
+
 
 @dataclass
 class Contexto:

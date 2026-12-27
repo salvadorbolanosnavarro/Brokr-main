@@ -3,12 +3,17 @@ fallas anotadas y que nada arranque sin permiso."""
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import hashlib
 import unittest
 from datetime import datetime, timedelta, timezone
+from unittest import mock
 
-from core import fotos_nube as F
+import httpx
+
+from core import database, fotos_nube as F
 from core.config import settings
+from core.eb_migracion_job import Db
 from tests.test_eb_migracion_job import BaseFalsa
 
 ORG, OTRA = "org-gn", "org-otra"
@@ -23,8 +28,8 @@ def md5(s):
 
 class Base(BaseFalsa):
     """Las dos funciones de migracion-fotos-copia.sql, en memoria."""
-    async def post(self, tabla, filas, **kw):
-        if tabla == "rpc/fotos_copia_pendientes":
+    async def rpc(self, tabla, filas, **kw):
+        if tabla == "fotos_copia_pendientes":
             det = {(d["propiedad_id"], d["huella"]): d for d in self.tabla("fotos_copia_detalle")}
             out = []
             for p in self.tabla("propiedades"):
@@ -34,13 +39,13 @@ class Base(BaseFalsa):
                             and not d.get("nueva") and d.get("intentos", 0) < 3:
                         out.append({"propiedad_id": p["id"], "huella": md5(f), "original": f, "intentos": d.get("intentos", 0)})
             return sorted(out, key=lambda x: x["intentos"])[:filas["p_limite"]]
-        if tabla == "rpc/fotos_copia_aplicar":
+        if tabla == "fotos_copia_aplicar":
             det = {(d["propiedad_id"], d["huella"]): d["nueva"] for d in self.tabla("fotos_copia_detalle")}
             for p in self.tabla("propiedades"):
                 if p["org_id"] == filas["p_org"] and p["id"] in filas["p_ids"]:
                     p["fotos"] = [det.get((p["id"], md5(f))) or f for f in p["fotos"]]
             return []
-        return await super().post(tabla, filas, **kw)
+        raise AssertionError(tabla)
 
 
 class Fotos(unittest.TestCase):
@@ -133,6 +138,32 @@ class Fotos(unittest.TestCase):
     def test_foto_pegada_en_el_registro_danada_no_rompe(self):
         self.assertIsNone(asyncio.run(F.copiar_foto("data:image/jpeg;base64,/9j/4AA")))
         self.assertIsNone(asyncio.run(F.copiar_foto("data:image/jpeg;base64")))
+
+    def test_por_la_red_real_llama_las_funciones_del_sql(self):
+        """Con el Db de verdad y sólo el transporte sustituido: direcciones y formas de PostgREST."""
+        vistas, lotes = [], [[{"propiedad_id": "p1", "huella": "h", "original": EB + "a.jpg", "intentos": 0}], []]
+
+        def servidor(req: httpx.Request) -> httpx.Response:
+            ruta = req.url.path.removeprefix("/rest/v1/")
+            vistas.append(f"{req.method} {ruta}")
+            if ruta == "rpc/fotos_copia_pendientes":
+                return httpx.Response(200, json=lotes.pop(0))
+            if ruta == "rpc/fotos_copia_aplicar":
+                return httpx.Response(200, json=1)
+            if req.method == "GET":
+                return httpx.Response(200, json=[])
+            if req.method == "PATCH":
+                return httpx.Response(200, json=[{"org_id": ORG}])
+            return httpx.Response(201)
+        real = httpx.AsyncClient
+        ajustes = dataclasses.replace(settings, supabase_url="https://x.supabase.co", supabase_service_key="k", supabase_anon_key="k")
+        with mock.patch.object(httpx, "AsyncClient", lambda **kw: real(transport=httpx.MockTransport(servidor), **kw)), \
+                mock.patch.object(database, "settings", ajustes), mock.patch.object(F, "settings", ajustes):
+            r = asyncio.run(F.Copia(Db(), {"org_id": ORG}, dueno="d", copiar=self.copiar, pausa=0).correr())
+        self.assertEqual(r, "terminada", vistas)
+        self.assertEqual([v for v in vistas if "PATCH" not in v], [
+            "GET fotos_copia_detalle", "POST rpc/fotos_copia_pendientes", "POST fotos_copia_detalle",
+            "POST rpc/fotos_copia_aplicar", "POST rpc/fotos_copia_pendientes"])
 
 
 if __name__ == "__main__":
