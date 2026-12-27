@@ -104,6 +104,13 @@ class BaseFalsa(J.Db):
     async def upsert(self, tabla, filas, *, conflict, prefer="", **kw):
         llaves = [list(f) for f in filas]
         assert all(k == llaves[0] for k in llaves), f"PostgREST: llaves distintas en el lote de {tabla}"
+        if tabla == "propiedades":   # NOT NULL de la base real, sin valor por omisión
+            for f in filas:
+                nulas = [c for c in ("titulo", "tipo", "operacion", "precio", "user_id") if f.get(c) is None]
+                if nulas:
+                    raise httpx.HTTPStatusError("400 Bad Request: null " + ",".join(nulas),
+                                                request=httpx.Request("POST", "https://x/propiedades"),
+                                                response=httpx.Response(400))
         cols = conflict.split(",")
         out = []
         for f in filas:
@@ -309,6 +316,21 @@ class MigracionPersistente(unittest.TestCase):
         intereses = next(r for r in rep["renglones"] if r["entidad"] == "intereses")
         self.assertEqual((intereses["easybroker"], intereses["excluidos"], intereses["cecil"]), (6, 1, 5))
         self.assertEqual(db.tabla("eb_migracion")[0]["estado"], "terminada")
+
+    def test_ficha_incompleta_no_tira_su_pagina(self):
+        """El caso real: EB-IN5533, un borrador sin operación ni precio."""
+        self.assertEqual(self.correr(), "terminada")
+        paso = next(p for p in self.db.tabla("eb_migracion_pasos") if p["paso"] == "propiedades")
+        self.assertIn({"id": "EB-NP0", "faltaba": ["tipo", "operacion", "precio"]}, paso["conteos"]["incompletas"])
+        p = next(p for p in self.db.tabla("propiedades") if p["eb_public_id"] == "EB-NP0")
+        self.assertEqual((p["tipo"], p["operacion"], p["precio"], p["operaciones"]), ("otro", "venta", 0, []))
+        # Lo que se complete en Cecil no se pierde al repetir la migración.
+        ops = [{"tipo": "renta", "precio": 9000, "moneda": "MXN", "unidad": "total"}]
+        p.update({"tipo": "casa", "operacion": "renta", "precio": 9000, "operaciones": ops})
+        asyncio.run(J.Estado(self.db, ORG, "proc-1").crear_o_reanudar(YO, reiniciar_pasos=("propiedades",)))
+        self.assertEqual(self.correr(), "terminada")
+        p = next(p for p in self.db.tabla("propiedades") if p["eb_public_id"] == "EB-NP0")
+        self.assertEqual((p["tipo"], p["operacion"], p["precio"], p["operaciones"]), ("casa", "renta", 9000, ops))
 
     def test_corte_a_media_migracion_se_reanuda_sin_duplicar(self):
         # El proceso muere después de varias páginas de tareas (redeploy).

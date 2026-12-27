@@ -154,7 +154,7 @@ def _revisar_respuesta(r: Optional[httpx.Response], que: str) -> dict:
 
 async def paso_propiedades(ctx: Contexto, cursor: dict) -> tuple[dict, Optional[dict]]:
     from core.easybroker_mapping import (
-        _EB_STATUS_DEFAULT, _eb_to_brokr, aplicar_estatus_eb, eb_extras)
+        _EB_STATUS_DEFAULT, _eb_to_brokr, aplicar_estatus_eb, completar_obligatorios, eb_extras)
     from core.eb_contactos import resolver_agente
     from routers.easybroker_migration import EB_COLUMNAS_FASE9, fusionar_fase9, indice_contactos_org, ligar_propietarios
 
@@ -178,7 +178,7 @@ async def paso_propiedades(ctx: Contexto, cursor: dict) -> tuple[dict, Optional[
             conteo["fallidas"] = malos
         prev_rows = await ctx.db.get("propiedades", {
             "org_id": f"eq.{ctx.org_id}", "eb_public_id": f"in.({','.join(pids)})",
-            "select": "eb_public_id,notas,estatus," + ",".join(EB_COLUMNAS_FASE9)}, timeout=30)
+            "select": "eb_public_id,notas,estatus,tipo,operacion,precio,operaciones," + ",".join(EB_COLUMNAS_FASE9)}, timeout=30)
         prev = {r["eb_public_id"]: r for r in prev_rows}
         filas, propietarios = [], {}
         for full in detalles:
@@ -189,6 +189,9 @@ async def paso_propiedades(ctx: Contexto, cursor: dict) -> tuple[dict, Optional[
             inm["org_id"] = ctx.org_id
             aplicar_estatus_eb(inm, eb_status)
             p = prev.get(pid) or {}
+            faltaban = completar_obligatorios(inm, p)
+            if faltaban:
+                conteo.setdefault("incompletas", []).append({"id": pid, "faltaba": faltaban})
             if p.get("notas"):
                 inm["notas"] = p["notas"]
             if p.get("estatus") and eb_status not in ("suspended",):
