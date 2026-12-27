@@ -365,7 +365,7 @@ def build(output):
     # Inmuebles filters (exact date, several property types): the same change is
     # in the design snapshot (cecil/filtros-inmuebles).
     # Contactos/Clientes drawn in parts and instant "Más filtros"; Cecil gets them through with_production_modules.
-    allowed_changes.update({'lista-por-partes.js','contactos-ficha.js','tests/check_carga_contactos.cjs','crm-plus.js','contactos.html','clientes.html','tests/test_lista_por_partes.py'})
+    allowed_changes.update({'lista-por-partes.js','contactos-ficha.js','tests/check_carga_contactos.cjs','tests/test_copia_local_por_cuenta.py','crm-plus.js','contactos.html','clientes.html','tests/test_lista_por_partes.py'})
     allowed_changes.update({'filtro-fecha.js','propiedades.html','propiedades-plus.js','propiedades-plus.css','contactos.html',
         'clientes.html','scripts/e2e/e2e_propiedades.py','scripts/build_cecil_canary.py'})
     # Cecil launch (owner, 2026-12-10): CECIL_UI_TODOS/CECIL_MUDANZA flags and the
