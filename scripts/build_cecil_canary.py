@@ -113,7 +113,8 @@ def cecil_landing_video(text):
 # from production (ROOT) on every build, so main is their only source: editing
 # them there changes Broquer and Cecil at once.
 MODULOS_PRODUCCION = ('whatsapp-estados.js', 'whatsapp-adjuntos.js', 'whatsapp-plantillas.js',
-    'whatsapp-asignacion.js', 'whatsapp-seguimiento.js', 'whatsapp-ia-propia.js', 'colegas-pendientes.js')
+    'whatsapp-asignacion.js', 'whatsapp-seguimiento.js', 'whatsapp-ia-propia.js', 'colegas-pendientes.js',
+    'lista-por-partes.js')
 
 
 def _replace_once(text, old, new, what):
@@ -144,6 +145,24 @@ def with_production_modules(name, text):
     renderPage();
     updateSelectionUI();
 ''', '    filterProps();\n', 'the filters kept on reload')
+    elif name in ('contactos.html', 'clientes.html'):
+        # Long lists are drawn in parts (thousands of contacts froze the page).
+        plus = '<script src="crm-plus.js" defer></script>'
+        text = _replace_once(text, plus, plus + '\n<script src="lista-por-partes.js"></script>', 'the lists drawn in parts')
+        if name == 'contactos.html':
+            text = _replace_once(text, "  lista.innerHTML = filtrados.map(c => {\n    const sub", "  bkPintarPorPartes(lista, filtrados, c => {\n    const sub", 'the contact list drawn in parts')
+            text = _replace_once(text, "    </div>`;\n  }).join('');\n}\n\nfunction seleccionarContacto", "    </div>`;\n  });\n}\n\nfunction seleccionarContacto", 'the contact list drawn in parts')
+        else:
+            pipeline = r'function renderPipeline\(\) \{.*?\n\}\n'
+            block = _production_block(name, pipeline, 'the pipeline')
+            text, n = re.subn(pipeline, lambda _m: block, text, count=1, flags=re.S)
+            if n != 1: raise ValueError('Cecil design changed: cannot install the pipeline drawn in parts')
+    elif name == 'crm-plus.js':
+        # "Más filtros" opens at once and loads its data in the background.
+        filtros = r"  var EXTRA = \{.*?(?=  function rerender\(\))"
+        block = _production_block(name, filtros, 'the advanced filters')
+        text, n = re.subn(filtros, lambda _m: block, text, count=1, flags=re.S)
+        if n != 1: raise ValueError('Cecil design changed: cannot install the advanced filters')
     elif name == 'equipo.html':
         block = _production_block(name, r"    \{ clave: 'ver_whatsapp_equipo',.*?\},\n", 'the team WhatsApp permission')
         after = "    { clave: 'ver_estadisticas_equipo',"
@@ -292,6 +311,8 @@ def build(output):
         'index.html','tests/test_opinion_valor_mantenimiento.py','core/config.py'})
     # Inmuebles filters (exact date, several property types): the same change is
     # in the design snapshot (cecil/filtros-inmuebles).
+    # Contactos/Clientes drawn in parts and instant "Más filtros"; Cecil gets them through with_production_modules.
+    allowed_changes.update({'lista-por-partes.js','crm-plus.js','contactos.html','clientes.html','tests/test_lista_por_partes.py'})
     allowed_changes.update({'filtro-fecha.js','propiedades.html','propiedades-plus.js','propiedades-plus.css','contactos.html',
         'clientes.html','scripts/e2e/e2e_propiedades.py','scripts/build_cecil_canary.py'})
     # Cecil launch (owner, 2026-12-10): CECIL_UI_TODOS/CECIL_MUDANZA flags and the
