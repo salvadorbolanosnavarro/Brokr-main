@@ -87,6 +87,17 @@ with sync_playwright() as pw:
     page.click("#props-filter-tipo-btn")
     check(page.locator(".prop-card").count() == 3, "sin tipos marcados se ven todos")
 
+    # El filtro de estatus se respeta aunque la lista se cargue o recargue después
+    page.click("#props-filter-est-btn")
+    page.check('#props-est-dropdown input[value="vendida"]')
+    check(page.locator(".prop-card").count() == 1, "filtro por estatus")
+    page.evaluate("loadProps()")
+    page.wait_for_selector(".prop-card")
+    check(page.locator(".prop-card").count() == 1, "recargar la lista respeta el estatus marcado")
+    page.uncheck('#props-est-dropdown input[value="vendida"]')
+    page.click("#props-filter-est-btn")
+    check(page.locator(".prop-card").count() == 3, "sin estatus marcado se ven todos")
+
     # Filtro por fecha exacta de alta: p2 se creó el 2026-08-01
     # (en el diseño de Cecil la fecha vive dentro de "Más filtros")
     if page.locator("#props-more-btn").count():

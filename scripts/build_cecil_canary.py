@@ -138,6 +138,12 @@ def with_production_modules(name, text):
     elif name == 'propiedades.html':
         plus = '<script src="propiedades-plus.js" defer></script>'
         text = _replace_once(text, plus, plus + '\n<script src="colegas-pendientes.js" defer></script>', 'the colleagues\' properties')
+        # Loading or refreshing the list used to ignore the filters already ticked.
+        text = _replace_once(text, '''    filteredProps = allProps.filter(p => mostrandoArchivadas ? p.archivada === true : p.archivada !== true);
+    currentPage = 1;
+    renderPage();
+    updateSelectionUI();
+''', '    filterProps();\n', 'the filters kept on reload')
     elif name == 'equipo.html':
         block = _production_block(name, r"    \{ clave: 'ver_whatsapp_equipo',.*?\},\n", 'the team WhatsApp permission')
         after = "    { clave: 'ver_estadisticas_equipo',"
