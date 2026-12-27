@@ -1445,18 +1445,19 @@ async function loadProps() {
   g('props-pager').style.display = 'none';
   await cargarPermisoEliminar();
   try {
-    // Sin límite duro: traemos todo (Supabase devuelve max 1000 por default,
-    // suficiente para casi cualquier agencia). Si necesitas más, abrimos paginación server-side.
-    allProps = await sbFetch('propiedades?order=created_at.desc&limit=1000');
+    // Todo el inventario: Supabase entrega máximo 1000 por petición.
+    const todas = [];
+    for (let lote; !lote || lote.length === 1000;) {
+      lote = await sbFetch('propiedades?order=created_at.desc,id&limit=1000&offset=' + todas.length);
+      todas.push(...lote);
+    }
+    allProps = todas;
     const validIds = new Set(allProps.map(p => p.id));
     for (const id of Array.from(selectedIds)) {
       if (!validIds.has(id)) selectedIds.delete(id);
     }
     poblarFiltroEtiquetas();
-    filteredProps = allProps.filter(p => mostrandoArchivadas ? p.archivada === true : p.archivada !== true);
-    currentPage = 1;
-    renderPage();
-    updateSelectionUI();
+    filterProps(); // respeta los filtros ya marcados al cargar o recargar
     const params = new URLSearchParams(window.location.search);
     const openId = params.get('id') || params.get('propiedad');
     if (openId && allProps.some(p => String(p.id) === String(openId))) openPropDetail(openId);
