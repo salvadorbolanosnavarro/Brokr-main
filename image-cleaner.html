@@ -240,16 +240,30 @@ const selBanner    = document.getElementById('sel-banner');
 const selBannerTxt = document.getElementById('sel-banner-text');
 const btnConfirmSel= document.getElementById('btn-confirm-sel');
 
-// ── Marca de agua (solo al descargar, solo para cuentas autorizadas) ──────────
+// ── Marca de agua (al descargar y al mandar a Facebook) ──────────────────────
+// NUNCA en "Utilizar en" ficha, inmueble o video: las fotos del inventario
+// alimentan las fichas y el sitio, y los agentes externos no comparten
+// inmuebles con el logotipo de otra inmobiliaria (decisión del dueño,
+// 27/dic/2026).
+//
 // Este editor lo usan muchas cuentas de Broquer que no tienen nada que ver
-// entre sí. El logotipo de la inmobiliaria SOLO debe aparecer para el dueño
-// de esa cuenta y sus colaboradores — para el resto de usuarios de Broquer
+// entre sí. El logotipo de la inmobiliaria SOLO debe aparecer para Grupo
+// Navarro: lo decide la empresa a la que pertenece la cuenta, no su correo,
+// así que los integrantes nuevos entran solos. Para el resto de usuarios
 // nunca se aplica ninguna marca de agua.
 const WATERMARK_LOGO_SRC = 'logo-inmobiliaria-navarro.png';
+const WATERMARK_ORG_IDS = [
+  '41bc8e00-0a77-438b-9fc9-36089d7d8490', // Grupo Navarro
+  'eececd5a-129d-4f53-b5b9-77753646287a'  // cuenta personal de Salvador
+];
+// Respaldo, solo si no se pudo consultar la empresa (sin conexión, etc.).
 const WATERMARK_ALLOWED_EMAILS = [
   'navarrocontactomx@gmail.com',
+  'navarromarketingmx@gmail.com',
+  'navarropropiedadesmx@gmail.com',
+  'navarrodireccionmx@gmail.com',
+  'navarrojuridicomx@gmail.com',
   'salvadorbolanosnavarro@gmail.com',
-  'juridico@gruponavarro.mx',
   'rodrigo@bolanosnavarro.com'
 ];
 
@@ -261,10 +275,36 @@ function getCurrentUserEmail() {
   } catch (e) { return ''; }
 }
 
-function shouldApplyWatermark() {
-  const email = getCurrentUserEmail();
-  return !!email && WATERMARK_ALLOWED_EMAILS.includes(email);
+function correoConMarca(email) {
+  return !!email && (email.endsWith('@gruponavarro.mx') || WATERMARK_ALLOWED_EMAILS.includes(email));
 }
+
+async function consultarOrgMarca() {
+  const pedir = () => {
+    const tk = localStorage.getItem('sb_token') || sessionStorage.getItem('sb_token') || '';
+    return fetch(API_BASE + '/org', { headers: { Authorization: 'Bearer ' + tk } });
+  };
+  let r = await pedir();
+  if (r.status === 401 && window.brokrSb && window.brokrSb.refreshNow) {
+    await window.brokrSb.refreshNow();
+    r = await pedir();
+  }
+  if (!r.ok) throw new Error('No se pudo consultar la empresa (' + r.status + ')');
+  const org = await r.json();
+  return WATERMARK_ORG_IDS.includes(org.org_id);
+}
+
+let _marcaPromise = null;
+async function shouldApplyWatermark() {
+  if (!_marcaPromise) _marcaPromise = consultarOrgMarca();
+  try { return await _marcaPromise; }
+  catch (e) {
+    _marcaPromise = null; // la próxima vez se vuelve a consultar
+    return correoConMarca(getCurrentUserEmail());
+  }
+}
+// Se consulta al abrir para que descargar o compartir no tenga que esperar.
+window.addEventListener('load', () => { shouldApplyWatermark(); });
 
 let _watermarkImgPromise = null;
 function loadWatermarkImg() {
@@ -272,7 +312,10 @@ function loadWatermarkImg() {
     _watermarkImgPromise = new Promise((resolve, reject) => {
       const img = new Image();
       img.onload = () => resolve(img);
-      img.onerror = () => reject(new Error('No se pudo cargar el logotipo de marca de agua'));
+      img.onerror = () => {
+        _watermarkImgPromise = null; // para poder reintentar
+        reject(new Error('No se pudo cargar el logotipo de marca de agua'));
+      };
       img.src = WATERMARK_LOGO_SRC;
     });
   }
@@ -318,6 +361,15 @@ async function addWatermark(dataUrl, contentType) {
 
   const outType = (contentType && contentType.includes('png')) ? 'image/png' : 'image/jpeg';
   return canvas.toDataURL(outType, 0.92);
+}
+
+// Imagen final de un resultado: con el logotipo si la cuenta lo lleva. Si el
+// logotipo falla, lanza el error: una descarga del equipo nunca sale sin marca.
+async function imagenFinal(res) {
+  const rawUrl = 'data:' + res.content_type + ';base64,' + res.cleaned_b64;
+  if (!(await shouldApplyWatermark())) return rawUrl;
+  try { return await addWatermark(rawUrl, res.content_type); }
+  catch (e) { return await addWatermark(rawUrl, res.content_type); }
 }
 
 // El backend siempre entrega la imagen editada como JPEG o PNG — nunca en
@@ -631,16 +683,12 @@ function updateCard(i, res) {
 async function downloadOne(i) {
   const res = results[i];
   if (!res || !res.cleaned_b64) return;
-  const rawUrl = 'data:' + res.content_type + ';base64,' + res.cleaned_b64;
-  let finalUrl = rawUrl;
-  if (shouldApplyWatermark()) {
-    try {
-      finalUrl = await addWatermark(rawUrl, res.content_type);
-    } catch (e) {
-      // Si falla el marcado de agua, se descarga la imagen editada sin marca
-      // para no bloquear al usuario.
-      console.error('Watermark error:', e);
-    }
+  let finalUrl;
+  try { finalUrl = await imagenFinal(res); }
+  catch (e) {
+    console.error('Watermark error:', e);
+    showToast('No se pudo poner el logotipo. Intenta de nuevo.');
+    return false;
   }
 
   // En la app nativa (Capacitor/iOS) no existe "carpeta de Descargas":
@@ -688,12 +736,9 @@ async function downloadOne(i) {
 // del resultado, listo para meterlo en un share sheet o descargarlo.
 async function buildResultFile(i) {
   const res = results[i];
-  const rawUrl = 'data:' + res.content_type + ';base64,' + res.cleaned_b64;
-  let finalUrl = rawUrl;
-  if (shouldApplyWatermark()) {
-    try { finalUrl = await addWatermark(rawUrl, res.content_type); }
-    catch (e) { console.error('Watermark error:', e); }
-  }
+  let finalUrl;
+  try { finalUrl = await imagenFinal(res); }
+  catch (e) { console.error('Watermark error:', e); return null; }
   const filename = nombreArchivoEditado(files[i].name, res.content_type);
   const blob = await (await fetch(finalUrl)).blob();
   try { return new File([blob], filename, { type: res.content_type }); }
@@ -804,12 +849,7 @@ async function downloadSelected() {
 // ── Utilizar en ficha ─────────────────────────────────────────────────────────
 function useInFicha() {
   toggleUsarMenu(false);
-  const imagesToUse = results
-    .map((res, i) => res && res.cleaned_b64
-      ? { url: 'data:' + res.content_type + ';base64,' + res.cleaned_b64,
-          name: nombreArchivoEditado(files[i].name, res.content_type) }
-      : null)
-    .filter(Boolean);
+  const imagesToUse = collectEditedImages();
 
   if (!imagesToUse.length) { showToast('No hay fotos editadas aún'); return; }
 
@@ -866,12 +906,7 @@ function guardarTransferenciaIDB(clave, valor) {
 // alta con esas imágenes ya cargadas — el agente solo llena los datos.
 async function useInNuevoInmueble() {
   toggleUsarMenu(false);
-  const imagesToUse = results
-    .map((res, i) => res && res.cleaned_b64
-      ? { url: 'data:' + res.content_type + ';base64,' + res.cleaned_b64,
-          name: nombreArchivoEditado(files[i].name, res.content_type) }
-      : null)
-    .filter(Boolean);
+  const imagesToUse = collectEditedImages();
 
   if (!imagesToUse.length) { showToast('No hay fotos editadas aún'); return; }
 
@@ -893,6 +928,7 @@ async function useInNuevoInmueble() {
 }
 
 // ── Utilizar en Facebook Ads ──────────────────────────────────────────────────
+// Limpias, sin logotipo: para fichas, inmuebles y video.
 function collectEditedImages() {
   return results
     .map((res, i) => res && res.cleaned_b64
@@ -902,9 +938,28 @@ function collectEditedImages() {
     .filter(Boolean);
 }
 
-function useInFacebookAds() {
+// Con el logotipo (si la cuenta lo lleva): para publicidad propia. Avisa y
+// regresa null si no se pudo poner.
+async function editadasConMarca() {
+  const listas = [];
+  try {
+    for (let i = 0; i < results.length; i++) {
+      const res = results[i];
+      if (!res || !res.cleaned_b64) continue;
+      listas.push({ url: await imagenFinal(res), name: nombreArchivoEditado(files[i].name, res.content_type) });
+    }
+    return listas;
+  } catch (e) {
+    console.error('Watermark error:', e);
+    showToast('No se pudo poner el logotipo. Intenta de nuevo.');
+    return null;
+  }
+}
+
+async function useInFacebookAds() {
   toggleUsarMenu(false);
-  const imagesToUse = collectEditedImages();
+  const imagesToUse = await editadasConMarca();
+  if (!imagesToUse) return;
   if (!imagesToUse.length) { showToast('No hay fotos editadas aún'); return; }
 
   // Facebook permite máximo 10 tarjetas por carrusel.
