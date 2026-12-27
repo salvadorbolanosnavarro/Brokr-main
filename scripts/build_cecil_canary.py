@@ -221,6 +221,12 @@ def with_production_modules(name, text):
         carga = r'// Todas las pendientes \(de 1000.*?\nasync function cargarTodo\(\) \{\n'
         text = _replace_once(text, 'async function cargarTodo() {\n', _production_block(name, carga, 'the tasks loader'), 'the tasks loader')
         text = _replace_once(text, "      sbFetch('tareas?select=*&order=completada.asc,fecha_entrega.asc.nullslast,created_at.desc&limit=500'),\n", '      traerTareas(),\n', 'the tasks loader')
+    elif name == 'image-cleaner.html':
+        # Whose downloads carry the agency's logo.
+        lista = r'const WATERMARK_ALLOWED_EMAILS = \[.*?\];\n'
+        block = _production_block(name, lista, 'the watermark accounts')
+        text, n = re.subn(lista, lambda _m: block, text, flags=re.S)
+        if n != 1: raise ValueError('Cecil design changed: cannot install the watermark accounts')
     elif name == 'contactos-ficha.js':
         text = _replace_once(text, COPIA_LOCAL + ' (_) {}', 'bkContactos.guardar(_contactosMem);', 'the contacts local copy')
     elif name == 'app-shell.js':
@@ -435,7 +441,8 @@ def build(output):
         'migracion-easybroker-completa.sql','.gitignore',
         'tests/test_eb_arranque.py','tests/test_eb_extractor.py','tests/test_eb_subir_arranque.py',
         'tests/test_eb_contactos_mapeo.py','tests/test_eb_contact_import_guardar.py',
-        'tests/test_eb_migracion_job.py','tests/test_eb_migracion_mapeo.py','tareas.html','tests/test_tareas_todas.py',
+        'tests/test_eb_migracion_job.py','tests/test_eb_migracion_mapeo.py','tareas.html','tests/test_tareas_todas.py','image-cleaner.html','core/contact_import.py',
+        'migracion-miembros-correo-easybroker.sql','tests/test_correo_easybroker.py','tests/test_main_agent_map_reads_core_refactor.py',
         'tests/test_easybroker_lotes_llaves.py','tests/test_easybroker_mapping_core.py',
         'tests/test_contactos_dedupe_y_reporte.py','tests/test_migracion_easybroker_completa_sql.py',
         'tests/test_core_database_paginacion.py','tests/test_core_database_public_read.py',
