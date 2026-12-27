@@ -56,6 +56,19 @@ def direccion(f):
     return f["calle"], f["num_exterior"], f["num_interior"]
 
 
+class NoComparte(unittest.TestCase):
+    def test_false_sin_comision_capturada_es_no_indicado(self):
+        op = {"type": "sale", "amount": 1, "currency": "MXN", "commission": {"type": "unspecified"}}
+        self.assertIsNone(mapear(MODULO, operations=[op], share_commission=False)["comision_compartida"])
+        self.assertIs(mapear(MODULO, share_commission=False)["comision_compartida"], False)
+
+
+class NumeroDeRelleno(unittest.TestCase):
+    def test_un_punto_no_es_numero(self):
+        self.assertEqual(direccion(con_calle("Calle Ejemplo", ext=".", inte="-")), ("Calle Ejemplo", None, None))
+        self.assertEqual(direccion(con_calle("Calle Ejemplo", ext="S/N")), ("Calle Ejemplo", "S/N", None))
+
+
 class Comision(unittest.TestCase):
     def test_porcentaje(self):
         f = mapear(MODULO)
@@ -152,8 +165,8 @@ class Reimportar(unittest.TestCase):
         self.assertEqual(self.fusionar(MODULO, {"comision_venta_pct": 0})["comision_venta_pct"], 0)
 
     def test_llena_lo_vacio(self):
-        f = self.fusionar(FIJO, {"eb_public_id": "EB-FIJO01", "calle": "villahermosa", "exclusiva": "no_indicado", "comision_compartida": True})
-        self.assertEqual((f["comision_venta_monto"], f["exclusiva"], f["comision_compartida_pct"], f["calle"]), (50000.0, "si", 50.0, "villahermosa"))
+        f = self.fusionar(FIJO, {"eb_public_id": "EB-FIJO01", "calle": "calle ejemplo", "exclusiva": "no_indicado", "comision_compartida": True})
+        self.assertEqual((f["comision_venta_monto"], f["exclusiva"], f["comision_compartida_pct"], f["calle"]), (50000.0, "si", 50.0, "calle ejemplo"))
 
     def test_no_mezcla_dos_direcciones(self):
         f = self.fusionar(MODULO, {"calle": "Av. Camelinas", "colonia": "Chapultepec"})
