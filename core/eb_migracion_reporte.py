@@ -67,9 +67,17 @@ async def generar_reporte(ctx) -> dict:
     paquete: dict = {}
     excluidos: dict = {}
 
+    # Listados que EasyBroker tiene sin operación: Cecil exige una (operacion es
+    # NOT NULL) y no hay forma honesta de inventarla, así que el paso los salta.
+    # Se restan aquí para que el reporte no los cuente como pérdida.
+    pasos = await ctx.db.get("eb_migracion_pasos", {
+        "org_id": f"eq.{ctx.org_id}", "paso": "eq.propiedades", "select": "conteos"}) or []
+    saltados = (pasos[0].get("conteos") or {}) if pasos else {}
+
     # Propiedades por estatus (API pública).
     for s in ESTATUS_PROPIEDAD:
         eb[("propiedades", s)] = await _total_eb(ctx, "/properties", [("search[statuses][]", s)])
+        excluidos[("propiedades", s)] = len(saltados.get(f"sin_operacion_{s}") or [])
         cecil[("propiedades", s)] = await _contar(ctx, "propiedades", {"eb_estatus": f"eq.{s}", "eb_public_id": "not.is.null"})
 
     # Contactos por estatus (API pública). Los fusionados por la limpieza de

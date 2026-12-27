@@ -138,8 +138,14 @@ class BaseFalsa(J.Db):
 
 _PREF = {"published": "PU", "not_published": "NP", "reserved": "RS", "sold": "SO", "rented": "RN", "suspended": "SU"}
 PROPS = {s: [{"public_id": f"EB-{_PREF[s]}{i}", "title": f"{s} {i}", "status": s,
+              "operations": [{"type": "sale", "amount": 1_000_000 + i, "currency": "MXN"}],
               "agent": {"email": "marketing@gruponavarro.mx"}} for i in range(n)]
          for s, n in {"published": 60, "not_published": 3, "reserved": 1, "sold": 2, "rented": 1, "suspended": 4}.items()}
+# Borrador sin operación, como los 7 que tiene la cuenta real: propiedades.operacion
+# es NOT NULL, así que se salta y se reporta en vez de tirar su lote con un 23502.
+PROPS["not_published"].append({"public_id": "EB-SINOP", "title": "Propiedad para etiquetas",
+                               "status": "not_published", "operations": [],
+                               "agent": {"email": "marketing@gruponavarro.mx"}})
 CONTACTOS = [{"id": 1000 + i, "full_name": f"Lead {i}", "status": ["Nuevo", "Contactado", "Propietario", "Sin estatus"][i % 4],
               "phones": [{"type": "Mobile", "phone": f"443{i:07d}"}], "created_at": "2026-01-01T00:00:00-06:00",
               "agent": {"email": "marketing@gruponavarro.mx"}} for i in range(70)]
@@ -284,7 +290,8 @@ class MigracionPersistente(unittest.TestCase):
         self.assertEqual(self.correr(), "terminada")
         db = self.db
         props = db.tabla("propiedades")
-        self.assertEqual(len(props), 71)
+        self.assertEqual(len(props), 71)   # 72 leídas: la de operations=[] se salta
+        self.assertNotIn("EB-SINOP", {p["eb_public_id"] for p in props})
         self.assertEqual(sum(1 for p in props if p["archivada"]), 4)
         self.assertTrue(all(p["estatus"] == "suspendida" for p in props if p["eb_estatus"] in ("suspended", "not_published")))
         cont = db.tabla("contactos")

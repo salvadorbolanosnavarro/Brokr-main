@@ -335,6 +335,7 @@ def build(output):
         'scripts/extraer_easybroker.py','scripts/dedupe_contactos_cuenta.py',
         'migracion-easybroker-completa.sql','.gitignore',
         'tests/test_eb_arranque.py','tests/test_eb_extractor.py','tests/test_eb_subir_arranque.py',
+        'tests/test_eb_migracion_sin_operacion.py',
         'tests/test_eb_contactos_mapeo.py','tests/test_eb_contact_import_guardar.py',
         'tests/test_eb_migracion_job.py','tests/test_eb_migracion_mapeo.py',
         'tests/test_easybroker_lotes_llaves.py','tests/test_easybroker_mapping_core.py',

@@ -180,10 +180,17 @@ async def paso_propiedades(ctx: Contexto, cursor: dict) -> tuple[dict, Optional[
             "org_id": f"eq.{ctx.org_id}", "eb_public_id": f"in.({','.join(pids)})",
             "select": "eb_public_id,notas,estatus," + ",".join(EB_COLUMNAS_FASE9)}, timeout=30)
         prev = {r["eb_public_id"]: r for r in prev_rows}
-        filas, propietarios = [], {}
+        filas, propietarios, sin_operacion = [], {}, []
         for full in detalles:
             pid = full.get("public_id")
             if not pid:
+                continue
+            if not (full.get("operations") or []):
+                # EasyBroker admite listados sin operación (borradores a medias);
+                # propiedades.operacion es NOT NULL y no hay forma honesta de
+                # inventarla. Se anotan y se saltan: antes uno solo tiraba con
+                # un 23502 el lote de 50 entero y detenía toda la migración.
+                sin_operacion.append(pid)
                 continue
             inm = _eb_to_brokr(full, ctx.user_id)
             inm["org_id"] = ctx.org_id
@@ -205,6 +212,9 @@ async def paso_propiedades(ctx: Contexto, cursor: dict) -> tuple[dict, Optional[
             await ctx.db.upsert("propiedades", uniformes(filas), conflict="org_id,eb_public_id",
                                 prefer="resolution=merge-duplicates,return=minimal", timeout=60)
         conteo["guardadas"] = len(filas)
+        if sin_operacion:
+            # Por estatus, para que el reporte 1 a 1 los reste del renglón que toca.
+            conteo[f"sin_operacion_{eb_status}"] = sin_operacion
         if propietarios:
             if ctx._indice_propietarios is None:
                 ctx._indice_propietarios = await indice_contactos_org(ctx.org_id, ctx.db.get)
