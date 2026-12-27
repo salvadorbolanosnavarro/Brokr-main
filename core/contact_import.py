@@ -22,7 +22,7 @@ async def map_org_agents(org_id: str, user_id: str) -> dict:
         try:
             miembros = await get_rows(
                 "organizacion_miembros",
-                {"org_id": f"eq.{org_id}", "select": "user_id", "limit": "200"},
+                {"org_id": f"eq.{org_id}", "select": "user_id,correo_easybroker", "limit": "200"},
                 timeout=15,
             )
         except httpx.HTTPStatusError:
@@ -47,6 +47,11 @@ async def map_org_agents(org_id: str, user_id: str) -> dict:
                 nm = _nrm(u.get("nombre"))
                 if nm:
                     por_nombre[nm] = uid
+            # Quien usa otro correo en EasyBroker sigue siendo la misma cuenta.
+            for m in miembros:
+                eb = (m.get("correo_easybroker") or "").strip().lower()
+                if eb and m.get("user_id"):
+                    por_email.setdefault(eb, m["user_id"])
     except Exception as e:
         print(f"[importar] No se pudo leer el mapa de agentes: {e}")
     return {"por_email": por_email, "por_nombre": por_nombre, "_nrm": _nrm}

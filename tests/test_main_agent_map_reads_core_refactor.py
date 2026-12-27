@@ -22,7 +22,7 @@ class MainAgentMapReadsCoreRefactorTests(unittest.TestCase):
         block = self.block
         self.assertIn('miembros = await get_rows(\n                "organizacion_miembros",', block)
         self.assertIn('"org_id": f"eq.{org_id}"', block)
-        self.assertIn('"select": "user_id"', block)
+        self.assertIn('"select": "user_id,correo_easybroker"', block)
         self.assertIn('"limit": "200"', block)
         self.assertIn('perfiles = await get_rows(\n                    "usuarios",', block)
         self.assertIn('"id": f"in.({\',\'.join(ids)})"', block)
