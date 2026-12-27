@@ -6,7 +6,7 @@ import unittest
 
 from core.eb_migracion_mapeo import (
     Resolver, eb_id_interes, mapear_conversacion, mapear_evento, mapear_interes, mapear_lista,
-    mapear_operacion, mapear_tarea,
+    mapear_operacion, mapear_tarea, nombres_por_correo,
 )
 
 
@@ -42,6 +42,22 @@ class Tareas(unittest.TestCase):
         self.assertEqual((f["asignado_a"], f["propiedad_id"], f["contacto_id"]), ("u-gaby", "p-indep", None))
         self.assertIn("No migrado", f["notas"])
         self.assertIn("EB-NOEXISTE", f["notas"])
+
+    def test_un_dia_sin_hora_queda_en_ese_dia_en_mexico(self):
+        def entrega(due):
+            return mapear_tarea({"id": 1, "name": "x", "due": due, "completed": False}, resolver())["fecha_entrega"]
+        self.assertEqual(entrega("2026-12-02"), "2026-12-02T12:00:00-06:00")
+        self.assertEqual(entrega("2026-10-12T14:00:00-06:00"), "2026-10-12T14:00:00-06:00")
+        self.assertIsNone(entrega(None))
+
+    def test_el_correo_dice_de_que_cuenta_es_el_nombre_de_easybroker(self):
+        r = resolver()
+        r.agentes_email = {"contacto@x.mx": "u-1", "juridico@x.mx": "u-2"}
+        r.agentes_nombre = {"navarro": "u-1", "rodrigo bolanos": "otra-cuenta", **nombres_por_correo([
+            {"listing_agent": {"name": "Yesica Cisneros", "email": "Contacto@x.mx"}, "status": "closed"},
+            {"assigned_to": {"name": "Rodrigo Bolaños", "email": "juridico@x.mx"}, "created_by": None},
+            {"owner": {"name": "Ya no está", "email": "otro@x.mx"}}, None], r.agentes_email)}
+        self.assertEqual((r.agente("Yesica Cisneros"), r.agente("Rodrigo Bolaños"), r.agente("Ya no está")), ("u-1", "u-2", None))
 
 
 class Historial(unittest.TestCase):

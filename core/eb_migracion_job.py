@@ -31,7 +31,7 @@ import httpx
 from core import database as _database
 from core.eb_migracion_mapeo import (
     Resolver, eb_id_interes, mapear_conversacion, mapear_evento, mapear_interes,
-    mapear_lista, mapear_operacion, mapear_tarea, sin_vacios,
+    mapear_lista, mapear_operacion, mapear_tarea, nombres_por_correo, sin_vacios,
 )
 
 PAGINA_PAQUETE = 200
@@ -97,11 +97,15 @@ class Contexto:
                 mapa.setdefault(str(f["eb_id"]), f["contacto_id"])
             props = await self.db.get("propiedades", {"org_id": org, "eb_public_id": "not.is.null",
                                                      "select": "id,eb_public_id"}, timeout=60)
+            por_email = dict(self.mapa_agentes.get("por_email") or {})
+            agentes = await self.db.get("eb_paquete", {"org_id": org, "entidad": "in.(operacion,contacto,lista)",
+                                                       "select": "payload", "order": "entidad.asc,eb_id.asc"}, timeout=60)
             self._resolver = Resolver(
                 org_id=self.org_id, user_id=self.user_id, contactos=mapa,
                 propiedades={p["eb_public_id"]: p["id"] for p in props if p.get("eb_public_id")},
-                agentes_email=dict(self.mapa_agentes.get("por_email") or {}),
-                agentes_nombre=dict(self.mapa_agentes.get("por_nombre") or {}),
+                agentes_email=por_email,
+                agentes_nombre={**(self.mapa_agentes.get("por_nombre") or {}),
+                                **nombres_por_correo([a.get("payload") for a in agentes], por_email)},
             )
         return self._resolver
 

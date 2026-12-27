@@ -320,6 +320,15 @@ class MigracionPersistente(unittest.TestCase):
         self.assertEqual((intereses["easybroker"], intereses["excluidos"], intereses["cecil"]), (6, 1, 5))
         self.assertEqual(db.tabla("eb_migracion")[0]["estado"], "terminada")
 
+    def test_las_tareas_se_asignan_por_el_correo_aunque_el_nombre_sea_otro(self):
+        self.db.tabla("eb_paquete").append({"org_id": ORG, "entidad": "operacion", "eb_id": "x9", "payload": {
+            "id": "x9", "operation_type": "sale", "status": "closed", "buyer_agent": {"name": "Yesica C", "email": "marketing@gruponavarro.mx"}}})
+        self.db.tabla("eb_paquete").append({"org_id": ORG, "entidad": "tarea", "eb_id": "t9", "payload": {
+            "id": "t9", "name": "z", "completed": False, "due": "2026-12-02", "assigned_to": "Yesica C", "created_by": "Nora Navarro"}})
+        self.correr()
+        t = next(t for t in self.db.tabla("tareas") if t["eb_id"] == "t9")
+        self.assertEqual((t["asignado_a"], t["user_id"], t["fecha_entrega"]), ("u-salva", "u-nora", "2026-12-02T12:00:00-06:00"))
+
     def test_ficha_incompleta_no_tira_su_pagina(self):
         """El caso real: EB-IN5533, un borrador sin operación ni precio."""
         self.assertEqual(self.correr(), "terminada")
