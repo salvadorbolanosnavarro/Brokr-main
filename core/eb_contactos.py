@@ -41,6 +41,10 @@ ESTATUS_EB = {
     "": ("otro", "nuevo"),
 }
 
+# Los que entran al pipeline al importarse. Descartado, Basura, Otros y Sin
+# estatus se quedan sólo en el Directorio: lo llenarían de quien ya no sigue.
+EN_PIPELINE = frozenset({"nuevo", "contactado", "activo", "futuro", "cerrado"})
+
 
 def mapear_estatus(status: Optional[str]) -> tuple[str, Optional[str]]:
     """(tipo, etapa) de Cecil para un estatus de EasyBroker.
@@ -179,6 +183,7 @@ def fila_nueva(m: dict, *, org_id: Optional[str], user_id: str, agente_uid: Opti
         **{k: v for k, v in m.items() if k != "fecha_alta"},
     }
     fila["tipo"] = m.get("tipo") or "otro"
+    fila["es_potencial"] = _clave(m.get("eb_estatus")) in EN_PIPELINE
     fila["nombre"] = m["nombre"] or "Sin nombre"
     if fila.get("estatus"):
         fila["etapa_cambiada_en"] = fila["created_at"]

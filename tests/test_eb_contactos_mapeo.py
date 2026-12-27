@@ -54,6 +54,15 @@ class Contacto(unittest.TestCase):
         self.assertEqual((f["tipo"], f["user_id"]), ("arrendador", "u-yo"))
         self.assertNotIn("estatus", f)
 
+    def test_solo_los_clientes_vivos_y_cerrados_entran_al_pipeline(self):
+        def entra(status):
+            m = mapear_contacto({"id": 1, "full_name": "Z", "status": status})
+            return fila_nueva(m, org_id="o1", user_id="u", agente_uid=None, ahora="t", contacto_id="c")["es_potencial"]
+        for s in ("Nuevo", "Contactado", "Activo", "Futuro", "Cerrado"):
+            self.assertIs(entra(s), True, s)
+        for s in ("Descartado", "Basura", "Propietario", "Agente", "Valuador", "Jurídico", "Otros", None, "Inventado"):
+            self.assertIs(entra(s), False, s)
+
 
 class Parche(unittest.TestCase):
     def test_no_pisa_lo_trabajado_y_adelanta_la_fecha(self):
