@@ -49,6 +49,26 @@ class Resolver:
         return self.agentes_nombre.get(_clave(texto))
 
 
+def nombres_por_correo(payloads: list, por_email: dict) -> dict:
+    """nombre normalizado en EasyBroker → user_id de Cecil. Tareas e historial
+    traen sólo el nombre del agente, que puede no ser el de su cuenta de Cecil;
+    operaciones y contactos traen {name, email}, y el correo sí la identifica."""
+    out = {}
+    for p in payloads:
+        for quien in (p or {}).values():
+            if isinstance(quien, dict) and quien.get("name"):
+                uid = por_email.get(str(quien.get("email") or "").strip().lower())
+                if uid:
+                    out[_clave(quien["name"])] = uid
+    return out
+
+
+def _fecha_entrega(v: Any) -> Optional[str]:
+    """Un día sin hora va al mediodía de México, como las tareas de Cecil: a
+    medianoche UTC se vería (y vencería) el día anterior."""
+    return f"{v}T12:00:00-06:00" if v and len(str(v)) == 10 else v or None
+
+
 def _txt(v: Any, n: int) -> Optional[str]:
     s = str(v).strip() if v is not None else ""
     return s[:n] or None
@@ -100,7 +120,7 @@ def mapear_tarea(t: dict, r: Resolver) -> dict:
         "titulo": _txt(t.get("name"), 500) or "Tarea de EasyBroker",
         "descripcion": _txt(t.get("description"), 4000),
         "categoria": _txt(t.get("category"), 60),
-        "fecha_entrega": t.get("due") or None,
+        "fecha_entrega": _fecha_entrega(t.get("due")),
         "completada": completada,
         "fecha_completada": t.get("completed_at") if completada else None,
         "contacto_id": contactos[0] if contactos else None,

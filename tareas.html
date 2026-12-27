@@ -540,16 +540,36 @@ function construirVinculos(tareasList, filasContactos, filasPropiedades) {
   return { contactos: aArrays(v.contactos), propiedades: aArrays(v.propiedades) };
 }
 
+// Todas las pendientes (de 1000 en 1000, el tope de Supabase) y las 500
+// completadas más recientes. Con un solo límite de 500 las vencidas viejas
+// llenaban la lista y las de hoy en adelante no aparecían.
+async function traerTareas() {
+  const pendientes = async () => {
+    const todas = [];
+    for (let desde = 0; ; desde += 1000) {
+      const p = await sbFetch('tareas?select=*&completada=eq.false&order=fecha_entrega.asc.nullslast,created_at.desc,id.asc&limit=1000&offset=' + desde);
+      if (!Array.isArray(p)) return todas;
+      todas.push(...p);
+      if (p.length < 1000) return todas;
+    }
+  };
+  const [p, c] = await Promise.all([
+    pendientes(),
+    sbFetch('tareas?select=*&completada=eq.true&order=fecha_completada.desc.nullslast,created_at.desc&limit=500'),
+  ]);
+  return p.concat(Array.isArray(c) ? c : []);
+}
+
 async function cargarTodo() {
   const lista = g('tk-lista');
   lista.innerHTML = '<div class="tk-empty"><h3>Cargando tareas…</h3></div>';
   try {
     const [t, c, p] = await Promise.all([
-      sbFetch('tareas?select=*&order=completada.asc,fecha_entrega.asc.nullslast,created_at.desc&limit=500'),
+      traerTareas(),
       sbFetch('contactos?select=id,nombre&order=updated_at.desc&limit=1000'),
       sbFetch('propiedades?select=id,titulo,clave_interna&order=updated_at.desc&limit=1000'),
     ]);
-    tareas = Array.isArray(t) ? t : [];
+    tareas = t;
     contactosMin = Array.isArray(c) ? c : [];
     propsMin = Array.isArray(p) ? p : [];
     // Los vínculos se piden SOLO para las tareas cargadas. Antes se pedía
