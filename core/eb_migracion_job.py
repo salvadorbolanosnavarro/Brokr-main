@@ -36,6 +36,7 @@ from core.eb_migracion_mapeo import (
 
 PAGINA_PAQUETE = 200
 LEASE_SEGUNDOS = 180
+ESPERA_TURNO = 30  # segundos entre intentos mientras otro proceso tiene el lease
 REINTENTOS_PAGINA = 3
 
 ENTIDADES_PAQUETE = ("contacto", "tarea", "evento", "operacion", "interes", "conversacion", "lista")
@@ -483,6 +484,10 @@ class Estado:
             prefer="return=representation")
         return bool(filas)
 
+    async def sigue_en_curso(self) -> bool:
+        return bool(await self.db.get("eb_migracion", {"org_id": f"eq.{self.org_id}", "estado": "eq.en_curso",
+                                                       "select": "org_id"}))
+
     async def soltar_lease(self, estado: str, error: Optional[str] = None) -> None:
         datos: dict = {"estado": estado, "error": error, "lease_dueno": None, "lease_hasta": None,
                        "actualizado_en": ahora_iso()}
@@ -592,6 +597,19 @@ async def contexto_para(org_id: str, user_id: str, *, db: Optional[Db] = None) -
                     mapa_agentes=mapa, progreso=lambda t: set_import_progress(user_id, t))
 
 
+async def correr_hasta_terminar(ctx: Contexto, estado: Estado, *, dormir=asyncio.sleep) -> str:
+    """Como `correr`, pero si otro proceso tiene el lease espera su turno.
+
+    En un redeploy el servidor nuevo arranca con el lease del anterior todavía
+    vigente: con un solo intento la migración se quedaba detenida «en curso».
+    Si la pausaron (ya no está en curso), no insiste."""
+    while True:
+        r = await correr(ctx, estado, dormir=dormir)
+        if r != "perdida" or not await estado.sigue_en_curso():
+            return r
+        await dormir(ESPERA_TURNO)
+
+
 async def _correr_en_fondo(org_id: str, user_id: str) -> None:
     db = Db()
     estado = Estado(db, org_id, DUENO_PROCESO)
@@ -602,7 +620,7 @@ async def _correr_en_fondo(org_id: str, user_id: str) -> None:
             await estado.soltar_lease("error", str(e))
         return
     try:
-        await correr(ctx, estado)
+        await correr_hasta_terminar(ctx, estado)
     except Exception as e:
         print(f"[eb-migracion] {org_id}: {e}")
 

@@ -376,6 +376,30 @@ class MigracionPersistente(unittest.TestCase):
         self.db.tabla("eb_migracion")[0]["lease_hasta"] = "2000-01-01T00:00:00+00:00"
         self.assertTrue(asyncio.run(e2.tomar_lease()))
 
+    def esperar_turno(self, al_tercer_intento):
+        """proc-2 arranca con el lease de proc-1 vigente, como en un redeploy."""
+        self.assertTrue(asyncio.run(J.Estado(self.db, ORG, "proc-1").tomar_lease()))
+        esperas = []
+
+        async def dormir(s):
+            esperas.append(s)
+            self.assertLess(len(esperas), 10, "no deja de esperar")
+            if len(esperas) == 3:
+                self.db.tabla("eb_migracion")[0].update(al_tercer_intento)
+        r = asyncio.run(J.correr_hasta_terminar(nuevo_ctx(self.db, self.eb), J.Estado(self.db, ORG, "proc-2"),
+                                                dormir=dormir))
+        return r, esperas
+
+    def test_tras_un_redeploy_espera_a_que_venza_el_turno(self):
+        r, esperas = self.esperar_turno({"lease_hasta": "2000-01-01T00:00:00+00:00"})
+        self.assertEqual((r, esperas), ("terminada", [J.ESPERA_TURNO] * 3))
+        self.assertEqual(len(self.db.tabla("propiedades")), 71)
+
+    def test_si_la_pausan_deja_de_esperar(self):
+        r, esperas = self.esperar_turno({"estado": "pausada"})
+        self.assertEqual((r, len(esperas)), ("perdida", 3))
+        self.assertEqual(self.db.tabla("propiedades"), [])
+
     def test_429_sostenido_guarda_avance_y_se_retoma(self):
         self.eb.fallar_en = {"/contacts"}
         self.assertEqual(self.correr(), "error")
