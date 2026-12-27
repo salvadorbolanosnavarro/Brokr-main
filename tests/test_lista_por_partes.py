@@ -1,9 +1,12 @@
 """Con miles de contactos la lista se dibuja por partes y «Más filtros» abre al instante."""
 import re
+import shutil
+import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
-from scripts.build_cecil_canary import MODULOS_PRODUCCION, git, DESIGN_REF, with_production_modules
+from scripts.build_cecil_canary import MODULOS_PRODUCCION, PAGINAS_EN_PARALELO, git, DESIGN_REF, with_production_modules
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -20,6 +23,22 @@ class ListaPorPartes(unittest.TestCase):
         abrir = re.search(r'window\.crmAbrirFiltros = .*?document\.body\.appendChild\(ov\)', plus, re.S).group(0)
         self.assertNotIn('await cargarExtrasFiltros', abrir.split("[data-ok]")[0])
         self.assertIn('await cargarExtrasFiltros()', plus)
+
+        # Nadie vuelve a guardar miles de contactos en localStorage ni a bajarlos en fila.
+        for texto in (contactos, clientes, leer('contactos-ficha.js')):
+            self.assertNotIn('LS_CACHE', texto)
+            self.assertIn('bkContactos.guardar(_contactosMem)', texto)
+        for pagina in (contactos, clientes):
+            self.assertIn('await bkContactos.traer(', pagina)
+            self.assertIn('bkContactos.aviso(', pagina)
+        self.assertIn("indexedDB.deleteDatabase('bk-listas')", leer('app-shell.js'))
+
+    @unittest.skipUnless(shutil.which('node'), 'node')
+    def test_carga(self):
+        with tempfile.NamedTemporaryFile('w', suffix='.js') as f:
+            f.write(PAGINAS_EN_PARALELO); f.flush()
+            r = subprocess.run(['node', str(ROOT / 'tests/check_carga_contactos.cjs'), f.name], capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
 
     def test_broquer(self):
         self.revisar(lambda n: (ROOT / n).read_text(encoding='utf-8'))

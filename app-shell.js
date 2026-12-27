@@ -1313,13 +1313,14 @@ body[data-app="verificador"] .top-header { display: none !important; }
     const parts = name.trim().split(/\s+/);
     return ((parts[0]?.[0] || '') + (parts[1]?.[0] || '')).toUpperCase() || 'U';
   }
-  // Copias locales de listas (Contactos/Clientes) de cualquier cuenta: se
-  // borran al salir para que otra cuenta del mismo navegador no las vea.
+  // Copias locales de Contactos/Clientes: se borran al salir para que
+  // otra cuenta del mismo navegador no las vea.
   function limpiarCopiasLocales() {
     try {
       Object.keys(localStorage)
         .filter(k => k.startsWith('brokr_contactos_cache') || k.startsWith('brokr_clientes_cache'))
         .forEach(k => localStorage.removeItem(k));
+      indexedDB.deleteDatabase('bk-listas');
     } catch (_) {}
   }
   function doLogout() {

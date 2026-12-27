@@ -143,7 +143,7 @@ async function toggleDetPotencial() {
   ctRenderEstado(detContacto);
   try {
     await bkPatchContacto(c.id, { es_potencial: nuevo });
-    try { localStorage.setItem(LS_CACHE, JSON.stringify(_contactosMem)); } catch (_) {}
+    bkContactos.guardar(_contactosMem);
     renderActual();
     showToast(nuevo ? 'Ahora aparece en Clientes' : 'Salió del pipeline de Clientes');
   } catch (e) {
