@@ -22,7 +22,9 @@ class MainReminderTasksReadCoreRefactorTests(unittest.TestCase):
         self.assertIn('tareas = await get_rows(\n                "tareas",', block)
         self.assertIn('"select": "id,user_id,titulo,fecha_entrega,recordatorio_minutos_antes"', block)
         self.assertIn('"completada": "eq.false", "recordatorio_enviado": "eq.false"', block)
-        self.assertIn('"fecha_entrega": "not.is.null", "limit": "200"', block)
+        # Sin las vencidas viejas: con muchas pendientes tapaban las de hoy.
+        self.assertIn('"fecha_entrega": f"gte.{(ahora - timedelta(hours=6)).isoformat()}"', block)
+        self.assertIn('"order": "fecha_entrega.asc", "limit": "200"', block)
         self.assertIn("timeout=15", block)
         self.assertIn("except httpx.HTTPStatusError as e:", block)
         self.assertIn('texto = e.response.text if e.response is not None else ""', block)

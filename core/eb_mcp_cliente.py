@@ -33,6 +33,10 @@ class ErrorConector(RuntimeError):
     pass
 
 
+class SesionPerdida(ErrorConector):
+    """Hay que volver a dar permiso en EasyBroker."""
+
+
 def _b64(b: bytes) -> str:
     return base64.urlsafe_b64encode(b).rstrip(b"=").decode()
 
@@ -57,13 +61,13 @@ class Credenciales:
         return d
 
 
-async def registrar(http: httpx.AsyncClient, cred: Credenciales) -> str:
+async def registrar(http: httpx.AsyncClient, cred: Credenciales, redirect: str = REDIRECT) -> str:
     d = cred.get()
     if d.get("client_id"):
         return d["client_id"]
     r = await http.post(f"{BASE}/oauth/clients", json={
         "client_name": "Cecil - migración de cuenta",
-        "redirect_uris": [REDIRECT],
+        "redirect_uris": [redirect],
         "grant_types": ["authorization_code", "refresh_token"],
         "response_types": ["code"],
         "token_endpoint_auth_method": "none",
@@ -73,13 +77,13 @@ async def registrar(http: httpx.AsyncClient, cred: Credenciales) -> str:
     return cred.set(client_id=r.json()["client_id"])["client_id"]
 
 
-async def url_autorizacion(http: httpx.AsyncClient, cred: Credenciales) -> str:
-    client_id = await registrar(http, cred)
+async def url_autorizacion(http: httpx.AsyncClient, cred: Credenciales, redirect: str = REDIRECT) -> str:
+    client_id = await registrar(http, cred, redirect)
     verificador, reto = pkce()
     estado = _b64(secrets.token_bytes(16))
     cred.set(verificador=verificador, estado=estado)
     return f"{BASE}/oauth/authorize?" + urlencode({
-        "response_type": "code", "client_id": client_id, "redirect_uri": REDIRECT, "scope": "mcp",
+        "response_type": "code", "client_id": client_id, "redirect_uri": redirect, "scope": "mcp",
         "state": estado, "code_challenge": reto, "code_challenge_method": "S256", "resource": MCP_URL,
     })
 
@@ -95,10 +99,10 @@ def codigo_de(texto: str, estado: str) -> str:
     return q["code"][0]
 
 
-async def canjear(http: httpx.AsyncClient, cred: Credenciales, codigo: str) -> dict:
+async def canjear(http: httpx.AsyncClient, cred: Credenciales, codigo: str, redirect: str = REDIRECT) -> dict:
     d = cred.get()
     r = await http.post(f"{BASE}/oauth/token", data={
-        "grant_type": "authorization_code", "code": codigo, "redirect_uri": REDIRECT,
+        "grant_type": "authorization_code", "code": codigo, "redirect_uri": redirect,
         "client_id": d["client_id"], "code_verifier": d["verificador"], "resource": MCP_URL,
     })
     if r.status_code >= 400:
@@ -114,13 +118,15 @@ def _guardar_token(cred: Credenciales, t: dict, **extra) -> dict:
 async def renovar(http: httpx.AsyncClient, cred: Credenciales) -> dict:
     d = cred.get()
     if not d.get("refresh_token"):
-        raise ErrorConector("No hay sesión con EasyBroker: corre primero «conectar».")
+        raise SesionPerdida("No hay sesión con EasyBroker: corre primero «conectar».")
     r = await http.post(f"{BASE}/oauth/token", data={
         "grant_type": "refresh_token", "refresh_token": d["refresh_token"], "client_id": d["client_id"],
         "resource": MCP_URL,
     })
+    if r.status_code == 429 or r.status_code >= 500:
+        raise _Reintentar(f"renovar sesión: {r.status_code}")
     if r.status_code >= 400:
-        raise ErrorConector(f"No se pudo renovar la sesión ({r.status_code}); vuelve a «conectar».")
+        raise SesionPerdida(f"No se pudo renovar la sesión ({r.status_code}); vuelve a «conectar».")
     return _guardar_token(cred, r.json())
 
 
@@ -238,6 +244,8 @@ class ClienteMCP:
             try:
                 return contenido(res)
             except ErrorConector as e:
+                if "daily limit" in str(e).lower():
+                    raise   # se acabó el día: reintentar no sirve
                 if any(p in str(e).lower() for p in ("rate", "too many", "límite", "intenta")):
                     raise _Reintentar("límite", espera=30.0)
                 raise

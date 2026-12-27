@@ -356,6 +356,7 @@ def build(output):
     # conector oficial, importador, deduplicación y su SQL. Es backend, scripts
     # y pruebas: nada de esto viaja en el artefacto de Cecil.
     allowed_changes.update({'core/eb_arranque.py','core/eb_extractor.py','core/eb_mcp_cliente.py',
+        'core/eb_nube.py','routers/eb_extraccion.py','routers/reminders.py','migracion-easybroker-extraccion.sql','tests/test_eb_nube.py','tests/test_main_reminder_tasks_read_core_refactor.py',
         'core/eb_contactos.py','core/eb_migracion_job.py','core/eb_migracion_mapeo.py',
         'core/eb_migracion_reporte.py','core/easybroker_mapping.py','core/contactos_dedupe.py',
         'core/database.py','routers/easybroker_migration.py','routers/easybroker_import_stats.py',

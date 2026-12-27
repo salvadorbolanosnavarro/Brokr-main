@@ -30,7 +30,10 @@ async def _revisar_recordatorios():
                 {
                     "select": "id,user_id,titulo,fecha_entrega,recordatorio_minutos_antes",
                     "completada": "eq.false", "recordatorio_enviado": "eq.false",
-                    "fecha_entrega": "not.is.null", "limit": "200",
+                    # Las que vencieron hace más de 6 h ya no se avisan (ver abajo): si se
+                    # piden, las viejas llenan el lote y tapan las de hoy.
+                    "fecha_entrega": f"gte.{(ahora - timedelta(hours=6)).isoformat()}",
+                    "order": "fecha_entrega.asc", "limit": "200",
                 },
                 timeout=15,
             )

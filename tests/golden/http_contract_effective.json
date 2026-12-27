@@ -1,5 +1,5 @@
 {
-  "count": 387,
+  "count": 389,
   "operations": [
     {
       "body": false,
@@ -1444,6 +1444,31 @@
       "path": "/easybroker/diagnostico",
       "responses": [
         "200"
+      ]
+    },
+    {
+      "body": false,
+      "method": "GET",
+      "params": [
+        "path:enlace!"
+      ],
+      "path": "/easybroker/extraccion/conectar/{enlace}",
+      "responses": [
+        "200",
+        "422"
+      ]
+    },
+    {
+      "body": false,
+      "method": "GET",
+      "params": [
+        "query:code",
+        "query:state"
+      ],
+      "path": "/easybroker/extraccion/vuelta",
+      "responses": [
+        "200",
+        "422"
       ]
     },
     {
