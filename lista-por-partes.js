@@ -61,6 +61,8 @@
     // La página pinta con funciones de sus otros archivos (defer): esperarlos.
     if (document.readyState === 'loading') await new Promise(function (ok) { document.addEventListener('DOMContentLoaded', ok, { once: true }); });
     try {
+      // Copias de versiones anteriores (las dos primeras no eran por cuenta).
+      ['brokr_contactos_cache', 'brokr_clientes_cache', 'brokr_clientes_cache:' + cuenta()].forEach(function (k) { localStorage.removeItem(k); });
       var uid = cuenta(), vale = uid && localStorage.getItem(PREFIJO + uid) === 'idb';
       // Sin marca, o de otra cuenta: esa copia no se enseña, se borra.
       await conBase('readwrite', function (s) {
@@ -84,7 +86,6 @@
       try {
         var uid = cuenta(); if (!uid) return;
         await conBase('readwrite', function (s) { return s.put(filas, uid); });
-        localStorage.removeItem('brokr_clientes_cache:' + uid);  // copia de la versión anterior
         if (cuenta() === uid) localStorage.setItem(PREFIJO + uid, 'idb');
       } catch (_) {}
     }, 600);
