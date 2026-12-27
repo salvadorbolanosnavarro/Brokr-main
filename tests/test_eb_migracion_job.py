@@ -111,6 +111,9 @@ class BaseFalsa(J.Db):
                     raise httpx.HTTPStatusError("400 Bad Request: null " + ",".join(nulas),
                                                 request=httpx.Request("POST", "https://x/propiedades"),
                                                 response=httpx.Response(400))
+        if tabla == "listas_items" and any(f.get("propiedad_id") is None for f in filas):
+            raise httpx.HTTPStatusError("400 Bad Request: null propiedad_id", request=httpx.Request("POST", "https://x/listas_items"),
+                                        response=httpx.Response(400))
         cols = conflict.split(",")
         out = []
         for f in filas:
@@ -310,7 +313,7 @@ class MigracionPersistente(unittest.TestCase):
         self.assertEqual(next(c for c in cierres if c["eb_id"] == "999")["propiedad_id"], None)
         self.assertEqual(len(db.tabla("contactos_propiedades")) - sum(
             1 for x in db.tabla("contactos_propiedades") if x.get("relacion") == "propietario"), 5)
-        self.assertEqual(len(db.tabla("listas_items")), 2)
+        self.assertEqual(len(db.tabla("listas_items")), 1)   # EB-OTRA no está en Cecil
         rep = db.tabla("eb_migracion")[0]["reporte"]
         self.assertTrue(rep["cuadra"], a_texto(rep))
         intereses = next(r for r in rep["renglones"] if r["entidad"] == "intereses")

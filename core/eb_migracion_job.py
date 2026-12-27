@@ -422,13 +422,17 @@ async def paso_listas(ctx: Contexto, cursor: dict) -> tuple[dict, Optional[dict]
         fila, items = mapear_lista(f["payload"], r)
         guardada = await ctx.db.upsert("listas_propiedades", _con_fechas([fila]), conflict="org_id,eb_id",
                                        prefer="resolution=merge-duplicates,return=representation", timeout=30)
-        if not guardada or not items:
+        # listas_items exige un inmueble de Cecil: los de otras agencias (MLS) y
+        # los suspendidos que no se trajeron sólo se cuentan.
+        dentro = [i for i in items if i["propiedad_id"]]
+        conteo["inmuebles_fuera_de_cecil"] += len(items) - len(dentro)
+        if not guardada or not dentro:
             continue
+        items = dentro
         lid = guardada[0]["id"]
         await ctx.db.upsert("listas_items", [{**i, "lista_id": lid, "user_id": fila["user_id"]} for i in items],
                             conflict="lista_id,eb_public_id", prefer="resolution=merge-duplicates,return=minimal", timeout=30)
         conteo["inmuebles"] += len(items)
-        conteo["inmuebles_fuera_de_cecil"] += sum(1 for i in items if not i["propiedad_id"])
     return conteo, sig
 
 
