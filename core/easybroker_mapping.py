@@ -67,6 +67,22 @@ def aplicar_estatus_eb(inmueble: dict, eb_status: Optional[str]) -> dict:
     return inmueble
 
 
+def completar_obligatorios(inmueble: dict, prev: Optional[dict] = None) -> list[str]:
+    """La base exige tipo, operación y precio, y EasyBroker permite fichas sin
+    ellos (borradores): una sola tiraba su página completa. Manda lo que ya
+    había en Cecil; si no hay, «otro», «venta» y 0 (Cecil trata 0 como sin
+    precio). ``operaciones`` queda vacía, así no se inventa una oferta.
+    Regresa los campos que venían vacíos."""
+    prev = prev or {}
+    faltaban = [k for k in ("tipo", "operacion", "precio") if inmueble.get(k) is None]
+    if "operacion" in faltaban and prev.get("operaciones"):
+        inmueble["operaciones"] = prev["operaciones"]
+    for k in faltaban:
+        previo = prev.get(k)
+        inmueble[k] = previo if previo is not None else {"tipo": "otro", "operacion": "venta", "precio": 0}[k]
+    return faltaban
+
+
 def _split_street(s: str):
     """Separa calle, número exterior e interior conservando el parser legacy."""
     if not s or not isinstance(s, str):
