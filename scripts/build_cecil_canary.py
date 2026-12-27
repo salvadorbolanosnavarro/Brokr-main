@@ -321,6 +321,8 @@ def build(output):
     # Hourly EasyBroker check for the Buzón (owner, 2026-12-26): backend only,
     # never part of the Cecil artifact.
     allowed_changes.update({'routers/buzon_easybroker.py','tests/test_buzon_easybroker.py','main.py','core/config.py'})
+    # Background tasks start only once (owner, 2026-12-27): backend only.
+    allowed_changes.update({'core/arranque.py','tests/test_arranque_unico.py','main.py'})
     # Cecil-only changes over the snapshot (menu, Inicio, Mi sitio): used by this builder.
     allowed_changes.add('scripts/cecil_design.py')
     # Migración de cuentas de EasyBroker (owner, 2026-12-26): extractor por el

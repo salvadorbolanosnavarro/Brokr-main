@@ -206,7 +206,7 @@ _tarea: Optional[asyncio.Task] = None
 @router.on_event("startup")
 async def _iniciar_revision() -> None:
     global _tarea
-    if _tarea:   # FastAPI ejecuta dos veces el arranque de cada router
+    if _tarea:   # segunda barrera, además de core.arranque
         return
     orgs, inicio = configuracion()
     if not orgs or not settings.reminders_enabled:   # sólo en UNA instancia, como las alertas
