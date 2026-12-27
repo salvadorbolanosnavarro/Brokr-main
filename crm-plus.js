@@ -307,24 +307,25 @@
   // 6. Filtros avanzados
   // ════════════════════════════════════════════════════════════════════
   var F = {};
-  var EXTRA = { tareas: null, actividad: null, req: null };  // datos perezosos
-  async function cargarExtrasFiltros() {
-    if (EXTRA.tareas) return;
-    EXTRA.tareas = {}; EXTRA.actividad = {}; EXTRA.req = {};
-    try {
-      var tc = await restGet('tareas_contactos?select=contacto_id,tarea_id');
-      var tareas = await restGet('tareas?select=id,completada&completada=eq.false');
-      var abiertas = {}; (tareas || []).forEach(function (t) { abiertas[t.id] = 1; });
-      (tc || []).forEach(function (l) { if (abiertas[l.tarea_id]) EXTRA.tareas[l.contacto_id] = (EXTRA.tareas[l.contacto_id] || 0) + 1; });
-    } catch (e) {}
-    try {
-      var acts = await restGet('actividades?select=contacto_id,created_at&contacto_id=not.is.null&order=created_at.desc&limit=5000');
-      (acts || []).forEach(function (a) { if (!EXTRA.actividad[a.contacto_id]) EXTRA.actividad[a.contacto_id] = a.created_at; });
-    } catch (e) {}
-    try {
-      var reqs = await restGet('requerimientos_busqueda?select=*');
-      (reqs || []).forEach(function (r) { EXTRA.req[r.contacto_id] = r; });
-    } catch (e) {}
+  var EXTRA = { tareas: {}, actividad: {}, req: {} };  // datos perezosos
+  var _extras = null;
+  function _todas(q, op) { return window.brokrSb && window.brokrSb.restAll ? window.brokrSb.restAll(q, op) : restGet(q + '&limit=5000'); }
+  // Una sola descarga, las cuatro consultas a la vez; si una falla, las demás siguen.
+  function cargarExtrasFiltros() {
+    if (_extras) return _extras;
+    var seguro = function (p) { return p.catch(function () { return []; }); };
+    _extras = Promise.all([
+      seguro(_todas('tareas_contactos?select=contacto_id,tarea_id&order=tarea_id.asc,contacto_id.asc', { tieBreaker: null })),
+      seguro(_todas('tareas?select=id&completada=eq.false')),
+      seguro(_todas('actividades?select=contacto_id,created_at&contacto_id=not.is.null&order=created_at.desc')),
+      seguro(_todas('requerimientos_busqueda?select=*'))
+    ]).then(function (r) {
+      var abiertas = {}; r[1].forEach(function (t) { abiertas[t.id] = 1; });
+      r[0].forEach(function (l) { if (abiertas[l.tarea_id]) EXTRA.tareas[l.contacto_id] = (EXTRA.tareas[l.contacto_id] || 0) + 1; });
+      r[2].forEach(function (a) { if (!EXTRA.actividad[a.contacto_id]) EXTRA.actividad[a.contacto_id] = a.created_at; });
+      r[3].forEach(function (q) { EXTRA.req[q.contacto_id] = q; });
+    });
+    return _extras;
   }
   function vacio(v) { return v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length); }
   function enRango(iso, d, h) {
@@ -391,8 +392,8 @@
   function campo(lbl, html) { return '<div class="bk-field"><label class="bk-label">' + lbl + '</label>' + html + '</div>'; }
   function inp(name, type, ph) { return '<input class="bk-input" type="' + (type || 'text') + '" name="' + name + '" value="' + esc(F[name] || '') + '" placeholder="' + (ph || '') + '"/>'; }
   function sel(name, opts) { return '<select class="bk-select" name="' + name + '">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + ((F[name] || '') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>'; }
-  window.crmAbrirFiltros = async function () {
-    await cargarExtrasFiltros();
+  window.crmAbrirFiltros = function () {
+    cargarExtrasFiltros();  // se adelanta en segundo plano; la ventana abre de inmediato
     var tags = {}; cargar().forEach(function (c) { (c.etiquetas || []).forEach(function (t) { tags[t] = 1; }); });
     var fuentes = {}; cargar().forEach(function (c) { if (c.fuente) fuentes[norm(c.fuente)] = c.fuente; });
     (CAT.fuentes || []).forEach(function (f) { fuentes[norm(f.nombre)] = f.nombre; });
@@ -428,11 +429,16 @@
     var cerrar = function () { ov.classList.remove('is-open'); setTimeout(function () { ov.remove(); }, 250); };
     ov.addEventListener('click', function (e) { if (e.target === ov) cerrar(); });
     ov.querySelector('[data-limpiar]').onclick = function () { F = {}; cerrar(); pintarBoton(); rerender(); };
-    ov.querySelector('[data-ok]').onclick = function () {
+    ov.querySelector('[data-ok]').onclick = async function () {
       var fd = new FormData(ov.querySelector('form')); var n = {};
       ['creadoD', 'creadoH', 'etapaD', 'etapaH', 'tareas', 'actModo', 'actN', 'dups', 'intOp', 'intTipo', 'intZona', 'intPmin', 'intPmax'].forEach(function (k) { var v = fd.get(k); if (v) n[k] = v; });
       ['etapas', 'tipos', 'fuentes', 'tags', 'prob'].forEach(function (k) { var v = fd.getAll(k); if (v.length) n[k] = v; });
       if (!n.actN) delete n.actModo;
+      // Sólo estos filtros usan los datos que se bajan aparte.
+      if (n.tareas || n.actN || n.intOp || n.intTipo || n.intZona || n.intPmin || n.intPmax) {
+        this.disabled = true; this.textContent = 'Aplicando…';
+        await cargarExtrasFiltros();
+      }
       F = n; cerrar(); pintarBoton(); rerender();
     };
   };
