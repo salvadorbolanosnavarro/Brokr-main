@@ -639,6 +639,9 @@ app.include_router(buzon_router)
 from routers.buzon_easybroker import router as buzon_easybroker_router
 app.include_router(buzon_easybroker_router)
 
+from routers.eb_extraccion import router as eb_extraccion_router
+app.include_router(eb_extraccion_router)
+
 # Alertas de búsqueda: requerimiento ampliado, coincidencias, clientes
 # potenciales y ciclo diario (ver routers/alertas.py).
 from routers.alertas import router as alertas_router

@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import math
 import sqlite3
 import time
 from dataclasses import dataclass, field
@@ -209,8 +210,9 @@ def _clave(entidad: str, args: dict) -> str:
     return entidad + "|" + json.dumps(args, sort_keys=True, ensure_ascii=False)
 
 
-def _partir(a: date, b: date) -> list[tuple[date, date]]:
-    """Ventanas grandes por año (rápido en cuentas viejas); luego mitades."""
+def _partir(a: date, b: date, total: int = 0, tope: int = 1) -> list[tuple[date, date]]:
+    """Ventanas grandes por año (rápido en cuentas viejas); luego en tantas
+    partes como haga falta para que quepan: ir por mitades gasta llamadas."""
     if (b - a).days > 400:
         cortes, y = [], a.year
         while date(y, 1, 1) <= b:
@@ -218,8 +220,10 @@ def _partir(a: date, b: date) -> list[tuple[date, date]]:
             cortes.append((ini, fin))
             y += 1
         return cortes
-    m = a + timedelta(days=(b - a).days // 2)
-    return [(a, m), (m + timedelta(days=1), b)]
+    dias = (b - a).days + 1
+    n = min(dias, max(2, math.ceil(total / tope * 1.3)))
+    ini = [a + timedelta(days=dias * i // n) for i in range(n + 1)]
+    return [(x, y - timedelta(days=1)) for x, y in zip(ini, ini[1:])]
 
 
 # ---------------------------------------------------------------- extractor
@@ -304,7 +308,7 @@ class Extractor:
         a, b = date.fromisoformat(args["_a"]), date.fromisoformat(args["_b"])
         if a < b:
             suma = 0
-            for x, y in _partir(a, b):
+            for x, y in _partir(a, b, total, spec.tope):
                 suma += await self.ventana(spec, {**args, "_a": _dia(x), "_b": _dia(y), **spec.fechas(x, y)}, nivel + 1)
             self._cuadrar(spec, clave, args, total, suma, "las mitades no suman lo de la ventana")
             return total
