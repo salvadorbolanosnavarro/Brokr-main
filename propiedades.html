@@ -1461,7 +1461,7 @@ async function loadProps() {
   }
   const permiso = cargarPermisoEliminar();
   try {
-    const filas = await bkInmuebles.traer(allProps.length ? null : pintarProps);
+    const filas = allProps = await bkInmuebles.traer(allProps.length ? null : pintarProps);
     await permiso;
     const validIds = new Set(filas.map(p => p.id));
     for (const id of Array.from(selectedIds)) {

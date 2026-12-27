@@ -145,7 +145,9 @@ window.bkLista = function (cfg) {
     // otro cambió. Si aún no llega lo nuevo, regresa true y llama a `abrir` después.
     esperar: function (abrir) {
       if (alDia) return false;
-      Promise.race([primeraVez, new Promise(function (ok) { setTimeout(ok, 8000); })]).then(function () { alDia = true; abrir(); });
+      Promise.race([primeraVez, new Promise(function (ok) { setTimeout(ok, 8000); })]).then(function () {
+        alDia = true; setTimeout(abrir, 0);  // después de que la página reciba las filas
+      });
       return true;
     },
     completo: function () { return estado === 'listo'; },
