@@ -1573,6 +1573,7 @@ function setSexo(s, btn) {
 // Evita perder cambios sin guardar por un clic accidental fuera del modal.
 let contactFormDirty = false;
 function abrirModal(id = null) {
+  if (id && bkContactos.esperar(() => abrirModal(id))) return;
   clearTimeout(_busqT);
   editandoId = id;
   contactFormDirty = false;

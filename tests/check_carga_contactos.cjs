@@ -20,8 +20,8 @@ function servidor(n, op = {}) {
 function modulo(s) {
   const nada = { getItem: () => null, setItem() {}, removeItem() {} };
   const w = { brokrSb: { fetch: s.fetch } };
-  vm.runInNewContext(codigo, { window: w, document: { getElementById: () => null, readyState: 'complete' }, localStorage: nada, sessionStorage: nada, setTimeout: () => 0, clearTimeout() {}, Promise, Set, Array, JSON, Number, Math, Error });
-  return w.bkContactos;
+  w.bkLista = null; vm.runInNewContext(codigo.replace(/= bkLista\(/g, '= window.bkLista('), { window: w, document: { getElementById: () => null, readyState: 'complete' }, localStorage: nada, sessionStorage: nada, setTimeout: () => 0, clearTimeout() {}, Promise, Set, Array, JSON, Number, Math, Error });
+  w.bkContactos.w = w; return w.bkContactos;
 }
 const unicos = f => new Set(f.map(c => c.id)).size;
 (async () => {
@@ -39,6 +39,16 @@ const unicos = f => new Set(f.map(c => c.id)).size;
   assert.strictEqual(unicos(await modulo(s).traer()), 16181);
   s = servidor(16181, { falla: 5000 }); let m = modulo(s);
   await assert.rejects(m.traer(), /500/); assert.match(m.aviso('contactos'), /No se pudieron cargar/); assert.strictEqual(m.completo(), false);
+  // Inmuebles: primera petición de 100, las demás de 1000
+  for (const n of [0, 5, 100, 101, 1100, 1101, 1966, 5000]) for (const sinTotal of [false, true]) {
+    const s = servidor(n, { sinTotal }), i = modulo(s).w.bkInmuebles;
+    let primera = 0, abrio = 0;
+    assert.strictEqual(i.esperar(() => { abrio++; }), true);  // «Editar» espera a los datos nuevos
+    const f = await i.traer(p => { primera = p.length; });
+    assert.deepStrictEqual(Array.from(f, c => c.id), s.filas.map(c => c.id));
+    if (n > 100) assert.strictEqual(primera, 100);
+    await new Promise(r => setTimeout(r, 1)); assert.strictEqual(i.esperar(() => {}), false);
+  }
   // sbRestAll de Cecil
   const cuerpo = fs.readFileSync(process.argv[2], 'utf8');
   const todo = new Function('sbApi', 'sbRest', 'path', 'params', 'pageSize', 'max', 'return (async () => {' + cuerpo + '})()');
