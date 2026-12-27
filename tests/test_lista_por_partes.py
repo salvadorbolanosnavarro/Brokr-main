@@ -31,6 +31,13 @@ class ListaPorPartes(unittest.TestCase):
         for pagina in (contactos, clientes):
             self.assertIn('await bkContactos.traer(', pagina)
             self.assertIn('bkContactos.aviso(', pagina)
+        inmuebles = leer('propiedades.html')
+        self.assertLess(inmuebles.index('<script src="lista-por-partes.js"></script>'), inmuebles.index('bkInmuebles.leer()'))
+        self.assertIn('await bkInmuebles.traer(', inmuebles)
+        self.assertNotIn('await cargarPermisoEliminar()', inmuebles)
+        self.assertIn('bkInmuebles.esperar(() => openPropForm(id))', inmuebles)
+        for pagina in (contactos, clientes):
+            self.assertIn('bkContactos.esperar(() => abrirModal(id))', pagina)
         self.assertIn("indexedDB.deleteDatabase('bk-listas')", leer('app-shell.js'))
 
     @unittest.skipUnless(shutil.which('node'), 'node')

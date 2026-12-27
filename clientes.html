@@ -1147,6 +1147,7 @@ function setSexo(s, btn) {
 // Evita perder cambios sin guardar por un clic accidental fuera del modal.
 let contactFormDirty = false;
 async function abrirModal(id = null) {
+  if (id && bkContactos.esperar(() => abrirModal(id))) return;
   editandoId = id;
   contactFormDirty = false;
   const modalBox = document.querySelector('#modal-ov .sheet') || document.getElementById('modal-ov');

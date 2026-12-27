@@ -12,8 +12,8 @@ class CopiaLocalPorCuentaTests(unittest.TestCase):
         js = (ROOT / "lista-por-partes.js").read_text(encoding="utf-8")
         self.assertIn("PREFIJO = 'brokr_contactos_cache:'", js)
         self.assertIn("localStorage.getItem(PREFIJO + uid) === 'idb'", js)
-        self.assertIn("if (!vale || c.key !== uid) c.delete();", js)
-        self.assertIn("s.put(filas, uid)", js)
+        self.assertIn("if (!vale || String(c.key).split('|')[0] !== uid) c.delete();", js)
+        self.assertIn("s.put(filas, uid + cfg.llave)", js)
         self.assertIn("['brokr_contactos_cache', 'brokr_clientes_cache',", js)
         for pagina in ("contactos.html", "clientes.html"):
             html = (ROOT / pagina).read_text(encoding="utf-8")

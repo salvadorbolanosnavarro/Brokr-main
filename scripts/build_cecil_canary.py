@@ -174,18 +174,31 @@ def with_production_modules(name, text):
     elif name == 'propiedades.html':
         plus = '<script src="propiedades-plus.js" defer></script>'
         text = _replace_once(text, plus, plus + '\n<script src="colegas-pendientes.js" defer></script>', 'the colleagues\' properties')
-        # Loading or refreshing the list used to ignore the filters already ticked.
-        text = _replace_once(text, '''    filteredProps = allProps.filter(p => mostrandoArchivadas ? p.archivada === true : p.archivada !== true);
-    currentPage = 1;
-    renderPage();
-    updateSelectionUI();
-''', '    filterProps();\n', 'the filters kept on reload')
+        # The list keeps the filters, shows as it arrives and has a local copy.
+        luz = '<div class="lightbox-overlay" id="lightbox-overlay"'
+        text = _replace_once(text, luz, '<script src="lista-por-partes.js"></script>\n' + luz, 'the properties loader')
+        carga = r"  grid\.innerHTML = '[^\n]*Cargando inmuebles[^\n]*\n"
+        espera = re.search(carga, text)
+        block = _production_block(name, r'// Copia de la visita anterior.*?\nasync function loadProps\(\) \{.*?\n\}\n', 'the properties loader')
+        if not espera or len(re.findall(carga, block)) != 1: raise ValueError('Cecil design changed: cannot install the properties loader')
+        block = re.sub(carga, lambda _m: espera.group(0), block)
+        for pattern, nuevo in ((r'async function loadProps\(\) \{.*?\n\}\n', block),
+                (r'async function cargarPermisoEliminar\(\) \{.*?\n\}\n', None)):
+            nuevo = nuevo or _production_block(name, pattern, 'the properties loader')
+            text, n = re.subn(pattern, lambda _m: nuevo, text, flags=re.S)
+            if n != 1: raise ValueError('Cecil design changed: cannot install the properties loader')
+        for pattern in (r"  if \(!props\.length\) \{\n    const aviso[^\n]*\n[^\n]*\n", r'function openPropForm\(id\) \{\n[^\n]*\n'):
+            block = _production_block(name, pattern, 'the properties loading notice')
+            primera = block.split('\n')[0] + '\n'
+            text = _replace_once(text, primera, block, 'the properties loading notice')
     elif name in ('contactos.html', 'clientes.html'):
         # Contacts load in parallel, show as they arrive and keep a local copy.
         for pattern in (r'async function cargarRemoto\(\) \{.*?\n\}\n', r'\(async function init\(\) \{.*?\n\}\)\(\);\n'):
             block = _production_block(name, pattern, 'the contacts loader')
             text, n = re.subn(pattern, lambda _m: block, text, flags=re.S)
             if n != 1: raise ValueError('Cecil design changed: cannot install the contacts loader')
+        formulario = _production_block(name, r'function abrirModal\(id = null\) \{\n[^\n]*\n', 'the edit form')
+        text = _replace_once(text, formulario.split('\n')[0] + '\n', formulario, 'the edit form')
         text = text.replace(COPIA_LOCAL + ' {}', 'bkContactos.guardar(_contactosMem);')
         text, n = re.subn(r'const LS_CACHE = [^\n]*\n', '', text)
         if n != 1 or 'LS_CACHE' in text: raise ValueError('Cecil design changed: cannot install the contacts local copy')
