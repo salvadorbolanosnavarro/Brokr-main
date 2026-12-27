@@ -1088,7 +1088,6 @@ function esc(s) {
    Usamos el helper window.brokrSb expuesto por app-shell.js.
    Ese helper renueva el token automáticamente si está por expirar. */
 // Copia por cuenta (sb_user.id): nunca mostrar la lista de otra cuenta del mismo navegador.
-const LS_CACHE = (() => { try { localStorage.removeItem('brokr_contactos_cache'); const u = JSON.parse(localStorage.getItem('sb_user') || sessionStorage.getItem('sb_user') || '{}'); if (u && u.id) return 'brokr_contactos_cache:' + u.id; } catch (e) {} return 'brokr_contactos_cache:' + Math.random(); })();   // solo cache offline
 let _contactosMem = [];
 let _userIdCache = null;
 
@@ -1115,11 +1114,8 @@ async function _userId() {
 
 /* Trae todos los contactos del usuario logueado, ordenados por updated_at desc */
 async function cargarRemoto() {
-  const r = await _sb().fetch('rest/v1/contactos?select=*&order=updated_at.desc');
-  if (!r.ok) throw new Error('No se pudieron cargar los contactos (' + r.status + ')');
-  const data = await r.json();
-  _contactosMem = Array.isArray(data) ? data : [];
-  try { localStorage.setItem(LS_CACHE, JSON.stringify(_contactosMem)); } catch {}
+  // lista-por-partes.js: la primera vez pinta lo que va llegando.
+  _contactosMem = await bkContactos.traer(_contactosMem.length ? null : p => { _contactosMem = p; renderActual(); });
   return _contactosMem;
 }
 
@@ -1401,7 +1397,7 @@ async function cAsignarAgente(contactoId, agenteId) {
     const c = _contactosMem.find(x => String(x.id) === String(contactoId));
     if (c) {
       c.asignado_a = agenteId || null;
-      try { localStorage.setItem(LS_CACHE, JSON.stringify(_contactosMem)); } catch {}
+      bkContactos.guardar(_contactosMem);
     }
     renderActual();
     showToast(agenteId ? 'Asignado a ' + cNombreAgente(agenteId) : 'Asignación quitada');
@@ -1521,6 +1517,8 @@ function renderLista() {
   const lista = document.getElementById('lista');
   const q = gv('search-input');
   if (!filtrados.length) {
+    const aviso = bkContactos.aviso('contactos');
+    if (aviso) { lista.innerHTML = aviso; return; }
     lista.innerHTML = `<div class="empty">
       <svg width="56" height="56" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
       <strong>${(q || filtroActual !== 'todos') ? 'Sin resultados' : 'Aún no hay contactos'}</strong>
@@ -2060,7 +2058,7 @@ async function patchContacto(id, fields) {
   await bkPatchContacto(id, fields); // ficha-comun.js: confirma que sí se guardó
   const c = _contactosMem.find(x => String(x.id) === String(id));
   if (c) Object.assign(c, fields);
-  try { localStorage.setItem(LS_CACHE, JSON.stringify(_contactosMem)); } catch {}
+  bkContactos.guardar(_contactosMem);
 }
 
 /* ── Tab Propiedades ─────────────────────────────────────────────── */
@@ -2225,17 +2223,9 @@ function abrirWA(ev, tel) {
 (async function init() {
   _waVerificarModulo();  // en segundo plano; no bloquea el arranque
 
-  // 1) Cache offline para respuesta instantánea
-  try {
-    const cache = JSON.parse(localStorage.getItem(LS_CACHE) || '[]');
-    if (Array.isArray(cache) && cache.length) {
-      _contactosMem = cache;
-      renderActual();
-    } else {
-      const cont = document.getElementById('lista');
-      if (cont) cont.innerHTML = '<div class="empty" style="flex:1"><strong>Cargando contactos…</strong></div>';
-    }
-  } catch {}
+  // Copia de la visita anterior: respuesta instantánea
+  _contactosMem = await bkContactos.leer();
+  renderActual();
 
   // 2) Esperar al shell
   const ok = await _waitForShell(5000);
@@ -2250,8 +2240,9 @@ function abrirWA(ev, tel) {
   // 3) Contactos + etapas (para el chip de estatus y el selector de la
   // ficha; el tablero del pipeline en sí vive en clientes.html)
   try {
-    await Promise.all([cargarRemoto(), cargarEtapas(), cCargarInteresFiltro()]);
-    await cCargarPermiso();
+    // El filtro por inmueble de interés no detiene la lista.
+    cCargarInteresFiltro().then(() => { if (document.getElementById('c-filtro-interes-sel').value) renderActual(); });
+    await Promise.all([cargarRemoto(), cargarEtapas(), cCargarPermiso()]);
     renderActual();
     const params = new URLSearchParams(window.location.search);
     const openId = params.get('id') || params.get('contacto');
@@ -2264,7 +2255,7 @@ function abrirWA(ev, tel) {
       // Ya había algo en caché de una visita anterior y se siguió mostrando
       // eso — pero si la carga real falló, avisar: si no, la pantalla se ve
       // "cargada" mientras en realidad quedó congelada en datos viejos.
-      showToast('No se pudo actualizar la lista. Mostrando datos guardados.');
+      showToast(bkContactos.completo() ? 'No se pudo actualizar la lista. Mostrando datos guardados.' : 'La lista no se cargó completa. Recarga la página.');
     }
   }
 })();

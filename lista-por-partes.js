@@ -31,3 +31,115 @@
     est.obs.observe(fin);
   };
 })();
+
+/* Carga de contactos (Contactos y Clientes): pinta los primeros mil en cuanto
+   llegan, baja el resto en paralelo y guarda una copia en IndexedDB (con miles
+   de contactos no cabe en localStorage) para abrir al instante la próxima vez.
+   La copia es por cuenta y se borra al cerrar sesión: sólo vale mientras exista
+   su marca en localStorage, que app-shell.js quita al salir. */
+(function () {
+  var PAGINA = 1000, A_LA_VEZ = 5, BASE = 'bk-listas', PREFIJO = 'brokr_contactos_cache:';
+  var estado = 'cargando', cola = Promise.resolve(), timer = null;
+  function cuenta() {
+    try { return JSON.parse(localStorage.getItem('sb_user') || sessionStorage.getItem('sb_user') || '{}').id || null; }
+    catch (_) { return null; }
+  }
+  function conBase(modo, fn) {
+    return new Promise(function (ok, mal) {
+      var req = indexedDB.open(BASE, 1);
+      req.onupgradeneeded = function () { req.result.createObjectStore('contactos'); };
+      req.onerror = function () { mal(req.error); };
+      req.onsuccess = function () {
+        var db = req.result, tx = db.transaction('contactos', modo), r = fn(tx.objectStore('contactos'));
+        db.onversionchange = function () { db.close(); };
+        tx.oncomplete = function () { db.close(); ok(r && r.result); };
+        tx.onerror = tx.onabort = function () { db.close(); mal(tx.error); };
+      };
+    });
+  }
+  async function leer() {
+    // La página pinta con funciones de sus otros archivos (defer): esperarlos.
+    if (document.readyState === 'loading') await new Promise(function (ok) { document.addEventListener('DOMContentLoaded', ok, { once: true }); });
+    try {
+      var uid = cuenta(), vale = uid && localStorage.getItem(PREFIJO + uid) === 'idb';
+      // Sin marca, o de otra cuenta: esa copia no se enseña, se borra.
+      await conBase('readwrite', function (s) {
+        s.openCursor().onsuccess = function (e) {
+          var c = e.target.result; if (!c) return;
+          if (!vale || c.key !== uid) c.delete();
+          c.continue();
+        };
+      });
+      if (!vale) return [];
+      var filas = await conBase('readonly', function (s) { return s.get(uid); });
+      if (!Array.isArray(filas) || !filas.length) return [];
+      if (estado === 'cargando') estado = 'listo';
+      return filas;
+    } catch (_) { return []; }
+  }
+  function guardar(filas) {
+    if (estado !== 'listo') return;
+    clearTimeout(timer);
+    timer = setTimeout(async function () {
+      try {
+        var uid = cuenta(); if (!uid) return;
+        await conBase('readwrite', function (s) { return s.put(filas, uid); });
+        localStorage.removeItem('brokr_clientes_cache:' + uid);  // copia de la versión anterior
+        if (cuenta() === uid) localStorage.setItem(PREFIJO + uid, 'idb');
+      } catch (_) {}
+    }, 600);
+  }
+  async function pagina(desde) {
+    var ruta = 'rest/v1/contactos?select=*&order=updated_at.desc,id.asc&limit=' + PAGINA + '&offset=' + desde, r;
+    for (var i = 0; i < 2; i++) {
+      try { r = await window.brokrSb.fetch(ruta, desde ? {} : { headers: { Prefer: 'count=exact' } }); } catch (e) { if (i) throw e; continue; }
+      if (r.ok) break;
+    }
+    if (!r || !r.ok) throw new Error('No se pudieron cargar los contactos (' + (r ? r.status : 'sin conexión') + ')');
+    var filas = await r.json();
+    return { filas: Array.isArray(filas) ? filas : [], total: Number((r.headers.get('content-range') || '').split('/')[1]) || 0 };
+  }
+  async function bajar(alPrimera) {
+    var una = await pagina(0), partes = [una.filas], total = una.total, sig = 1;
+    if (una.filas.length === PAGINA && total !== PAGINA) {
+      if (alPrimera) {
+        alPrimera(una.filas);
+        var cuantos = document.getElementById('count-badge');
+        if (cuantos) cuantos.textContent = 'Cargando…';
+      }
+      if (total) {
+        var n = Math.ceil(total / PAGINA);
+        await Promise.all(Array.from({ length: Math.min(A_LA_VEZ, n - 1) }, async function () {
+          while (sig < n) { var k = sig++; partes[k] = (await pagina(k * PAGINA)).filas; }
+        }));
+      } else {
+        while (partes[sig - 1].length === PAGINA) { partes[sig] = (await pagina(sig * PAGINA)).filas; sig++; }
+      }
+    }
+    var vistos = new Set();
+    function nuevas(filas) { return filas.filter(function (c) { return !vistos.has(c.id) && vistos.add(c.id); }); }
+    var todos = nuevas([].concat.apply([], partes));
+    // Alguien editó un contacto mientras bajaban: pasó al principio de la lista.
+    if (todos.length < total) todos = nuevas((await pagina(0)).filas).concat(todos);
+    return todos;
+  }
+  window.bkContactos = {
+    leer: leer,
+    guardar: guardar,
+    // Una descarga a la vez, para que una vieja no pise a una más reciente.
+    traer: function (alPrimera) {
+      var turno = cola.then(function () { return bajar(alPrimera); }).then(function (filas) {
+        estado = 'listo'; guardar(filas); return filas;
+      }, function (e) { if (estado === 'cargando') estado = 'error'; throw e; });
+      cola = turno.catch(function () {});
+      return turno;
+    },
+    completo: function () { return estado === 'listo'; },
+    // Qué decir con la lista vacía mientras no se sabe si de verdad lo está.
+    aviso: function (que) {
+      return estado === 'listo' ? '' : '<div class="empty" style="flex:1"><strong>' +
+        (estado === 'cargando' ? 'Cargando ' + que + '…' : 'No se pudieron cargar tus ' + que) + '</strong>' +
+        (estado === 'cargando' ? '' : '<p>Recarga la página.</p>') + '</div>';
+    }
+  };
+})();

@@ -128,6 +128,41 @@ def _production_block(name, pattern, what):
     return found.group(0)
 
 
+COPIA_LOCAL = 'try { localStorage.setItem(LS_CACHE, JSON.stringify(_contactosMem)); } catch'
+PAGINAS_EN_FILA = """        const out = [];
+        for (let offset = 0; offset < max; offset += pageSize) {
+          params.set('limit', String(pageSize)); params.set('offset', String(offset));
+          const page = await sbRest(path + '?' + params.toString().replace(/%2C/g, ',').replace(/%28/g, '(').replace(/%29/g, ')'));
+          if (!Array.isArray(page)) return page;
+          out.push(...page);
+          if (page.length < pageSize) break;
+        }
+        return out;
+"""
+PAGINAS_EN_PARALELO = """        const ruta = offset => {
+          params.set('limit', String(pageSize)); params.set('offset', String(offset));
+          return path + '?' + params.toString().replace(/%2C/g, ',').replace(/%28/g, '(').replace(/%29/g, ')');
+        };
+        // The first page also says how many there are; the rest come five at a time.
+        const r0 = await sbApi('rest/v1/' + ruta(0), { headers: { Prefer: 'count=exact' } });
+        const primera = r0.ok ? await r0.json() : await sbRest(ruta(0));
+        if (!Array.isArray(primera) || primera.length < pageSize) return primera;
+        const total = Math.min(max, Number((r0.headers.get('content-range') || '').split('/')[1]) || 0);
+        const paginas = [primera]; let sig = 1;
+        const traer = async hasta => {
+          while (sig < hasta) {
+            const k = sig++; paginas[k] = await sbRest(ruta(k * pageSize));
+            if (!Array.isArray(paginas[k])) throw new Error('Respuesta inesperada');
+          }
+        };
+        const n = Math.ceil(total / pageSize);
+        await Promise.all([1, 2, 3, 4, 5].map(() => traer(n)));
+        // Rows added meanwhile, or no total: keep going until a short page.
+        while (paginas[paginas.length - 1].length === pageSize && paginas.length * pageSize < max) await traer(sig + 1);
+        return [].concat(...paginas);
+"""
+
+
 def with_production_modules(name, text):
     """Hook production's modules into the design snapshot's pages."""
     if name == 'whatsapp.html':
@@ -146,10 +181,21 @@ def with_production_modules(name, text):
     updateSelectionUI();
 ''', '    filterProps();\n', 'the filters kept on reload')
     elif name in ('contactos.html', 'clientes.html'):
+        # Contacts load in parallel, show as they arrive and keep a local copy.
+        for pattern in (r'async function cargarRemoto\(\) \{.*?\n\}\n', r'\(async function init\(\) \{.*?\n\}\)\(\);\n'):
+            block = _production_block(name, pattern, 'the contacts loader')
+            text, n = re.subn(pattern, lambda _m: block, text, flags=re.S)
+            if n != 1: raise ValueError('Cecil design changed: cannot install the contacts loader')
+        text = text.replace(COPIA_LOCAL + ' {}', 'bkContactos.guardar(_contactosMem);')
+        text, n = re.subn(r'const LS_CACHE = [^\n]*\n', '', text)
+        if n != 1 or 'LS_CACHE' in text: raise ValueError('Cecil design changed: cannot install the contacts local copy')
         # Long lists are drawn in parts (thousands of contacts froze the page).
         plus = '<script src="crm-plus.js" defer></script>'
         text = _replace_once(text, plus, plus + '\n<script src="lista-por-partes.js"></script>', 'the lists drawn in parts')
         if name == 'contactos.html':
+            vacia = '  if (!filtrados.length) {\n'
+            block = _production_block(name, r"    const aviso = bkContactos\.aviso\('contactos'\);\n[^\n]*\n", 'the loading notice')
+            text = _replace_once(text, vacia, vacia + block, 'the loading notice')
             text = _replace_once(text, "  lista.innerHTML = filtrados.map(c => {\n    const sub", "  bkPintarPorPartes(lista, filtrados, c => {\n    const sub", 'the contact list drawn in parts')
             text = _replace_once(text, "    </div>`;\n  }).join('');\n}\n\nfunction seleccionarContacto", "    </div>`;\n  });\n}\n\nfunction seleccionarContacto", 'the contact list drawn in parts')
         else:
@@ -157,6 +203,13 @@ def with_production_modules(name, text):
             block = _production_block(name, pipeline, 'the pipeline')
             text, n = re.subn(pipeline, lambda _m: block, text, count=1, flags=re.S)
             if n != 1: raise ValueError('Cecil design changed: cannot install the pipeline drawn in parts')
+    elif name == 'contactos-ficha.js':
+        text = _replace_once(text, COPIA_LOCAL + ' (_) {}', 'bkContactos.guardar(_contactosMem);', 'the contacts local copy')
+    elif name == 'app-shell.js':
+        # Every long list (tasks, properties, statistics…): pages in parallel.
+        text = _replace_once(text, PAGINAS_EN_FILA, PAGINAS_EN_PARALELO, 'the parallel pages')
+        borra = "        .forEach(k => localStorage.removeItem(k));\n"
+        text = _replace_once(text, borra, borra + "      indexedDB.deleteDatabase('bk-listas');\n", 'the local copy removal on sign-out')
     elif name == 'crm-plus.js':
         # "Más filtros" opens at once and loads its data in the background.
         filtros = r"  var EXTRA = \{.*?(?=  function rerender\(\))"
@@ -312,7 +365,7 @@ def build(output):
     # Inmuebles filters (exact date, several property types): the same change is
     # in the design snapshot (cecil/filtros-inmuebles).
     # Contactos/Clientes drawn in parts and instant "Más filtros"; Cecil gets them through with_production_modules.
-    allowed_changes.update({'lista-por-partes.js','crm-plus.js','contactos.html','clientes.html','tests/test_lista_por_partes.py'})
+    allowed_changes.update({'lista-por-partes.js','contactos-ficha.js','tests/check_carga_contactos.cjs','crm-plus.js','contactos.html','clientes.html','tests/test_lista_por_partes.py'})
     allowed_changes.update({'filtro-fecha.js','propiedades.html','propiedades-plus.js','propiedades-plus.css','contactos.html',
         'clientes.html','scripts/e2e/e2e_propiedades.py','scripts/build_cecil_canary.py'})
     # Cecil launch (owner, 2026-12-10): CECIL_UI_TODOS/CECIL_MUDANZA flags and the
