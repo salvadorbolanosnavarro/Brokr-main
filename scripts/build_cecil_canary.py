@@ -189,11 +189,10 @@ def with_sin_hora(name, text):
 
 def with_buzon(text):
     what = 'the Buzón total'
-    for old, new in (('  // ── Lista ──\n', '  // ── Lista ──\n  var POR_PAGINA = 200;\n'),
-            ('S.leads = d.leads || []; S.es_admin', 'S.leads = d.leads || []; S.total = d.total || S.leads.length; S.qs = qs.toString(); S.es_admin'),
-            ('  function pintarLista() {', _production_block('buzon.js', r'  // Los siguientes, al final de la lista.*?(?=  function pintarLista\(\))', what) + '  function pintarLista() {'),
-            ("chips + '</span></span></button>';\n    }).join('');\n", "chips + '</span></span></button>';\n    }).join('');\n    pintarTotal();\n"),
-            ('if (!document.hidden && !S.activo) cargar(true);', 'if (!document.hidden && !S.activo && S.leads.length <= POR_PAGINA) cargar(true);')):
+    pide = "    try {\n      var d = await api('/buzon?' + qs.toString());\n"
+    for old, new in ((pide, _production_block('buzon.js', r"    var api = traerLista;[^\n]*\n", what) + pide),
+            ('  function pintarLista() {', _production_block('buzon.js', r'  // Al refrescar se vuelve a pedir.*?(?=  function pintarLista\(\))', what) + '  function pintarLista() {'),
+            ("chips + '</span></span></button>';\n    }).join('');\n", "chips + '</span></span></button>';\n    }).join('');\n    pintarTotal();\n")):
         text = _replace_once(text, old, new, what)
     return text
 

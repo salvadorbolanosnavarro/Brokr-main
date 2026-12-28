@@ -27,20 +27,34 @@
   function aviso() { window.dispatchEvent(new Event('brokr-buzon-cambio')); }
 
   // ── Lista ──
-  var POR_PAGINA = 200;
   async function cargar() {
     var qs = new URLSearchParams({ estado: S.estado });
     [['canal', 'bz-f-canal'], ['fuente_id', 'bz-f-fuente'], ['asignado', 'bz-f-asignado'], ['propiedad_id', 'bz-f-prop']].forEach(function (p) {
       var v = g(p[1]).value; if (v) qs.set(p[0], v);
     });
+    var api = traerLista;   // con el total y lo que ya habías cargado
     try {
       var d = await api('/buzon?' + qs.toString());
-      S.leads = d.leads || []; S.total = d.total || S.leads.length; S.qs = qs.toString(); S.es_admin = !!d.es_admin;
+      S.leads = d.leads || []; S.es_admin = !!d.es_admin;
     } catch (e) {
       g('bz-items').innerHTML = '<div class="bz-vacio">' + esc(e.message) + '</div>'; return;
     }
     pintarLista();
     if (S.activo && !S.leads.some(function (l) { return l.id === S.activo; }) && window.innerWidth > 860) cerrarDetalle();
+  }
+  // Al refrescar se vuelve a pedir todo lo que ya estaba en pantalla, no sólo los primeros 200.
+  var pedido = 0;
+  async function traerLista(path) {
+    var mio = ++pedido, qs = path.split('?')[1], n = qs === S.qs ? S.leads.length : 0;
+    var d = await api(path + (n > 200 ? '&limit=500' : ''));
+    d.leads = d.leads || [];
+    while (d.leads.length < Math.min(n, d.total || 0)) {
+      var m = await api(path + '&limit=500&offset=' + d.leads.length);
+      if (!(m.leads || []).length) break;
+      d.leads = d.leads.concat(m.leads);
+    }
+    if (mio === pedido) { S.qs = qs; S.total = d.total || d.leads.length; }
+    return d;
   }
   // Los siguientes, al final de la lista (el total viene del servidor).
   async function cargarMas(btn) {
@@ -256,7 +270,7 @@
       }
       abrir(id);
     }
-    setInterval(function () { if (!document.hidden && !S.activo && S.leads.length <= POR_PAGINA) cargar(); }, 60000);
+    setInterval(function () { if (!document.hidden && !S.activo) cargar(); }, 60000);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
