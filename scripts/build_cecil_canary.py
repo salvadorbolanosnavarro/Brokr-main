@@ -148,7 +148,7 @@ def _js_function(name):
 
 # Statistics computed by the server (owner, 2026-12-28): what reads the totals.
 # The rest of the page keeps the snapshot's design.
-ESTADISTICAS = ('kpi', 'chBoard', 'calcLeads', 'conteo', 'calcFuentes', 'conversionPorFuente', 'calcEmbudoEtapas', 'calcProps',
+ESTADISTICAS = ('kpi', 'activos', 'chBoard', 'calcLeads', 'conteo', 'calcFuentes', 'conversionPorFuente', 'calcEmbudoEtapas', 'calcProps',
     'interesPorProp', 'actPorProp', 'tareasPorProp', 'visitasPorProp', 'panelLeads', 'panelInmuebles', 'panelMarketing',
     'datosInmueble', 'panelInmueble', 'descargarReporte', 'panelActividad')
 SIN_HORA_FICHA = r"      sin_hora: !!fecha && [^\n]*\n"
