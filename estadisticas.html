@@ -1090,7 +1090,8 @@ function calcEmbudoEtapas() {
    Cálculos — Inmuebles
    ════════════════════════════════════════════════════════════ */
 const CERRADOS = ['vendida', 'rentada'];
-function activos() { return props.filter(p => !p.archivada && CERRADOS.indexOf(p.estatus) < 0); }
+/* Inventario: sólo lo disponible hoy; ni suspendidas, ni ajenas, ni cerradas. */
+function activos() { return props.filter(p => !p.archivada && ['activa', 'reservada', 'en_proceso'].indexOf(p.estatus || 'activa') >= 0); }
 
 function calcProps() {
   const captadas = props.filter(p => enPeriodo(p.created_at));
@@ -1353,7 +1354,7 @@ function panelInmuebles() {
   return ''
     + sec('Inventario y cierre', PERIODO_LBL[periodo],
       '<div class="es-kpis">'
-      + kpi(nf(P.inventario), 'Inmuebles activos')
+      + kpi(nf(P.inventario), 'Inmuebles en inventario')
       + kpi(fmtMoneyShort(P.valorInv[monedaInv] || 0, monedaInv), 'Valor total del inventario')
       + kpi(fmtMoneyShort(P.comision, ''), 'Comisión potencial', 'is-good')
       + kpi(nf(P.captadas), 'Captados ' + PERIODO_LBL[periodo])
