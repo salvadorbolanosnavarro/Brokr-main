@@ -11,11 +11,13 @@
   function desdePeriodo() {
     var d = new Date();
     if (typeof periodo === 'undefined' || periodo === 'todo') return '';
-    if (periodo === 'semana') d.setDate(d.getDate() - 7);
-    else if (periodo === 'mes') d.setMonth(d.getMonth() - 1);
-    else if (periodo === 'trimestre') d.setMonth(d.getMonth() - 3);
-    return d.toISOString().slice(0, 10);
+    d.setDate(d.getDate() - PERIODO_DIAS[periodo]);   // los mismos días que el resto de Estadísticas
+    return dia(d);
   }
+  function dia(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  // Cada pintada trae su número: si cambias de pestaña o de periodo, la respuesta anterior ya no se dibuja.
+  var pintada = 0;
+  window.esEsPlus = function (id) { return !!PESTANAS[id]; };
   window.esDesdePeriodo = desdePeriodo;
   function dur(seg) {
     if (seg == null) return '—';
@@ -32,10 +34,11 @@
   if (typeof render === 'function') {
     var _render = render;
     render = function () {
+      var mia = ++pintada;
       if (typeof tab !== 'undefined' && PESTANAS[tab]) {
         var body = document.getElementById('es-body');
         body.innerHTML = '<div class="es-loading">Cargando…</div>';
-        Promise.resolve(PESTANAS[tab].render(body)).catch(function (e) { body.innerHTML = '<div class="es-loading">' + window.bkEsc(e.message) + '</div>'; });
+        Promise.resolve(PESTANAS[tab].render(body, function () { return mia === pintada; })).catch(function (e) { if (mia === pintada) body.innerHTML = '<div class="es-loading">' + window.bkEsc(e.message) + '</div>'; });
         return;
       }
       return _render.apply(this, arguments);
@@ -44,12 +47,13 @@
 
   var CANALES = { whatsapp: 'WhatsApp', sitio: 'Sitio web', bolsa: 'Bolsa Broquer', zapier: 'Zapier', easybroker: 'EasyBroker',
     telefono: 'Llamada', manual: 'Captura manual', meta: 'Meta Lead Ads', portal: 'Portal inmobiliario', correo: 'Correo' };
-  async function renderBuzon(body) {
+  async function renderBuzon(body, vigente) {
     var esc = window.bkEsc;
     var desde = desdePeriodo();
-    var datos = await window.bkApi('/buzon/estadisticas' + (desde ? '?desde=' + desde : ''));
-    var miembros = [];
-    try { miembros = (await window.bkApi('/org/miembros')).miembros || []; } catch (e) {}
+    var r = await Promise.all([window.bkApi('/buzon/estadisticas' + (desde ? '?desde=' + desde : '')),
+      window.bkApi('/org/miembros').catch(function () { return {}; })]);
+    if (!vigente()) return;
+    var datos = r[0], miembros = r[1].miembros || [];
     var nombre = function (uid) { if (uid === 'sin_asignar') return 'Sin asignar'; var m = miembros.find(function (x) { return x.user_id === uid; }); return m ? (m.nombre || m.email) : 'Agente'; };
     var t = datos.total || {};
     var tabla = function (titulo, obj, etiqueta) {
@@ -69,11 +73,16 @@
 
   // ── Operaciones cerradas (routers/cierres.py) ──
   var agenteCierres = '';
-  function hoyMenos() { return desdePeriodo(); }
+  // Con periodo, hasta hoy: hay cierres capturados con fecha futura y sólo cuentan en «Todo».
+  function filtroCierres() {
+    var qs = new URLSearchParams(), desde = desdePeriodo();
+    if (desde) { qs.set('desde', desde); qs.set('hasta', dia(new Date())); }
+    if (agenteCierres) qs.set('agente', agenteCierres);
+    return qs;
+  }
   async function descargarCsv() {
     var tok = await window.brokrSb.ensureToken();
-    var qs = new URLSearchParams(); if (hoyMenos()) qs.set('desde', hoyMenos()); if (agenteCierres) qs.set('agente', agenteCierres);
-    var r = await fetch((window.API_BASE || 'https://api.broquer.app') + '/cierres/reporte.csv?' + qs, { headers: { Authorization: 'Bearer ' + tok } });
+    var r = await fetch((window.API_BASE || 'https://api.broquer.app') + '/cierres/reporte.csv?' + filtroCierres(), { headers: { Authorization: 'Bearer ' + tok } });
     if (!r.ok) { var d = await r.json().catch(function () { return {}; }); window.bkToast(d.detail || 'No se pudo exportar'); return; }
     var a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob()); a.download = 'operaciones-cerradas.csv';
     document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
@@ -93,14 +102,12 @@
     var cab = (filas.shift() || []).map(function (h) { return h.trim().toLowerCase(); });
     return filas.map(function (f) { var o = {}; cab.forEach(function (h, j) { o[h] = (f[j] || '').trim(); }); return o; });
   }
-  async function renderCierres(body) {
+  async function renderCierres(body, vigente) {
     var esc = window.bkEsc;
-    var miembros = [];
-    try { miembros = ((await window.bkApi('/org/miembros')).miembros || []).filter(function (m) { return m.activo !== false; }); } catch (e) {}
-    var qs = new URLSearchParams(); if (hoyMenos()) qs.set('desde', hoyMenos()); if (agenteCierres) qs.set('agente', agenteCierres);
-    var d;
-    try { d = await window.bkApi('/cierres/reporte?' + qs); }
-    catch (e) { body.innerHTML = '<div class="es-loading">' + esc(e.message) + '</div>'; return; }
+    var r = await Promise.all([window.bkApi('/cierres/reporte?' + filtroCierres()),
+      window.bkApi('/org/miembros').catch(function () { return {}; })]);
+    if (!vigente()) return;
+    var d = r[0], miembros = (r[1].miembros || []).filter(function (m) { return m.activo !== false; });
     var filas = d.filas || [], cols = d.columnas || [];
     var m = function (n) { return n == null ? '—' : '$' + Math.round(n).toLocaleString(window.bkLocale ? bkLocale() : 'es-MX'); };
     var sum = function (k) { return filas.reduce(function (a, f) { return a + (Number(f[k]) || 0); }, 0); };
@@ -121,7 +128,7 @@
       sec('Operaciones cerradas', 'el periodo de arriba', '<div class="es-card es-tablewrap"><table class="es-table"><thead><tr>' +
         cols.map(function (c) { return '<th' + (MONEY[c[0]] || c[0] === 'dias_publicada' || c[0] === 'pct_precio' ? ' class="num"' : '') + '>' + esc(c[1]) + '</th>'; }).join('') + '</tr></thead><tbody>' +
         (filas.length ? filas.map(function (f) {
-          return '<tr onclick="location.href=\'propiedades.html?id=' + encodeURIComponent(f.propiedad_id) + '\'">' + cols.map(function (c) {
+          return '<tr' + (f.propiedad_id ? ' onclick="location.href=\'propiedades.html?id=' + encodeURIComponent(f.propiedad_id) + '\'"' : ' style="cursor:default"') + '>' + cols.map(function (c) {
             var v = f[c[0]];
             if (MONEY[c[0]]) return '<td class="num">' + m(v) + '</td>';
             if (c[0] === 'pct_precio') return '<td class="num">' + (v == null ? '—' : v + '%') + '</td>';

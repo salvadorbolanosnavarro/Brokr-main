@@ -26,10 +26,13 @@ class EasyBrokerMappingCoreTests(unittest.TestCase):
                 "reserved": "reservada",
                 "sold": "vendida",
                 "rented": "rentada",
+                "suspended": "suspendida",
             },
         )
-        self.assertEqual(_EB_STATUS_DEFAULT, ["published", "reserved", "sold", "rented"])
-        self.assertEqual(_EB_LIMITE_PROPIEDADES, 1000)
+        # Migración completa: también no publicadas y suspendidas (archivadas).
+        self.assertEqual(_EB_STATUS_DEFAULT,
+                         ["published", "not_published", "reserved", "sold", "rented", "suspended"])
+        self.assertEqual(_EB_LIMITE_PROPIEDADES, 10000)
 
     def test_street_parser_preserves_legacy_shapes(self):
         self.assertEqual(_split_street("Av. Madero 123 Int 4"), ("Av. Madero", "123", "4"))

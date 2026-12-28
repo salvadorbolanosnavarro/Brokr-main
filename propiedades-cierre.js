@@ -48,6 +48,7 @@
     catch (e) { alert(e.message); return false; }
     var p = d.propiedad || {}, c = d.cierre || {};
     var renta = estatus === 'rentada';
+    var montoFijo = renta ? p.comision_renta_monto : p.comision_venta_monto;
     var lista = await contactos();
     var comprador = lista.find(function (x) { return x.id === c.comprador_contacto_id; });
     var ov = g('ci-modal');
@@ -66,7 +67,7 @@
       '<div class="pf-section">Comisión</div><div class="pf-row">' +
         campo('Calcular como', '<select id="ci-ctipo"><option value="monto">Monto</option><option value="pct"' + (c.comision_tipo === 'pct' ? ' selected' : '') + '>% del precio</option>' +
           (renta ? '<option value="meses"' + (c.comision_tipo === 'meses' || (!c.comision_tipo) ? ' selected' : '') + '>Meses de renta</option>' : '') + '</select>') +
-        campo('Valor', money('ci-cvalor', c.comision_valor != null ? c.comision_valor : (renta ? p.comision_renta_meses : p.comision_venta_pct))) +
+        campo('Valor', money('ci-cvalor', c.comision_valor != null ? c.comision_valor : (montoFijo != null ? montoFijo : (renta ? p.comision_renta_meses : p.comision_venta_pct)))) +
         campo('Comisión total', '<input id="ci-ctotal" readonly/>') + '</div>' +
       '<div class="pf-row">' + campo('Comisión de la inmobiliaria', money('ci-cinmo', c.comision_inmobiliaria)) + '</div>' +
       parte('opcionador', 'Opcionador (representa al propietario)', c) +
@@ -75,7 +76,8 @@
       '<div class="pf-row"><div class="pf-field full"><label>Notas</label><textarea id="ci-notas" rows="2">' + esc(c.notas || '') + '</textarea></div></div>' +
       '<div class="pf-actions"><button type="button" class="pf-cancel-btn" id="ci-cancelar">Cancelar</button><button type="button" class="pf-save-btn" id="ci-ok">Guardar</button></div>' +
       '</form></div></div>';
-    if (!c.comision_tipo && !renta && p.comision_venta_pct) g('ci-ctipo').value = 'pct';
+    if (!c.comision_tipo && montoFijo != null) g('ci-ctipo').value = 'monto';
+    else if (!c.comision_tipo && !renta && p.comision_venta_pct) g('ci-ctipo').value = 'pct';
     ov.style.display = 'flex';
 
     function num(id) { var e = g(id); return e && e.value !== '' ? Number(e.value) : null; }

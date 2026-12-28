@@ -23,6 +23,7 @@ VALID_PERMISSIONS = frozenset({
     "ver_contactos_equipo",
     "exportar",
     "ver_estadisticas_equipo",
+    "ver_whatsapp_equipo",
 })
 
 _AGENT_DEFAULTS = {
@@ -33,6 +34,7 @@ _AGENT_DEFAULTS = {
     "ver_contactos_equipo": True,
     "exportar": True,
     "ver_estadisticas_equipo": False,
+    "ver_whatsapp_equipo": False,
 }
 
 AGENT_DEFAULTS: Mapping[str, bool] = MappingProxyType(_AGENT_DEFAULTS)

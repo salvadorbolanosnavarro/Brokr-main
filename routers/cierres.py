@@ -110,7 +110,9 @@ async def cierre_de_propiedad(propiedad_id: str, request: Request):
                                        "select": "*", "order": "created_at.desc", "limit": "1"})
     return {"cierre": filas[0] if filas else None,
             "propiedad": {k: p.get(k) for k in ("id", "titulo", "operacion", "precio", "moneda", "operaciones",
-                                                 "comision_venta_pct", "comision_renta_meses", "user_id", "asignado_a")}}
+                                                 "comision_venta_pct", "comision_renta_meses", "comision_venta_monto",
+                                                 "comision_venta_moneda", "comision_renta_monto", "comision_renta_moneda",
+                                                 "user_id", "asignado_a")}}
 
 
 class CierreIn(BaseModel):
@@ -349,6 +351,12 @@ def _dias(a: Optional[str], b: Optional[str]) -> Optional[int]:
         return None
 
 
+def _sin_inmueble(c: dict) -> str:
+    """Primera línea de las notas (ahí deja el importador qué se cerró)."""
+    nota = str(c.get("notas") or "").strip().splitlines()
+    return (nota[0][:120] if nota else "") or "Inmueble fuera de Cecil"
+
+
 async def _filas_reporte(ctx: dict, desde: str, hasta: str, agente: str) -> List[dict]:
     p = {"org_id": f"eq.{ctx['org_id']}", "etapa": "eq.cerrada", "select": "*", "order": "fecha_cierre.desc", "limit": "5000"}
     filtros = []
@@ -359,16 +367,17 @@ async def _filas_reporte(ctx: dict, desde: str, hasta: str, agente: str) -> List
     if filtros:
         p["and"] = "(" + ",".join(filtros) + ")"
     cierres = await get_rows("cierres", p, timeout=20)
-    pids = sorted({c["propiedad_id"] for c in cierres})
+    pids = sorted({c["propiedad_id"] for c in cierres if c.get("propiedad_id")})   # importados: puede no haber inmueble
     props = {}
     if pids:
         for i in range(0, len(pids), 150):
             for f in await get_rows("propiedades", {"id": f"in.({','.join(pids[i:i + 150])})",
-                                                    "select": "id,titulo,clave_interna,user_id,asignado_a,created_at"}):
+                                                    "select": "id,titulo,clave_interna,user_id,asignado_a,created_at,fecha_alta"}):
                 props[f["id"]] = f
     miembros = {}
     try:
-        uids = ",".join({x for x in [*(f.get("asignado_a") or f.get("user_id") for f in props.values())] if x})
+        uids = ",".join({x for x in [*(f.get("asignado_a") or f.get("user_id") for f in props.values()),
+                                     *(c.get("asesor_user_id") for c in cierres)] if x})
         if uids:
             for u in await get_rows("usuarios", {"id": f"in.({uids})", "select": "id,nombre,email"}):
                 miembros[u["id"]] = u.get("nombre") or u.get("email")
@@ -376,23 +385,25 @@ async def _filas_reporte(ctx: dict, desde: str, hasta: str, agente: str) -> List
         pass
     out = []
     for c in cierres:
-        pr = props.get(c["propiedad_id"], {})
-        agente_id = pr.get("asignado_a") or pr.get("user_id")
+        pr = props.get(c.get("propiedad_id"), {})
+        # Sin inmueble en Cecil, el agente y la descripción salen del propio cierre.
+        agente_id = pr.get("asignado_a") or pr.get("user_id") or c.get("asesor_user_id")
         if agente and agente != agente_id:
             continue
-        pub = c.get("publicada_en") or pr.get("created_at")
+        alta = pr.get("fecha_alta") or pr.get("created_at")   # la original si vino de EasyBroker
+        pub = c.get("publicada_en") or alta
         pp, pc = _n(c.get("precio_publicacion")), _n(c.get("precio_cierre"))
         out.append({
             "id": pr.get("clave_interna") or str(c["id"])[:8], "tipo_operacion": c.get("tipo_operacion"),
-            "inmueble": pr.get("titulo"), "agente": miembros.get(agente_id, ""), "agente_id": agente_id,
-            "fecha_alta": str(pr.get("created_at") or "")[:10], "fecha_publicacion": str(pub or "")[:10],
+            "inmueble": pr.get("titulo") or _sin_inmueble(c), "agente": miembros.get(agente_id) or c.get("asesor_nombre") or "", "agente_id": agente_id,
+            "fecha_alta": str(alta or "")[:10], "fecha_publicacion": str(pub or "")[:10],
             "fecha_cierre": c.get("fecha_cierre"), "dias_publicada": _dias(pub, c.get("fecha_cierre")),
             "precio_publicacion": pp, "precio_cierre": pc,
             "pct_precio": round(pc / pp * 100, 1) if pp and pc else None,
             "comision_total": _n(c.get("comision_total")), "comision_inmobiliaria": _n(c.get("comision_inmobiliaria")),
             "opcionador_comision": _n(c.get("opcionador_comision")), "asesor_comision": _n(c.get("asesor_comision")),
             "moneda": c.get("moneda_cierre") or "MXN", "cobrado": "Sí" if c.get("cobrado") else "No",
-            "propiedad_id": c["propiedad_id"],
+            "propiedad_id": pr.get("id"),
         })
     return out
 

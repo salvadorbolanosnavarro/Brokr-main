@@ -5,7 +5,12 @@ implementation does not change monkeypatch/runtime dependency semantics.
 """
 from __future__ import annotations
 
+import json
+
 from core.paises import contexto_whatsapp
+from routers.whatsapp_contexto import REGLAS_CONTEXTO
+from routers.whatsapp_herramientas import DEFINICIONES, REGLAS_HERRAMIENTAS
+from routers.whatsapp_ia_propia import conversar, es_falla_de_llave, llamar_modelo
 
 
 # Owner's exact wording (2026-12-03). Also checked by tests.
@@ -16,6 +21,34 @@ REGLAS_NOMBRES = (
     "- Si no conoces el nombre del contacto con certeza (CRM o perfil de WhatsApp), no uses ningún nombre.\n"
     "- Si el mensaje es ambiguo o parece de un colega, responde neutral y pásale el chat a un humano.\n"
 )
+
+
+PEDIR_FORMATO = ("(Mensaje del sistema, no del prospecto) Tu respuesta anterior no vino en el formato "
+                 "requerido. Reescríbela ÚNICAMENTE como el JSON indicado en tus instrucciones, con el mismo "
+                 "mensaje para el prospecto en 'reply'. Sin texto antes ni después.")
+
+
+def _leer_json(text: str | None) -> dict | None:
+    """El JSON de la respuesta, aunque venga envuelto en ```json o con texto alrededor."""
+    t = (text or "").replace("```json", "").replace("```", "").strip()
+    s, e = t.find("{"), t.rfind("}")
+    if s == -1 or e == -1:
+        return None
+    try:
+        salida = json.loads(t[s:e + 1])
+    except Exception:
+        return None
+    return salida if isinstance(salida, dict) else None
+
+
+def _respuesta_en_texto(text: str | None) -> dict | None:
+    """Último recurso: el modelo contestó bien pero en texto normal. Se manda ese
+    texto tal cual (sin acción) en vez de apagar la IA por "falla técnica"."""
+    t = (text or "").strip()
+    if not t or "{" in t or len(t) > 1200:
+        return None
+    return {"reply": t, "temperatura": None, "score": None, "presupuesto": None, "forma_pago": None,
+            "busca": None, "resumen": None, "nota": None, "accion": None}
 
 
 async def _recepcion2_responde_core(
@@ -37,6 +70,9 @@ async def _recepcion2_responde_core(
     ANTHROPIC_API_KEY,
     WA2_MODEL,
     log,
+    llave=None,
+    on_llave_falla=None,
+    ejecutar_herramienta=None,
 ) -> dict:
     quien = agente.get("nombre") or "tu asesor inmobiliario"
     zona = agente.get("zona") or ""
@@ -69,7 +105,8 @@ async def _recepcion2_responde_core(
         "Si el prospecto pide explícitamente hablar con una persona, se molesta, o el caso se sale de tus manos, "
         "pon 'accion' como pasar_a_humano con un motivo breve; el sistema apaga la IA de esta conversación y "
         "avisa al asesor de inmediato.\n"
-        + REGLAS_NOMBRES +
+        + REGLAS_NOMBRES + REGLAS_CONTEXTO
+        + (getattr(ejecutar_herramienta, "reglas", REGLAS_HERRAMIENTAS) if ejecutar_herramienta else "") +
         "NO TODO EL QUE ESCRIBE ES COMPRADOR. Antes de calificar, entiende con quién hablas: hay propietarios "
         "que quieren VENDER o RENTAR su inmueble, y colegas que traen una propiedad. A ésos no les preguntes "
         "presupuesto ni forma de pago — eso es absurdo y se nota. A ellos pídeles los datos del inmueble.\n"
@@ -88,7 +125,8 @@ async def _recepcion2_responde_core(
         '"score":0-100,"presupuesto":"texto o null","forma_pago":"crédito|contado|por definir",'
         '"busca":"1 frase o null","resumen":"1 frase para el agente","nota":"1 frase para la bitácora o null",'
         '"accion":null}\n'
-        "El campo 'accion' es null casi siempre. Para mostrar propiedades: "
+        "El campo 'accion' es null casi siempre. Para mandarle fichas de inmuebles que ya consultaste: "
+        '{"tipo":"enviar_inmuebles","ids":["id1","id2"]}. Si no consultaste, con filtros: '
         '{"tipo":"enviar_inmuebles","filtros":{"operacion":"venta|renta|null",'
         '"tipo":"casa|departamento|terreno u otro texto, o null",'
         '"colonia":"la colonia o fraccionamiento exacto que mencionó, o null",'
@@ -141,33 +179,45 @@ async def _recepcion2_responde_core(
     # Ahora se reintenta (esos errores casi siempre se arreglan solos en
     # segundos) y el respaldo se adapta a si la charla ya venía empezada.
     ultimo_error = ""
+    # Con IA propia (Claude o ChatGPT del usuario) se usa su cuenta; si su
+    # llave falla sin remedio, esta respuesta la contesta Broquer.
+    broquer = {"proveedor": "anthropic", "llave": ANTHROPIC_API_KEY, "modelo": WA2_MODEL, "base": ANTHROPIC_BASE}
+    destino = llave or broquer
     for intento in (1, 2, 3):
         try:
-            async with httpx.AsyncClient(timeout=45) as c:
-                r = await c.post(f"{ANTHROPIC_BASE}/messages",
-                                 headers={"x-api-key": ANTHROPIC_API_KEY,
-                                          "anthropic-version": "2023-06-01",
-                                          "Content-Type": "application/json"},
-                                 json={"model": WA2_MODEL, "max_tokens": 1600,
-                                       "system": system, "messages": msgs})
-            if r.status_code in (408, 429, 500, 502, 503, 504, 529):
-                ultimo_error = f"{r.status_code}: {r.text[:200]}"
+            status, text, err = await conversar(
+                destino, system, msgs, 1600, httpx=httpx,
+                herramientas=getattr(ejecutar_herramienta, "definiciones", DEFINICIONES) if ejecutar_herramienta else None, ejecutar=ejecutar_herramienta)
+            if destino is not broquer and status >= 400 and es_falla_de_llave(status, err):
+                if on_llave_falla:
+                    await on_llave_falla(destino, status, err)
+                destino = broquer
+                ultimo_error = f"IA propia {status}: {err[:200]}"
+                continue
+            if status in (408, 429, 500, 502, 503, 504, 529):
+                ultimo_error = f"{status}: {err[:200]}"
                 await asyncio.sleep(2 * intento)
                 continue
-            if r.status_code >= 400:
-                ultimo_error = f"{r.status_code}: {r.text[:200]}"
+            if status >= 400:
+                ultimo_error = f"{status}: {err[:200]}"
                 break
-            data = r.json()
-            text = "".join(b.get("text", "") for b in data.get("content", []) if b.get("type") == "text").strip()
             if not text:
-                ultimo_error = "respuesta vacía de Anthropic"
+                ultimo_error = "respuesta vacía de la IA"
                 await asyncio.sleep(2 * intento)
                 continue
-            t = text.replace("```json", "").replace("```", "").strip()
-            s, e = t.find("{"), t.rfind("}")
-            if s != -1 and e != -1:
-                t = t[s:e + 1]
-            salida = json.loads(t)
+            salida = _leer_json(text)
+            if salida is None:
+                # Después de consultar herramientas, el modelo a veces contesta
+                # en texto normal en vez del JSON. Antes eso se reintentaba
+                # entero (otra vez las herramientas, mismo resultado) y a la
+                # tercera se apagaba la IA con "falla técnica". Ahora se le pide
+                # que pase su propia respuesta al formato, sin herramientas.
+                st2, t2, _ = await llamar_modelo(destino, system, msgs + [
+                    {"role": "assistant", "content": text},
+                    {"role": "user", "content": PEDIR_FORMATO}], 1600, httpx=httpx)
+                salida = _leer_json(t2) if st2 < 400 else None
+                if salida is None:
+                    salida = _respuesta_en_texto(text)
             if isinstance(salida, dict) and (salida.get("reply") or "").strip():
                 return salida
             ultimo_error = "la respuesta no traía 'reply'"

@@ -54,6 +54,15 @@ def _limpiar_automatizacion_core(req, *, _AUTO_TIPOS, _FLUJO_CAMPOS, HTTPExcepti
             if len(ops) < 2:
                 continue  # un menú de una sola opción no es un menú
             paso["opciones"] = ops
+        elif tipo == "archivo":
+            # Foto, video, audio o documento de la biblioteca del asesor
+            # (POST /whatsapp2/medios); el texto va como pie de foto.
+            ruta = str((a or {}).get("ruta") or "").strip()
+            if not ruta or ".." in ruta or "/biblioteca/" not in ruta:
+                continue
+            paso["valor"] = valor[:1000]
+            paso["ruta"] = ruta[:300]
+            paso["nombre"] = str((a or {}).get("nombre") or "archivo")[:120]
         else:  # 'humano' / 'ia' no llevan valor
             paso["valor"] = ""
         acciones.append(paso)

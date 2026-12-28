@@ -1,7 +1,7 @@
 import Capacitor
 import UIKit
 
-/// Broquer se debe sentir como una app nativa, no como una página web abierta
+/// Cecil se debe sentir como una app nativa, no como una página web abierta
 /// en un navegador — nada de rebote elástico al llegar al borde del scroll,
 /// ni arrastres que revelen un hueco blanco a los lados o abajo.
 ///

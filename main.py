@@ -142,6 +142,10 @@ from routers.facebook_leadgen_webhook import router as facebook_leadgen_webhook_
 
 from routers.facebook_page_posts import router as facebook_page_posts_router
 
+from routers.facebook_page_comments import router as facebook_page_comments_router
+
+from routers.facebook_ads_manage import router as facebook_ads_manage_router
+
 from routers.facebook_audiences_read import router as facebook_audiences_read_router
 
 from routers.facebook_oauth_callback import router as facebook_oauth_callback_router
@@ -560,6 +564,10 @@ app.include_router(subscription_cancel_router)
 from routers.subscription_activate import router as subscription_activate_router
 app.include_router(subscription_activate_router)
 
+# Convenios con asociaciones (AMPI Morelia): Cecil Max sin cobro en Stripe.
+from routers.convenios import router as convenios_router
+app.include_router(convenios_router)
+
 # Webhook de suscripciones web vía Stripe.
 from routers.stripe_webhook import router as stripe_webhook_router
 app.include_router(stripe_webhook_router)
@@ -627,6 +635,12 @@ app.include_router(crm_router)
 # Buzón: bandeja única de leads, asignación y webhook de entrada (Zapier).
 from routers.buzon import router as buzon_router
 app.include_router(buzon_router)
+# Red de seguridad cada hora: leads de EasyBroker que no llegaron al Buzón.
+from routers.buzon_easybroker import router as buzon_easybroker_router
+app.include_router(buzon_easybroker_router)
+
+from routers.eb_extraccion import router as eb_extraccion_router
+app.include_router(eb_extraccion_router)
 
 # Alertas de búsqueda: requerimiento ampliado, coincidencias, clientes
 # potenciales y ciclo diario (ver routers/alertas.py).
@@ -663,6 +677,10 @@ from routers.acm import router as acm_router
 app.include_router(acm_router)
 from routers.acm_datos import router as acm_datos_router
 app.include_router(acm_datos_router)
+# Opinión de valor en vivo: comparativo de mercado para todo México
+# (routers/opinion_valor.py + core/opinion_valor.py).
+from routers.opinion_valor import router as opinion_valor_router
+app.include_router(opinion_valor_router)
 
 # Fase 7 · Sitio web de la inmobiliaria y del asesor: configuración, páginas,
 # dominio propio y páginas públicas renderizadas en servidor (routers/sitios.py).
@@ -707,6 +725,10 @@ app.include_router(facebook_leadgen_webhook_router)
 
 app.include_router(facebook_page_posts_router)
 
+app.include_router(facebook_page_comments_router)
+
+app.include_router(facebook_ads_manage_router)
+
 app.include_router(facebook_audiences_read_router)
 
 app.include_router(facebook_oauth_callback_router)
@@ -720,6 +742,11 @@ app.include_router(facebook_save_page_router)
 app.include_router(facebook_ad_description_router)
 
 app.include_router(facebook_campaign_toggle_router)
+
+# Siempre DESPUÉS del último include_router: sin esto cada tarea de fondo
+# (recordatorios, alertas, seguimientos…) arranca dos veces.
+from core.arranque import arranque_unico
+arranque_unico(app)
 
 
 

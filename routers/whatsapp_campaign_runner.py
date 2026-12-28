@@ -7,10 +7,20 @@ async def _correr_campana_core(campana_id: str, numero: dict, audiencia: list,
                                _get_o_crea_conversacion, _guardar_mensaje, log,
                                sb_patch, asyncio, enviar_push):
     enviados = fallidos = 0
+    # Photo/video/PDF of the template (same for everyone): prepared once.
+    try:
+        from routers.whatsapp_data import sb_get
+        from routers.whatsapp_plantillas_media import encabezado_para_envio
+        from routers.whatsapp_template_api import _firmar
+        cabecera = await encabezado_para_envio(numero, plantilla, idioma, sb_get=sb_get, httpx=httpx,
+                                               GRAPH_API=GRAPH_API, firmar=_firmar)
+    except Exception as e:
+        log.warning("Campaña %s: no se pudo preparar el encabezado: %s", campana_id, e)
+        cabecera = None
     async with httpx.AsyncClient(timeout=20) as c:
         for i, ct in enumerate(audiencia):
             vars_ct = _variables_para(ct, variables)
-            componentes = []
+            componentes = [cabecera] if cabecera else []
             if vars_ct:
                 componentes.append({"type": "body",
                                     "parameters": [{"type": "text", "text": v} for v in vars_ct]})

@@ -1,0 +1,339 @@
+diff --git a/estadisticas.html b/estadisticas.html
+index 1df7435..999d6c7 100644
+--- a/estadisticas.html
++++ b/estadisticas.html
+@@ -347,6 +347,7 @@ html, body { background: var(--canvas); }
+ 
+ <script src="app-shell.js" defer></script>
+ <script src="bk-api.js" defer></script>
++<script src="propiedades-comision.js"></script>
+ <script src="estadisticas-plus.js" defer></script>
+ 
+ <script>
+@@ -452,7 +453,7 @@ async function cargarTodo() {
+     const [et, c, p, ip, ac, tk] = await Promise.all([
+       sbFetch('pipeline_etapas?select=nombre,orden,color&order=orden.asc').catch(() => []),
+       sbFetchAll('contactos?select=id,nombre,tipo,estatus,fuente,es_potencial,created_at,fecha_cambio_estatus&limit=5000'),
+-      sbFetchAll('propiedades?select=id,titulo,clave_interna,tipo,operacion,estatus,precio,moneda,archivada,created_at,updated_at,colonia,ciudad,estado,m2_construccion,m2_terreno,recamaras,banos,estacionamientos,anio_construccion,comision_venta_pct,comision_renta_meses,comision_real&limit=3000'),
++      sbFetchAll('propiedades?select=id,titulo,clave_interna,tipo,operacion,estatus,precio,moneda,archivada,created_at,updated_at,colonia,ciudad,estado,m2_construccion,m2_terreno,recamaras,banos,estacionamientos,anio_construccion,comision_venta_pct,comision_renta_meses,comision_venta_monto,comision_renta_monto,fecha_alta,comision_real&limit=3000'),
+       sbFetchAll('contactos_propiedades?select=contacto_id,propiedad_id,relacion&order=contacto_id.asc,propiedad_id.asc,relacion.asc&limit=8000', { tieBreaker: null }).catch(() => []),
+       sbFetchAll('actividades?select=tipo,created_at,propiedad_id,contacto_id&order=created_at.desc&limit=10000').catch(() => []),
+       sbFetchAll('tareas?select=id,titulo,completada,fecha_entrega,created_at,propiedad_id,contacto_id&limit=3000').catch(() => []),
+@@ -465,6 +466,7 @@ async function cargarTodo() {
+     }
+     contactos = Array.isArray(c) ? c : [];
+     props = Array.isArray(p) ? p : [];
++    props.forEach(x => { x.created_at = x.fecha_alta || x.created_at; });
+     interes = Array.isArray(ip) ? ip : [];
+     actividades = Array.isArray(ac) ? ac : [];
+     tareas = Array.isArray(tk) ? tk : [];
+@@ -1124,18 +1126,12 @@ function calcProps() {
+   const precioProm = conPrecio.length ? conPrecio.reduce((a, p) => a + Number(p.precio), 0) / conPrecio.length : 0;
+   let comision = 0;
+   act.forEach(p => {
+-    const precio = Number(p.precio) || 0;
+-    if (!precio) return;
+-    if (p.operacion === 'renta') comision += precio * (Number(p.comision_renta_meses) || 0);
+-    else comision += precio * ((Number(p.comision_venta_pct) || 0) / 100);
++    comision += bkComision.estimada(p);
+   });
+   let comisionGanada = 0;
+   cerradas.forEach(p => {
+     if (p.comision_real != null && p.comision_real !== '') { comisionGanada += Number(p.comision_real) || 0; return; }
+-    const precio = Number(p.precio) || 0;
+-    if (!precio) return;
+-    if (p.operacion === 'renta') comisionGanada += precio * (Number(p.comision_renta_meses) || 0);
+-    else comisionGanada += precio * ((Number(p.comision_venta_pct) || 0) / 100);
++    comisionGanada += bkComision.estimada(p);
+   });
+   const conM2 = act.filter(p => Number(p.m2_construccion) > 0);
+   const m2Prom = conM2.length ? Math.round(conM2.reduce((a, p) => a + Number(p.m2_construccion), 0) / conM2.length) : 0;
+diff --git a/propiedades-cierre.js b/propiedades-cierre.js
+index eac5f32..6a7ecc1 100644
+--- a/propiedades-cierre.js
++++ b/propiedades-cierre.js
+@@ -48,6 +48,7 @@
+     catch (e) { alert(e.message); return false; }
+     var p = d.propiedad || {}, c = d.cierre || {};
+     var renta = estatus === 'rentada';
++    var montoFijo = renta ? p.comision_renta_monto : p.comision_venta_monto;
+     var lista = await contactos();
+     var comprador = lista.find(function (x) { return x.id === c.comprador_contacto_id; });
+     var ov = g('ci-modal');
+@@ -66,7 +67,7 @@
+       '<div class="pf-section">Comisión</div><div class="pf-row">' +
+         campo('Calcular como', '<select id="ci-ctipo"><option value="monto">Monto</option><option value="pct"' + (c.comision_tipo === 'pct' ? ' selected' : '') + '>% del precio</option>' +
+           (renta ? '<option value="meses"' + (c.comision_tipo === 'meses' || (!c.comision_tipo) ? ' selected' : '') + '>Meses de renta</option>' : '') + '</select>') +
+-        campo('Valor', money('ci-cvalor', c.comision_valor != null ? c.comision_valor : (renta ? p.comision_renta_meses : p.comision_venta_pct))) +
++        campo('Valor', money('ci-cvalor', c.comision_valor != null ? c.comision_valor : (montoFijo != null ? montoFijo : (renta ? p.comision_renta_meses : p.comision_venta_pct)))) +
+         campo('Comisión total', '<input id="ci-ctotal" readonly/>') + '</div>' +
+       '<div class="pf-row">' + campo('Comisión de la inmobiliaria', money('ci-cinmo', c.comision_inmobiliaria)) + '</div>' +
+       parte('opcionador', 'Opcionador (representa al propietario)', c) +
+@@ -75,7 +76,8 @@
+       '<div class="pf-row"><div class="pf-field full"><label>Notas</label><textarea id="ci-notas" rows="2">' + esc(c.notas || '') + '</textarea></div></div>' +
+       '<div class="pf-actions"><button type="button" class="pf-cancel-btn" id="ci-cancelar">Cancelar</button><button type="button" class="pf-save-btn" id="ci-ok">Guardar</button></div>' +
+       '</form></div></div>';
+-    if (!c.comision_tipo && !renta && p.comision_venta_pct) g('ci-ctipo').value = 'pct';
++    if (!c.comision_tipo && montoFijo != null) g('ci-ctipo').value = 'monto';
++    else if (!c.comision_tipo && !renta && p.comision_venta_pct) g('ci-ctipo').value = 'pct';
+     ov.style.display = 'flex';
+ 
+     function num(id) { var e = g(id); return e && e.value !== '' ? Number(e.value) : null; }
+diff --git a/propiedades-ficha.js b/propiedades-ficha.js
+index 134885c..5eea9ec 100644
+--- a/propiedades-ficha.js
++++ b/propiedades-ficha.js
+@@ -190,7 +190,8 @@ function pfRenderDetalles(p, fotos) {
+     </div>`;
+   }
+ 
+-  const calleNum = [p.calle, p.num_exterior].filter(Boolean).join(' ');
++  // Si la calle ya termina en número ("módulo 70"), el exterior va rotulado para no leerse "70 61".
++  const calleNum = [p.calle, p.num_exterior].filter(Boolean).join(/\d\s*$/.test(p.calle || '') ? ', núm. ' : ' ');
+   const calleFull = p.num_interior ? `${calleNum} Int. ${p.num_interior}` : calleNum;
+   const ubicLine = [calleFull, p.colonia, p.ciudad, p.estado, p.cp].filter(Boolean).join(' · ');
+ 
+@@ -217,14 +218,12 @@ function pfRenderDetalles(p, fotos) {
+     ['Orientación', window.bkCat && p.orientacion ? esc(bkCat.orientacionLabel(p.orientacion)) : ''],
+     ['Precio en el anuncio', p.mostrar_precio === false ? 'Oculto' : ''],
+     // Comisiones: sólo quien tiene el permiso "Ver comisiones".
+-    ['Comisión', (window.pPermisos && window.pPermisos.ver_comisiones === false) ? '' : (p.operacion === 'renta'
+-      ? (p.comision_renta_meses != null ? p.comision_renta_meses + ' mes(es)' : '')
+-      : (p.comision_venta_pct != null ? p.comision_venta_pct + '%' : ''))],
+-    ['Exclusiva', p.exclusiva === 'si' ? 'Sí' : (p.exclusiva === 'no' ? 'No' : '')],
+-    ['Comparte comisión', p.comision_compartida === true ? 'Sí' : (p.comision_compartida === false ? 'No' : '')],
++    ['Comisión', (window.pPermisos && window.pPermisos.ver_comisiones === false) ? '' : esc(bkComision.texto(p))],
++    ['Exclusiva', p.exclusiva === 'si' ? 'Sí' : (p.exclusiva === 'no' ? 'No' : 'No indicado')],
++    ['Comparte comisión', esc(bkComision.textoComparte(p))],
+     ['Clave interna', esc(p.clave_interna || '')],
+     ['Código de llave', esc(p.codigo_llave || '')],
+-    ['Agregado', esc(fechaCorta(p.created_at))],
++    ['Fecha de alta', esc(fechaCorta(p.fecha_alta || p.created_at))],
+   ];
+   const datosHTML = datos.map(([l, v]) => bkDato(l, v)).join('');
+ 
+@@ -315,8 +314,8 @@ async function pdCargarBitacora() {
+     categorias: catsPorActividad[a.id], editado_en: a.editado_en,
+   }));
+   const p = allProps.find(x => String(x.id) === String(pid));
+-  if (p && p.created_at) {
+-    entradas.push({ tipo: 'alta', texto: 'Se dio de alta el inmueble.', fecha: p.created_at });
++  if (p && (p.fecha_alta || p.created_at)) {
++    entradas.push({ tipo: 'alta', texto: 'Se dio de alta el inmueble.', fecha: p.fecha_alta || p.created_at });
+   }
+ 
+   bkContador('f-n-bitacora', entradas.length);
+diff --git a/propiedades-plus.css b/propiedades-plus.css
+index f2f8174..a5477fd 100644
+--- a/propiedades-plus.css
++++ b/propiedades-plus.css
+@@ -13,6 +13,7 @@
+   background: var(--paper);
+ }
+ .px-op .pf-field { gap: 4px; }
++.pf-field[hidden] { display: none; }
+ .px-op__del {
+   width: 40px; height: 44px; border: 1px solid var(--line-2); border-radius: var(--r);
+   background: var(--bone); color: var(--mute); cursor: pointer;
+diff --git a/propiedades-plus.js b/propiedades-plus.js
+index 866555d..4d2992f 100644
+--- a/propiedades-plus.js
++++ b/propiedades-plus.js
+@@ -30,7 +30,9 @@
+   // las tiene, el guardado reintenta sin ellas para no bloquear al usuario.
+   var COLS_EXT = ['subtipo', 'operaciones', 'precio_unidad', 'mantenimiento_incluido', 'antiguedad',
+     'condicion', 'disposicion', 'orientacion', 'pisos_edificio', 'caracteristicas',
+-    'otras_caracteristicas', 'lat', 'lng', 'fecha_cierre', 'videos', 'tours', 'documentos'];
++    'otras_caracteristicas', 'lat', 'lng', 'fecha_cierre', 'videos', 'tours', 'documentos',
++    'comision_venta_monto', 'comision_venta_moneda', 'comision_renta_monto', 'comision_renta_moneda',
++    'comision_compartida_pct', 'fecha_alta'];
+   window.pxQuitarExtendidas = function (obj) {
+     var out = {};
+     Object.keys(obj).forEach(function (k) { if (COLS_EXT.indexOf(k) === -1) out[k] = obj[k]; });
+@@ -117,7 +119,7 @@
+     if (f.elements['precio']) f.elements['precio'].value = o.precio != null ? String(o.precio) : '';
+     if (f.elements['moneda']) f.elements['moneda'].value = o.moneda || moneda0();
+     if (f.elements['operaciones_json']) f.elements['operaciones_json'].value = JSON.stringify(ops);
+-    if (typeof pfActualizarComision === 'function') pfActualizarComision(C.opLegacy(o.tipo) || '');
++    bkComision.mostrar(ops.map(function (x) { return x.tipo; }));
+   }
+   window.pxOpCambio = function () {
+     // Si cambió el tipo de alguna fila, se repinta para mostrar periodo/unidad.
+@@ -359,7 +361,7 @@
+     if (F.exclusiva === 'no' && p.exclusiva === 'si') return false;
+     if (F.comparte === 'si' && p.comision_compartida !== true && p.en_bolsa !== true) return false;
+     if (F.comparte === 'no' && (p.comision_compartida === true || p.en_bolsa === true)) return false;
+-    if (!enRango(p.created_at, F.creadaDesde, F.creadaHasta)) return false;
++    if (!enRango(p.fecha_alta || p.created_at, F.creadaDesde, F.creadaHasta)) return false;
+     if (!enRango(p.updated_at, F.actDesde, F.actHasta)) return false;
+     if (!enRango(p.fecha_cierre, F.cierreDesde, F.cierreHasta)) return false;
+     if (!vacio(F.ciudades) && F.ciudades.indexOf(normaliza(p.ciudad)) === -1) return false;
+@@ -880,6 +882,10 @@
+   function completar(d) {
+     var esc = window.bkEsc || function (s) { return String(s == null ? '' : s); };
+     var sum = document.getElementById('eb-import-summary');
++    var porCapturar = (d && d.comision_por_capturar) || [];
++    if (sum && porCapturar.length) {
++      sum.insertAdjacentHTML('beforeend', '<div>Captura a mano la comisión de estas rentas (EasyBroker la trae en porcentaje): ' + esc(porCapturar.join(', ')) + '</div>');
++    }
+     if (sum && d && (d.propietarios_ligados || d.asignadas_agente)) {
+       sum.insertAdjacentHTML('beforeend',
+         (d.asignadas_agente ? '<div><b>' + d.asignadas_agente + '</b> con su agente asignado</div>' : '') +
+diff --git a/propiedades.html b/propiedades.html
+index 23d5307..ec2b400 100644
+--- a/propiedades.html
++++ b/propiedades.html
+@@ -944,12 +944,7 @@
+           <div class="pf-field"><label>Estatus</label><select name="estatus"><option value="activa">Activa</option><option value="reservada">Reservada</option><option value="en_proceso">En proceso</option><option value="vendida">Vendida</option><option value="rentada">Rentada</option><option value="suspendida">Suspendida</option><option value="no_activa">No activo (por revisar)</option><option value="ajena">Ajena (de otro colega)</option></select></div>
+         </div>
+         <div id="px-ops-wrap"></div>
+-        <div class="pf-row" style="margin-top:12px">
+-          <div class="pf-field" id="pf-comision-field" style="display:none">
+-            <label id="pf-comision-label">Comisión (%)</label>
+-            <input type="number" name="comision_venta_pct" id="pf-comision-input" placeholder="5" min="0" step="0.5"/>
+-          </div>
+-        </div>
++        <div class="pf-row" id="pf-comision" style="margin-top:12px"></div>
+         <div class="pf-row"><div class="pf-field full">
+           <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:var(--fs-sm);color:var(--ink);text-transform:none;letter-spacing:normal">
+             <input type="checkbox" name="mostrar_precio" checked style="width:18px;height:18px;cursor:pointer;accent-color:var(--ink)"/>
+@@ -981,9 +976,9 @@
+ 
+         <div class="pf-section">Características</div>
+         <div class="pf-row">
+-          <div class="pf-field"><label>M² construcción</label><input type="number" name="m2_construccion" placeholder="180" min="0"/></div>
+-          <div class="pf-field"><label>M² terreno</label><input type="number" name="m2_terreno" placeholder="220" min="0"/></div>
+-          <div class="pf-field"><label>M² no cubiertos</label><input type="number" name="m2_superficie_no_cubierta" placeholder="35" min="0" title="Balcón, terraza, patio"/></div>
++          <div class="pf-field"><label>M² construcción</label><input type="number" name="m2_construccion" placeholder="180" min="0" step="any"/></div>
++          <div class="pf-field"><label>M² terreno</label><input type="number" name="m2_terreno" placeholder="220" min="0" step="any"/></div>
++          <div class="pf-field"><label>M² no cubiertos</label><input type="number" name="m2_superficie_no_cubierta" placeholder="35" min="0" step="any" title="Balcón, terraza, patio"/></div>
+           <div class="pf-field"><label>Recámaras</label><input type="number" name="recamaras" placeholder="3" min="0"/></div>
+         </div>
+         <div class="pf-row">
+@@ -1001,7 +996,8 @@
+         <div class="pf-section">Exclusividad y colaboración</div>
+         <div class="pf-row">
+           <div class="pf-field"><label>Exclusiva</label><select name="exclusiva"><option value="no_indicado">No indicado</option><option value="si">Sí</option><option value="no">No</option></select></div>
+-          <div class="pf-field"><label>Comisión compartida</label><select name="comision_compartida_sel" id="pf-comp-sel"><option value="">No indicado</option><option value="si">Sí</option><option value="no">No</option></select></div>
++          <div class="pf-field"><label>Comisión compartida</label><select name="comision_compartida_sel" id="pf-comp-sel" onchange="bkComision.mostrarComparte()"><option value="">No indicado</option><option value="si">Sí</option><option value="no">No</option></select></div>
++          <div class="pf-field" id="pf-comp-pct"><label>Porcentaje que compartes</label><input type="number" name="comision_compartida_pct" placeholder="50" min="0" max="100" step="any"/></div>
+         </div>
+         <div class="pf-row"><div class="pf-field full"><label>Condiciones para compartir</label><input type="text" name="condiciones_compartir" placeholder="50/50 con colegas de AMPI…"/></div></div>
+         <div class="pf-row"><div class="pf-field full">
+@@ -1660,7 +1656,7 @@ function filterProps() {
+     if (precioMax !== null && (p.precio == null || Number(p.precio) > precioMax)) return false;
+     if (tag && !(Array.isArray(p.etiquetas) && p.etiquetas.includes(tag))) return false;
+     if (agente && (agente === 'nadie' ? !!p.asignado_a : p.asignado_a !== agente)) return false;
+-    if (fechaPreset && !pFechaEnRango(p.created_at, fechaPreset)) return false;
++    if (fechaPreset && !pFechaEnRango(p.fecha_alta || p.created_at, fechaPreset)) return false;
+     return true;
+   });
+ 
+@@ -1732,28 +1728,17 @@ function openPropForm(id) {
+     if (form.elements['en_bolsa']) { form.elements['en_bolsa'].checked = p.en_bolsa === true; pfToggleBolsa(p.en_bolsa === true); }
+     const compSel = g('pf-comp-sel');
+     if (compSel) compSel.value = p.comision_compartida === true ? 'si' : (p.comision_compartida === false ? 'no' : '');
+-    pfActualizarComision(p.operacion || '');
+-    const comInput = g('pf-comision-input');
+-    if (comInput) {
+-      comInput.value = p.operacion === 'renta'
+-        ? (p.comision_renta_meses != null ? p.comision_renta_meses : '')
+-        : (p.comision_venta_pct != null ? p.comision_venta_pct : '');
+-    }
+     form.elements['fotos_raw'].value = JSON.stringify(p.fotos||[]);
+     form.elements['prop_id'].value = id;
+     uploadedFotoUrls = p.fotos?.length ? [...p.fotos] : [];
+     if (window.pxFormCargar) pxFormCargar(p);
+-    if (comInput) {
+-      comInput.value = p.operacion === 'renta'
+-        ? (p.comision_renta_meses != null ? p.comision_renta_meses : '')
+-        : (p.comision_venta_pct != null ? p.comision_venta_pct : '');
+-    }
++    bkComision.cargar(p);
+   } else {
+     g('prop-modal-title').textContent = 'Nuevo inmueble';
+     form.elements['prop_id'].value = '';
+-    pfActualizarComision('');
+     pfToggleBolsa(false);
+     if (window.pxFormCargar) pxFormCargar(null);
++    bkComision.cargar(null);
+   }
+   renderFotosPreview();
+   // El checkbox de FB solo aplica a propiedades NUEVAS y solo si el usuario tiene FB conectado
+@@ -1846,21 +1831,11 @@ async function saveProp(e) {
+     delete data.bolsa_comision;
+     delete data.bolsa_notas;
+   }
+-  // Comisión contextual: el input es uno, la columna depende de la operación
+-  {
+-    const comVal = data.comision_venta_pct !== undefined ? Number(data.comision_venta_pct) : null;
+-    if (data.operacion === 'renta') {
+-      data.comision_renta_meses = comVal;
+-      data.comision_venta_pct = null;
+-    } else {
+-      data.comision_venta_pct = comVal;
+-      data.comision_renta_meses = null;
+-    }
+-  }
+   // Comisión compartida: select → boolean/null
+   data.comision_compartida = data.comision_compartida_sel === 'si' ? true
+     : (data.comision_compartida_sel === 'no' ? false : null);
+   delete data.comision_compartida_sel;
++  bkComision.aplicar(data);
+   if (!data.exclusiva) data.exclusiva = 'no_indicado';
+   if (data.precio) data.precio = getRawNum(String(data.precio));
+   if (data.mantenimiento) data.mantenimiento = getRawNum(String(data.mantenimiento));
+@@ -2487,6 +2462,7 @@ async function duplicarProp() {
+   const copia = Object.assign({}, p);
+   delete copia.id;
+   delete copia.created_at;
++  delete copia.fecha_alta;
+   delete copia.eb_public_id;   // el vínculo con EasyBroker no se hereda
+   copia.titulo = (p.titulo || 'Inmueble') + ' (copia)';
+   copia.estatus = 'activa';
+@@ -2517,10 +2493,7 @@ async function archivarDesdeDetalle() {
+ 
+ function abrirComisionModal(p) {
+   comisionPropId = p.id;
+-  const precio = Number(p.precio) || 0;
+-  let estimada = 0;
+-  if (p.operacion === 'renta') estimada = precio * (Number(p.comision_renta_meses) || 0);
+-  else estimada = precio * ((Number(p.comision_venta_pct) || 0) / 100);
++  const estimada = bkComision.estimada(p);
+   const input = g('comision-real-input');
+   input.value = (p.comision_real != null && p.comision_real !== '') ? p.comision_real : (estimada ? Math.round(estimada) : '');
+   g('comision-modal').style.display = 'flex';
+@@ -2532,25 +2505,6 @@ function cerrarComisionModal() {
+   comisionPropId = null;
+ }
+ 
+-function pfActualizarComision(operacion) {
+-  const field = g('pf-comision-field');
+-  const label = g('pf-comision-label');
+-  const input = g('pf-comision-input');
+-  if (!field) return;
+-  if (operacion === 'venta') {
+-    field.style.display = '';
+-    label.textContent = 'Comisión (%)';
+-    input.placeholder = '5';
+-  } else if (operacion === 'renta') {
+-    field.style.display = '';
+-    label.textContent = 'Comisión (meses)';
+-    input.placeholder = '1';
+-  } else {
+-    field.style.display = 'none';
+-    input.value = '';
+-  }
+-}
+-
+ async function guardarComisionReal() {
+   const id = comisionPropId; if (!id) return;
+   const monto = Number(g('comision-real-input').value);
+@@ -2806,6 +2760,7 @@ else { window.addEventListener('brokr-shell-ready', () => { loadProps(); _preloa
+ </div>
+ 
+ <script src="inmuebles-catalogo.js" defer></script>
++<script src="propiedades-comision.js" defer></script>
+ <script src="filtro-fecha.js" defer></script>
+ <script src="propiedades-editor.js" defer></script>
+ <script src="historial-adjuntos.js" defer></script>

@@ -73,6 +73,7 @@ class Settings:
     resend_api_key: str
     resend_from: str
     resend_reply_to: str
+    alertas_email: str
     correo_relay_from: str
     correo_secret: str
     correo_webhook_token: str
@@ -87,6 +88,9 @@ class Settings:
     frontend_url: str
     ai_require_session: bool
     reminders_enabled: bool
+    eb_revision_orgs: str
+    eb_revision_desde: str
+    eb_revision_registrar: bool
     buscador_propiedades_enabled: bool
     hourly_anonymous_limit: int
     hourly_user_limit: int
@@ -129,6 +133,12 @@ class Settings:
     cors_origenes_extra: str = ""
     cecil_ui_enabled: bool = False
     cecil_ui_user_ids: str = ""
+    # Lanzamiento de Cecil (ambos apagados por defecto; requieren CECIL_UI_ENABLED):
+    # CECIL_UI_TODOS abre Cecil a todas las cuentas, no solo a CECIL_UI_USER_IDS.
+    # CECIL_MUDANZA lleva a cada cuenta elegible de broquer.app a cecilapp.co
+    # con su sesión (ui/cecil-rollout.js → ui/cecil-llegada.js).
+    cecil_ui_todos: bool = False
+    cecil_mudanza: bool = False
     # API, MCP y Zapier de Cecil (paquete cecil_api/). Apagada por defecto.
     # La usan las cuentas de CECIL_UI_USER_IDS y los miembros activos de las
     # empresas de esas cuentas. CECIL_API_URL es la dirección pública.
@@ -138,7 +148,10 @@ class Settings:
     # Empresas (organizaciones.id, separadas por coma) cuyos miembros activos
     # pueden usar la API y el MCP aunque su dueño no esté en CECIL_UI_USER_IDS.
     cecil_api_org_ids: str = ""
+    # Convenio AMPI Morelia: código de socio que activa Cecil Max sin cobro.
+    convenio_ampi_morelia_codigo: str = ""
     acm_recoleccion_enabled: bool = False
+    sin_trabajos_fondo: bool = False
     acm_recoleccion_hora: int = 3
 
     @classmethod
@@ -155,14 +168,18 @@ class Settings:
         return cls(
             cecil_ui_enabled=_env_bool("CECIL_UI_ENABLED"),
             cecil_ui_user_ids=os.getenv("CECIL_UI_USER_IDS", ""),
+            cecil_ui_todos=_env_bool("CECIL_UI_TODOS"),
+            cecil_mudanza=_env_bool("CECIL_MUDANZA"),
             cecil_api_activa=_env_bool("CECIL_API_ACTIVA"),
             cecil_api_url=os.getenv("CECIL_API_URL", "https://api.cecilapp.co").strip().rstrip("/"),
             cecil_api_secreto=os.getenv("CECIL_API_SECRETO", "").strip(),
             cecil_api_org_ids=os.getenv("CECIL_API_ORG_IDS", "").strip(),
+            convenio_ampi_morelia_codigo=os.getenv("CONVENIO_AMPI_MORELIA_CODIGO", "").strip(),
             # Recolección nocturna del ACM (routers/acm_datos.py): gasta
             # crédito de búsqueda, Firecrawl e IA, así que viene APAGADA y se
             # enciende en UNA sola instancia. Hora local (0-23) de la corrida.
             acm_recoleccion_enabled=_env_bool("ACM_RECOLECCION_ACTIVA", default=False),
+            sin_trabajos_fondo=_env_bool("BROQUER_SIN_TRABAJOS_FONDO"),
             acm_recoleccion_hora=min(23, _env_nonnegative_int("ACM_RECOLECCION_HORA", 3)),
             supabase_url=supabase_url,
             supabase_anon_key=supabase_anon_key,
@@ -188,6 +205,7 @@ class Settings:
             resend_api_key=os.getenv("RESEND_API_KEY", ""),
             resend_from=os.getenv("RESEND_FROM", "Broquer <hola@broquer.app>"),
             resend_reply_to=os.getenv("RESEND_REPLY_TO", "").strip(),
+            alertas_email=os.getenv("ALERTAS_EMAIL", "").strip(),
             correo_relay_from=os.getenv("CORREO_RELAY_FROM", "correo@broquer.app"),
             correo_secret=os.getenv("CORREO_SECRET", ""),
             correo_webhook_token=os.getenv("CORREO_WEBHOOK_TOKEN", "").strip(),
@@ -207,6 +225,12 @@ class Settings:
             # enviadas. Debe correr en UNA sola instancia: cualquier entorno
             # espejo (staging, preview) tiene que apagarlo explícitamente.
             reminders_enabled=_env_bool("RECORDATORIOS_ACTIVOS", default=True),
+            # Revisión horaria de EasyBroker (routers/buzon_easybroker.py):
+            # apagada mientras no se listen organizaciones y fecha de inicio.
+            eb_revision_orgs=os.getenv("EB_REVISION_ORGS", ""),
+            eb_revision_desde=os.getenv("EB_REVISION_DESDE", "").strip(),
+            # En falso sólo reporta en el log lo que registraría.
+            eb_revision_registrar=_env_bool("EB_REVISION_REGISTRAR", default=False),
             # El ciclo del Buscador de propiedades raspa portales con
             # crédito de Firecrawl. Debe correr en UNA sola instancia igual
             # que los recordatorios: cualquier entorno espejo (staging,

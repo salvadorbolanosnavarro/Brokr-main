@@ -36,6 +36,11 @@ from core.html_limpio import limpiar_html
 from routers.organizaciones import get_org_context
 
 router = APIRouter(tags=["sitios"])
+
+# Datos internos que nunca salen en un sitio ni en una ficha compartida.
+COLUMNAS_PRIVADAS = ("notas", "descripcion_privada", "codigo_llave", "comision_venta_pct", "comision_renta_meses", "comision_real",
+                     "comision_venta_monto", "comision_venta_moneda", "comision_renta_monto", "comision_renta_moneda",
+                     "comision_compartida_pct", "condiciones_compartir", "bolsa_notas")
 log = logging.getLogger("broquer.sitios")
 _SLUG = re.compile(r"^[a-z0-9](?:[a-z0-9-]{1,48}[a-z0-9])?$")
 _DOMINIO = re.compile(r"^(?=.{4,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$")
@@ -355,7 +360,7 @@ async def inventario_sitio(s: dict) -> List[dict]:
         if not x.get("mostrar_ubicacion_exacta"):
             for k in ("calle", "num_exterior", "num_interior", "lat", "lng"):
                 x.pop(k, None)
-        for k in ("notas", "descripcion_privada", "codigo_llave", "comision_venta_pct", "comision_renta_meses", "comision_real", "bolsa_notas"):
+        for k in COLUMNAS_PRIVADAS:
             x.pop(k, None)
     return props
 
@@ -687,7 +692,7 @@ async def ficha_compartida(pid: str, request: Request, a: str = ""):
     if not p.get("mostrar_ubicacion_exacta"):
         for k in ("calle", "num_exterior", "num_interior", "lat", "lng"):
             p.pop(k, None)
-    for k in ("notas", "descripcion_privada", "codigo_llave", "comision_venta_pct", "comision_renta_meses", "comision_real", "bolsa_notas"):
+    for k in COLUMNAS_PRIVADAS:
         p.pop(k, None)
     # El sitio y el asesor son los de quien comparte (si tiene sitio activo),
     # no los del captador: así el cliente siempre habla con su agente.

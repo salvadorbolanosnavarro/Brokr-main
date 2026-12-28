@@ -25,14 +25,16 @@ class EasyBrokerMigrationRouterExtractionTests(unittest.TestCase):
         self.assertIn('app.include_router(easybroker_import_stats_router)', self.main)
 
     def test_coordinator_contract_is_preserved(self):
+        # La migración ya no se coordina llamando por HTTP a los endpoints
+        # propios con el token del usuario (moría con un redeploy o al vencer
+        # el token): es un trabajo persistente por paso y página.
         r = self.router
-        self.assertIn('base = f"http://127.0.0.1:{legacy_main_settings.port}"', r)
-        self.assertIn('(\"propiedades\", \"/easybroker/import-all\", {\"fotos_diferidas\": True})', r)
-        self.assertIn('(\"contactos\", \"/contactos/importar-eb\", None)', r)
-        self.assertIn('(\"historial\", \"/easybroker/import-stats\", None)', r)
-        self.assertIn('httpx.AsyncClient(timeout=1800)', r)
-        self.assertIn('time.time() - previa.get("inicio", 0) < 1800', r)
-        self.assertIn('asyncio.create_task(_job_migracion_eb(llave, auth_header))', r)
+        self.assertNotIn("127.0.0.1", r)
+        self.assertNotIn("_job_migracion_eb", r)
+        self.assertIn("await Estado(db, org_id, DUENO_PROCESO).crear_o_reanudar(user_id, reiniciar_pasos=repetir)", r)
+        self.assertIn("lanzar(org_id, user_id)", r)
+        self.assertIn('@router.on_event("startup")', r)
+        self.assertIn("reanudar_pendientes()", r)
 
     def test_shared_state_and_auth_contract_are_preserved(self):
         r = self.router

@@ -15,7 +15,7 @@
 	<key>CFBundleAllowMixedLocalizations</key>
 	<true/>
 	<key>CFBundleDisplayName</key>
-        <string>Broquer</string>
+        <string>Cecil</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -34,13 +34,32 @@
 	<true/>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+		<key>UISceneConfigurations</key>
+		<dict>
+			<key>UIWindowSceneSessionRoleApplication</key>
+			<array>
+				<dict>
+					<key>UISceneConfigurationName</key>
+					<string>Default Configuration</string>
+					<key>UISceneDelegateClassName</key>
+					<string>$(PRODUCT_MODULE_NAME).SceneDelegate</string>
+					<key>UISceneStoryboardFile</key>
+					<string>Main</string>
+				</dict>
+			</array>
+		</dict>
+	</dict>
 	<key>UIMainStoryboardFile</key>
 	<string>Main</string>
 	<key>UIRequiredDeviceCapabilities</key>
 	<array>
 		<string>armv7</string>
 	</array>
-	<!-- Broquer siempre en vertical, en iPhone y en iPad — igual que
+	<!-- Cecil siempre en vertical, en iPhone y en iPad — igual que
 	     EasyBroker. Sin esto, girar el teléfono rota la app a horizontal
 	     y las pantallas (pensadas para vertical) se ven cortadas o con
 	     recuadros fuera de lugar. -->
@@ -55,15 +74,15 @@
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Brokr necesita acceso a la cámara para tomar fotos de tus inmuebles y subirlas a tu inventario.</string>
+	<string>Cecil necesita acceso a la cámara para tomar fotos de tus inmuebles y subirlas a tu inventario.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Broquer necesita acceso al micrófono para que puedas dictarle instrucciones a Broq dentro de la app.</string>
+	<string>Cecil necesita acceso al micrófono para que puedas dictarle instrucciones a Cecilia dentro de la app.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Broquer usa el reconocimiento de voz para transcribir tus instrucciones a Broq.</string>
+	<string>Cecil usa el reconocimiento de voz para transcribir tus instrucciones a Cecilia.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Brokr necesita acceso a tus fotos para que puedas seleccionar imágenes de propiedades existentes desde tu galería.</string>
+	<string>Cecil necesita acceso a tus fotos para que puedas seleccionar imágenes de propiedades existentes desde tu galería.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>Brokr necesita permiso para guardar fichas técnicas y comprobantes en tu galería.</string>
+	<string>Cecil necesita permiso para guardar fichas técnicas y comprobantes en tu galería.</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsArbitraryLoads</key>

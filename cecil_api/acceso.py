@@ -38,6 +38,28 @@ def api_encendida() -> bool:
     return bool(settings.cecil_api_activa)
 
 
+async def es_equipo_de(user_id: str, duenos: set[str]) -> bool:
+    """¿Es miembro ACTIVO de una empresa cuyo dueño está en `duenos`?
+
+    Los errores de la base se propagan: quien llama decide qué hacer. La usa
+    también el diseño (routers/cecil_ui.py).
+    """
+    if not duenos:
+        return False
+    membresias = await get_rows("organizacion_miembros", {
+        "user_id": f"eq.{user_id}", "activo": "eq.true", "select": "org_id", "limit": "20",
+    })
+    org_ids = [m["org_id"] for m in membresias if m.get("org_id")]
+    if not org_ids:
+        return False
+    lista_orgs = ",".join(org_ids)
+    lista_duenos = ",".join(sorted(duenos))
+    orgs = await get_rows("organizaciones", {
+        "id": f"in.({lista_orgs})", "owner_id": f"in.({lista_duenos})", "select": "id", "limit": "1",
+    })
+    return bool(orgs)
+
+
 async def _calcular(user_id: str) -> bool:
     usuarios = await get_rows("usuarios", {"id": f"eq.{user_id}", "select": "activo", "limit": "1"})
     if not usuarios or usuarios[0].get("activo") is False:
@@ -46,24 +68,14 @@ async def _calcular(user_id: str) -> bool:
     if user_id in base:
         return True
     extra = empresas_extra()
-    if not base and not extra:
-        return False
-    membresias = await get_rows("organizacion_miembros", {
-        "user_id": f"eq.{user_id}", "activo": "eq.true", "select": "org_id", "limit": "20",
-    })
-    org_ids = [m["org_id"] for m in membresias if m.get("org_id")]
-    if not org_ids:
-        return False
-    if extra.intersection(org_ids):
-        return True
-    if not base:
-        return False
-    lista_orgs = ",".join(org_ids)
-    lista_duenos = ",".join(sorted(base))
-    orgs = await get_rows("organizaciones", {
-        "id": f"in.({lista_orgs})", "owner_id": f"in.({lista_duenos})", "select": "id", "limit": "1",
-    })
-    return bool(orgs)
+    if extra:
+        membresias = await get_rows("organizacion_miembros", {
+            "user_id": f"eq.{user_id}", "activo": "eq.true",
+            "org_id": f"in.({','.join(sorted(extra))})", "select": "org_id", "limit": "20",
+        })
+        if any(m.get("org_id") in extra for m in membresias):
+            return True
+    return await es_equipo_de(user_id, base)
 
 
 async def puede_usar_api(user_id: Optional[str]) -> bool:

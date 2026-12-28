@@ -12,6 +12,7 @@ import base64
 import functools
 import http.server
 import json
+import os
 import re
 import threading
 import time
@@ -95,6 +96,15 @@ class FakeDB:
         return []
 
 
+def estadisticas_resumen(db):
+    """Forma de public.estadisticas_resumen() con lo que haya en propiedades (el resto, vacío)."""
+    props = [{**p, "created_at": p.get("fecha_alta") or p.get("created_at")} for p in db.t.get("propiedades", [])]
+    return {"contactos": {"grupos": [], "serie": [], "recientes": [], "dias": {}},
+            "actividades": {"grupos": [], "serie": [], "inmuebles": {}, "inmuebles_dia": {}},
+            "tareas": {"pendientes": 0, "vencidas": 0, "grupos": [], "serie": [], "inmuebles": {}},
+            "interes": {}, "comision": {"MXN": {"semana": 0, "mes": 0, "trimestre": 0, "todo": 0}}, "propiedades": props}
+
+
 _CDN_CACHE: dict = {}
 
 
@@ -116,10 +126,12 @@ class _Silencioso(http.server.SimpleHTTPRequestHandler):
 
 
 def servir_repo():
-    handler = functools.partial(_Silencioso, directory=str(ROOT))
+    # E2E_CECIL=<salida de build_pages_pilot>: prueba la interfaz Cecil ya armada.
+    armado = os.environ.get("E2E_CECIL")
+    handler = functools.partial(_Silencioso, directory=armado or str(ROOT))
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
-    return srv, f"http://127.0.0.1:{srv.server_address[1]}"
+    return srv, f"http://127.0.0.1:{srv.server_address[1]}" + ("/cecil" if armado else "")
 
 
 def instalar_mocks(page, db: FakeDB, api_handler=None):
@@ -148,6 +160,8 @@ def instalar_mocks(page, db: FakeDB, api_handler=None):
         if "supabase.co" in host:
             if url.path.startswith("/auth/v1/user"):
                 return responder(route, data={"id": USER_ID, "email": "chava@prueba.mx"})
+            if url.path == "/rest/v1/rpc/estadisticas_resumen":
+                return responder(route, data=db.resumen if hasattr(db, "resumen") else estadisticas_resumen(db))
             m = re.match(r"/rest/v1/([a-z_0-9]+)", url.path)
             if m:
                 params = dict(urllib.parse.parse_qsl(url.query))

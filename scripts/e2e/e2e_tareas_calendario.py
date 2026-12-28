@@ -33,6 +33,8 @@ TAREAS = [
     {"id": "t1", "user_id": USER_ID, "org_id": ORG_ID, "titulo": "Llamar a Pedro", "completada": False, "fecha_entrega": iso(lun + dt.timedelta(days=1)), "asignado_a": USER_ID},
     {"id": "t2", "user_id": USER_ID, "org_id": ORG_ID, "titulo": "Visita Altozano", "completada": False, "fecha_entrega": iso(lun + dt.timedelta(days=2, hours=6)), "asignado_a": AG2},
     {"id": "t3", "user_id": USER_ID, "org_id": ORG_ID, "titulo": "Sin fecha", "completada": False, "fecha_entrega": None},
+    {"id": "t4", "user_id": USER_ID, "org_id": ORG_ID, "titulo": "Solo fecha", "completada": False, "sin_hora": True,
+     "fecha_entrega": iso((lun + dt.timedelta(days=3)).replace(hour=12)), "asignado_a": USER_ID},
 ]
 db = FakeDB({"tareas": TAREAS, "contactos": [], "propiedades": [], "tareas_contactos": [], "tareas_propiedades": [],
              "organizacion_categorias": [{"id": "k1", "org_id": ORG_ID, "nombre": "Visitas", "ambito": "tareas"},
@@ -46,11 +48,13 @@ with sync_playwright() as pw:
         instalar_mocks(page, db)
         page.goto(base + "/tareas.html")
         page.wait_for_selector(".tk-item", timeout=15000)
+        fila = page.locator(".tk-item", has_text="Solo fecha").inner_text()
+        check(":" not in fila, f"[{ancho}] tarea sin hora: sólo fecha en la lista")
         page.click("#tk-tab-cal")
         page.wait_for_selector("#pane-calendario .tkc-ev", timeout=5000)
         page.click("#tkc-vistas [data-v=semana]")
         check(page.locator(".tkc-col").count() == 7, f"[{ancho}] vista semana con 7 días")
-        check(page.locator(".tkc-ev").count() == 2, f"[{ancho}] tareas con fecha en la semana")
+        check(page.locator(".tkc-ev").count() == 3, f"[{ancho}] tareas con fecha en la semana")
         c1 = page.locator('.tkc-ev[data-id="t1"]').evaluate("e => getComputedStyle(e).getPropertyValue('--c')")
         c2 = page.locator('.tkc-ev[data-id="t2"]').evaluate("e => getComputedStyle(e).getPropertyValue('--c')")
         check(c1 and c2 and c1 != c2, f"[{ancho}] color por categoría ({c1.strip()} / {c2.strip()})")

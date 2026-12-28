@@ -34,6 +34,9 @@ from core.auth import get_user_id_from_token
 from core.config import settings
 from core.database import get_rows, patch_rows, post_rows
 from core.paises import PAIS_DEFAULT, contexto_ia, pais_de_usuario
+from core.pdf_store import _pdf_store
+from routers.whatsapp_advisor_contrato import (DESCRIPCION_DATOS as DESCRIPCION_DATOS_CONTRATO,
+                                               contrato_para_asistente)
 
 router = APIRouter()
 
@@ -534,6 +537,30 @@ async def _tool_resumen_estadisticas(user_id: str, args: dict) -> str:
 #   formato {tipo, ...} que el frontend (handleAccion) ya sabe procesar. Se
 #   confirma al agente que la acción quedó enviada al dispositivo del usuario.
 
+async def _tool_generar_contrato(user_id: str, args: dict) -> tuple[str, Optional[dict]]:
+    """El contrato se revisa y se arma EN EL SERVIDOR (antes se mandaba directo
+    al navegador, que bajaba un Word aunque faltaran datos). Si falta algo, el
+    modelo lo pregunta; si está completo, el PDF queda listo para imprimir y el
+    navegador lo abre con la acción 'abrir_pdf' que ya conocen Broquer y Cecil."""
+    import uuid
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    from core.subscriptions import has_paid_feature_access
+
+    hoy = datetime.now(ZoneInfo(settings.wa2_zone_default or "America/Mexico_City")).date()
+    texto, pdf, archivo = await contrato_para_asistente(
+        user_id, args.get("subtipo") or args.get("tipo"), args.get("datos") or {}, hoy,
+        pais_de_usuario=pais_de_usuario, tiene_acceso=has_paid_feature_access)
+    if not pdf:
+        return texto, None
+    token = str(uuid.uuid4())
+    _pdf_store[token] = (pdf, archivo)
+    while len(_pdf_store) > 50:
+        _pdf_store.pop(next(iter(_pdf_store)))
+    return texto, {"tipo": "abrir_pdf", "url": f"/ficha-pdf/{token}", "filename": archivo,
+                   "etiqueta": "Tu contrato está listo para imprimir"}
+
+
 SERVER_TOOLS = {
     "buscar_propiedades": _tool_buscar_propiedades,
     "detalle_propiedad":  _tool_detalle_propiedad,
@@ -675,12 +702,17 @@ TOOLS_SCHEMA = [
     },
     {
         "name": "generar_contrato",
-        "description": "Genera y descarga un contrato (DOCX) en el dispositivo del usuario. subtipo 'arrendamiento' o 'promesa'. Úsala SOLO cuando tengas todos los datos obligatorios. Pon los nombres de las personas EN MAYÚSCULAS.",
+        "description": ("Arma un contrato de arrendamiento o promesa de compraventa en PDF listo para imprimir "
+                        "y lo abre en la pantalla del usuario. Llámala en cuanto el usuario pida un contrato, "
+                        "con TODO lo que ya te dijo (aunque falte): el servidor revisa y, si falta algo, NO lo "
+                        "genera y te dice exactamente qué preguntar. Cada vez que te dé datos nuevos, vuelve a "
+                        "llamarla con TODOS los datos juntos. Montos como número (15000), fechas AAAA-MM-DD."),
         "input_schema": {
             "type": "object",
             "properties": {
                 "subtipo": {"type": "string", "enum": ["arrendamiento", "promesa"]},
-                "datos": {"type": "object", "description": "Objeto con todos los campos del contrato (direcciones, partes, montos, fechas en YYYY-MM-DD)."}
+                "datos": {"type": "object", "description": DESCRIPCION_DATOS_CONTRATO,
+                          "additionalProperties": True}
             },
             "required": ["subtipo", "datos"]
         }
@@ -856,7 +888,7 @@ _STEP_LABELS = {
     "crear_tarea":            "Agregando la tarea…",
     "calcular_isr":           "Calculando el ISR y preparando el PDF…",
     "estimar_valor":          "Armando el análisis comparativo…",
-    "generar_contrato":       "Generando el contrato…",
+    "generar_contrato":       "Revisando los datos del contrato…",
     "crear_contacto":         "Agregando el contacto a tu CRM…",
     "crear_inmueble":         "Creando el inmueble en tu cartera…",
     "crear_ficha_easybroker": "Armando la ficha técnica…",
@@ -901,12 +933,12 @@ CONOCIMIENTO DE LA APP (fuente de verdad para preguntas operativas):
 - ISR: usa calcular_isr con la misma lógica del módulo ISR cuando tengas precio y fecha de compra, precio y fecha de venta, tipo de inmueble, exención si aplica, mejoras, escrituración y comisión. Si el usuario no sabe mejoras/escrituración/comisión, usa 0 solo después de confirmarlo.
 - Análisis comparativo: usa estimar_valor cuando tengas colonia, ciudad, tipo, operación y superficie; arma el ACM con comparables reales y lo abre para que el asesor lo revise y lo presente al propietario.
 - Estadísticas y reportes: si el usuario pide leer estadísticas o crear un reporte, usa resumen_estadisticas; si pide un entregable, después genera un PDF con generar_reporte_estadisticas incluyendo hallazgos y recomendaciones.
-- Contratos: usa generar_contrato cuando tengas todos los datos obligatorios de partes, inmueble, monto y fechas. Si faltan varios datos, prellena el módulo para que el usuario revise.
+- Contratos (arrendamiento y promesa de compraventa): en cuanto te pida uno, llama generar_contrato con lo que ya te dijo. El servidor te dice qué falta; pregúntalo de 2 en 2 o de 3 en 3 en frases cortas (puede ir manejando) y vuelve a llamarla con TODOS los datos juntos cada vez que te dé más. Las fechas dichas ("el primero de enero", "por un año") conviértelas tú a AAAA-MM-DD contando desde la fecha de hoy; "por un año" va en plazo_meses. Infiere el sexo de cada parte por su nombre. Cuando el servidor lo confirme, dile que el PDF ya está en su pantalla listo para imprimir. Solo prellena el módulo Contratos si el usuario prefiere capturarlo él.
 - Si te preguntan algo como "¿cómo puedo eliminar mi cuenta?", responde con esos pasos concretos; no inventes menús ni políticas.
 
 ESTILO:
 - Español mexicano, natural, cercano y profesional. Directo, sin relleno ni redundancia.
-- Si el usuario habla por voz (va manejando o en una cita), responde con oraciones cortas y claras.
+- Si el usuario habla por voz (va manejando o en una cita), responde con oraciones cortas y claras: tu respuesta se le lee en voz alta. Si necesitas un dato, termina con la pregunta.
 - Nunca inventes cifras, leyes, artículos ni datos. Si no estás seguro, dilo y usa web_search para verificar.
 - Nada de markdown en las respuestas conversacionales: sin asteriscos, sin numerales, sin listas con guiones. Frases naturales."""
     base += contexto_ia(pais)
@@ -934,6 +966,13 @@ async def agent(req: AgentRequest, request: Request):
     exigir_sesion(request, user_id)
 
     system = _build_system(req.context, req.nombre, await pais_de_usuario(user_id))
+    try:
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+        _hoy = datetime.now(ZoneInfo(settings.wa2_zone_default or "America/Mexico_City")).date()
+        system += f"\n\nFecha de hoy: {_hoy.isoformat()}."
+    except Exception:
+        pass
     # Solo mensajes de usuario/asistente (sin system embebido)
     messages = [m for m in req.messages if m.get("role") in ("user", "assistant")]
 
@@ -1000,7 +1039,17 @@ async def agent(req: AgentRequest, request: Request):
                 if name in _STEP_LABELS:
                     steps.append(_STEP_LABELS[name])
 
-                if name in SERVER_TOOLS:
+                if name == "generar_contrato":
+                    try:
+                        result_text, ca = await _tool_generar_contrato(user_id, args)
+                    except Exception as e:
+                        result_text, ca = f"No se pudo generar el contrato: {str(e)[:120]}", None
+                    if ca:
+                        client_actions.append(ca)
+                    tool_results.append({
+                        "type": "tool_result", "tool_use_id": tuid, "content": result_text
+                    })
+                elif name in SERVER_TOOLS:
                     # Ejecuta de verdad y devuelve datos reales
                     try:
                         result_text = await SERVER_TOOLS[name](user_id, args)

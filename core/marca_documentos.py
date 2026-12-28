@@ -96,7 +96,7 @@ def marca(valor: str | None = None) -> dict:
 _REGLAS = (
     (re.compile(r"(?<![\w@./-])Broquer(?![\w/-]|\.(?:app|com)\b)"), "Cecil"),
     (re.compile(r"(?<![\w@./-])BROQUER(?![\w/-]|\.(?:APP|COM|app|com)\b)"), "CECIL"),
-    (re.compile(r"(?<![\w@./-])Broq(?![\w/-])"), "Cecil IA"),
+    (re.compile(r"(?<![\w@./-])Broq(?![\w/-])"), "Cecilia"),
     (re.compile(r"hola@broquer\.app"), CECIL_CORREO),
     (re.compile(r"https?://(?:www\.)?broquer\.app(?![\w.-])"), CECIL_URL),
     (re.compile(r"(?<![\w@./:-])(?:www\.)?broquer\.app(?![\w-])"), "cecilapp.co"),

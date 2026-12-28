@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from core.whatsapp_calificacion import calificar_en_crm
+
 
 async def wa2_agregar_nota_core(contacto_id: str, req, request, *,
                                 _require_user, _ids_visibles, sb_get, _in_filter,
@@ -18,7 +20,7 @@ async def wa2_agregar_nota_core(contacto_id: str, req, request, *,
 
 async def wa2_contacto_patch_core(contacto_id: str, request, *,
                                   _require_user, _ids_visibles, _in_filter,
-                                  _now, sb_patch):
+                                  _now, sb_get, sb_patch):
     user_id = await _require_user(request)
     ids = await _ids_visibles(user_id)
     body = await request.json()
@@ -37,4 +39,6 @@ async def wa2_contacto_patch_core(contacto_id: str, request, *,
         return {"ok": True}
     permitido["updated_at"] = _now()
     await sb_patch("wa2_contactos", {"id": f"eq.{contacto_id}", "user_id": _in_filter(ids)}, permitido)
+    if {"temperatura", "etapa"} & permitido.keys():
+        await calificar_en_crm(contacto_id, sb_get=sb_get, sb_patch=sb_patch)
     return {"ok": True}

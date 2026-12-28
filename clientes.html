@@ -897,6 +897,7 @@ html, body { background: var(--paper); }
 <script src="bk-api.js" defer></script>
 <script src="ficha-requerimiento.js" defer></script>
 <script src="crm-plus.js" defer></script>
+<script src="lista-por-partes.js"></script>
 
 <script>
 let sexoActual = 'M';
@@ -937,16 +938,12 @@ async function _userId() {
 }
 
 // Copia por cuenta (sb_user.id): nunca mostrar la lista de otra cuenta del mismo navegador.
-const LS_CACHE = (() => { try { localStorage.removeItem('brokr_clientes_cache'); const u = JSON.parse(localStorage.getItem('sb_user') || sessionStorage.getItem('sb_user') || '{}'); if (u && u.id) return 'brokr_clientes_cache:' + u.id; } catch (e) {} return 'brokr_clientes_cache:' + Math.random(); })();   // solo cache offline, NO fuente de verdad
 let _contactosMem = [];
 
 /* Trae todos los contactos del usuario logueado, ordenados por updated_at desc */
 async function cargarRemoto() {
-  const r = await _sb().fetch('rest/v1/contactos?select=*&order=updated_at.desc');
-  if (!r.ok) throw new Error('No se pudieron cargar los clientes (' + r.status + ')');
-  const data = await r.json();
-  _contactosMem = Array.isArray(data) ? data : [];
-  try { localStorage.setItem(LS_CACHE, JSON.stringify(_contactosMem)); } catch {}
+  // lista-por-partes.js: la primera vez pinta lo que va llegando.
+  _contactosMem = await bkContactos.traer(_contactosMem.length ? null : p => { _contactosMem = p; renderActual(); });
   return _contactosMem;
 }
 
@@ -1097,7 +1094,7 @@ function cFechaEnRango(iso, preset) {
   }
   if (preset === 'mes') return d.getFullYear() === ahora.getFullYear() && d.getMonth() === ahora.getMonth();
   if (preset === 'anio') return d.getFullYear() === ahora.getFullYear();
-  if (preset === 'rango') return bkRangoFecha.contiene('c-filtro-fecha', iso);
+  if (preset === 'rango' || preset === 'dia') return bkRangoFecha.contiene('c-filtro-fecha', iso);
   return true;
 }
 
@@ -1193,7 +1190,7 @@ async function cAsignarAgente(contactoId, agenteId) {
     const c = _contactosMem.find(x => String(x.id) === String(contactoId));
     if (c) {
       c.asignado_a = agenteId || null;
-      try { localStorage.setItem(LS_CACHE, JSON.stringify(_contactosMem)); } catch {}
+      bkContactos.guardar(_contactosMem);
     }
     renderActual();
     showToast(agenteId ? 'Asignado a ' + cNombreAgente(agenteId) : 'Asignación quitada');
@@ -1211,6 +1208,7 @@ function setSexo(s, btn) {
 // Evita perder cambios sin guardar por un clic accidental fuera del modal.
 let contactFormDirty = false;
 async function abrirModal(id = null) {
+  if (id && bkContactos.esperar(() => abrirModal(id))) return;
   editandoId = id;
   contactFormDirty = false;
   const modalBox = document.querySelector('#modal-ov .sheet') || document.getElementById('modal-ov');
@@ -1421,7 +1419,7 @@ async function patchContacto(id, fields) {
   await bkPatchContacto(id, fields); // ficha-comun.js: confirma que sí se guardó
   const c = _contactosMem.find(x => String(x.id) === String(id));
   if (c) Object.assign(c, fields);
-  try { localStorage.setItem(LS_CACHE, JSON.stringify(_contactosMem)); } catch {}
+  bkContactos.guardar(_contactosMem);
 }
 
 /* ── Tab Propiedades ─────────────────────────────────────────────── */
@@ -1429,7 +1427,8 @@ let _propsMin = null;
 async function cargarPropsMin() {
   if (_propsMin) return _propsMin;
   try {
-    _propsMin = await restGet('propiedades?select=id,titulo,tipo,operacion,colonia,ciudad&order=updated_at.desc&limit=500');
+    const q = 'propiedades?select=id,titulo,tipo,operacion,colonia,ciudad&order=updated_at.desc,id.asc', sb = window.brokrSb;
+    _propsMin = await (sb && sb.restAll ? sb.restAll(q) : restGet(q + '&limit=5000'));
   } catch { _propsMin = []; }
   return _propsMin;
 }
@@ -1573,6 +1572,8 @@ function renderPipeline() {
   cPintarConteo(filtrados.length, cargar().filter(c => c.es_potencial === true).length);
 
   if (!filtrados.length) {
+    const aviso = bkContactos.aviso('clientes');
+    if (aviso) { kb.innerHTML = aviso; return; }
     kb.innerHTML = `<div class="empty" style="flex:1">
       <svg width="56" height="56" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
       <strong>Aún no hay clientes en tu pipeline</strong>
@@ -1581,11 +1582,11 @@ function renderPipeline() {
     return;
   }
 
+  const porEtapa = {};
+  filtrados.forEach(c => { const k = String(c.estatus || 'nuevo').toLowerCase(); (porEtapa[k] = porEtapa[k] || []).push(c); });
   kb.innerHTML = ETAPAS.map(e => {
-    const cards = filtrados.filter(c => String(c.estatus || 'nuevo').toLowerCase() === e.clave);
-    const cardsHtml = cards.length
-      ? cards.map(c => kbCard(c)).join('')
-      : `<div class="kb-empty">Arrastra aquí a quien vaya en esta etapa</div>`;
+    const cards = porEtapa[e.clave] || [];
+    const cardsHtml = cards.length ? '' : `<div class="kb-empty">Arrastra aquí a quien vaya en esta etapa</div>`;
     return `<div class="kb-col" data-etapa="${esc(e.clave)}"
       ondragover="kbDragOver(event, this)" ondragleave="kbDragLeave(this)" ondrop="kbDrop(event, this)">
       <div class="kb-col__head">
@@ -1596,6 +1597,10 @@ function renderPipeline() {
       <div class="kb-col__body">${cardsHtml}</div>
     </div>`;
   }).join('');
+  kb.querySelectorAll('.kb-col').forEach(col => {
+    const cards = porEtapa[col.dataset.etapa];
+    if (cards) bkPintarPorPartes(col.querySelector('.kb-col__body'), cards, kbCard);
+  });
 }
 
 const KB_ICO_TEL = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 6.75c0 8.284 6.716 15 15 15h1.5a2.25 2.25 0 002.25-2.25v-1.372a1.5 1.5 0 00-1.06-1.437l-4.017-1.148a1.5 1.5 0 00-1.516.39l-1.408 1.408a11.25 11.25 0 01-6.336-6.336l1.408-1.408a1.5 1.5 0 00.39-1.516L7.31 3.31A1.5 1.5 0 005.872 2.25H4.5A2.25 2.25 0 002.25 4.5v2.25z"/></svg>';
@@ -1736,15 +1741,9 @@ function abrirWA(ev, tel) {
 (async function init() {
   _waVerificarModulo();
 
-  try {
-    const cache = JSON.parse(localStorage.getItem(LS_CACHE) || '[]');
-    if (Array.isArray(cache) && cache.length) {
-      _contactosMem = cache;
-      renderActual();
-    } else {
-      document.getElementById('kanban').innerHTML = '<div class="empty" style="flex:1"><strong>Cargando clientes…</strong></div>';
-    }
-  } catch {}
+  // Copia de la visita anterior: respuesta instantánea
+  _contactosMem = await bkContactos.leer();
+  renderActual();
 
   const ok = await _waitForShell(5000);
   if (!ok) {
@@ -1755,8 +1754,9 @@ function abrirWA(ev, tel) {
   }
 
   try {
-    await Promise.all([cargarRemoto(), cargarEtapas(), cCargarInteresFiltro()]);
-    await cCargarPermiso();
+    // El filtro por inmueble de interés no detiene la lista.
+    cCargarInteresFiltro().then(() => { if (document.getElementById('c-filtro-interes-sel').value) renderActual(); });
+    await Promise.all([cargarRemoto(), cargarEtapas(), cCargarPermiso()]);
     renderActual();
     if (window.supCargar) supCargar();
     const params = new URLSearchParams(window.location.search);
@@ -1770,7 +1770,7 @@ function abrirWA(ev, tel) {
     if (!_contactosMem.length) {
       document.getElementById('kanban').innerHTML = '<div class="empty" style="flex:1"><strong>No se pudieron cargar tus clientes</strong><p>' + esc(e.message || 'Revisa tu conexión.') + '</p></div>';
     } else {
-      showToast('No se pudo actualizar el tablero. Mostrando datos guardados.');
+      showToast(bkContactos.completo() ? 'No se pudo actualizar el tablero. Mostrando datos guardados.' : 'La lista no se cargó completa. Recarga la página.');
     }
   }
 })();

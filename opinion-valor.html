@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"/>
+<title>Opinión de valor · Broquer</title>
+<link rel="icon" type="image/png" href="isotipo-black.png"/>
+<link rel="stylesheet" href="brokr-theme.css"/>
+<link rel="stylesheet" href="styles/mobile-inputs.css">
+<script defer src="mobile-inputs.js"></script>
+<link rel="stylesheet" href="ui/tokens.css">
+<link rel="stylesheet" href="ui/actions.css">
+<script defer src="ui/actions.js"></script>
+<link rel="stylesheet" href="ui/fields.css">
+<style>
+  /* Sólo lo propio de la Opinión de valor; todo compone tokens del sistema. */
+  .ov-scroll { padding: var(--sp-6) var(--sp-7) var(--sp-16); max-width: 1080px; margin: 0 auto; }
+  @media (max-width: 720px) { .ov-scroll { padding: var(--sp-4) var(--sp-4) var(--sp-16); } }
+  .ov-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-4); }
+  .ov-grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-3); }
+  .ov-grid4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-3); }
+  @media (max-width: 720px) { .ov-grid2, .ov-grid3 { grid-template-columns: 1fr; } .ov-grid4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .ov-sugs { position: relative; }
+  .ov-sugs__lista { position: absolute; z-index: var(--z-overlay); left: 0; right: 0; top: 100%; background: var(--bone); border: 1px solid var(--line-2); border-radius: var(--r-sm); box-shadow: var(--shadow-lg); margin-top: var(--sp-1); overflow: hidden; }
+  .ov-sugs__op { display: block; width: 100%; text-align: left; padding: var(--sp-3) var(--sp-4); border: 0; background: transparent; font: inherit; font-size: var(--fs-sm); color: var(--ink-2); cursor: pointer; }
+  .ov-sugs__op:hover { background: var(--paper-2); }
+  .ov-sub { font-size: var(--fs-sm); color: var(--mute); }
+  .ov-res { margin-top: var(--sp-6); }
+  .ov-valor { font-size: var(--fs-h1); font-weight: 700; color: var(--sky-navy); line-height: 1.1; margin: var(--sp-2) 0; }
+  .ov-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-3); margin-top: var(--sp-4); }
+  @media (max-width: 720px) { .ov-kpis { grid-template-columns: 1fr 1fr; } }
+  .ov-kpi__l { font-size: var(--fs-caption); color: var(--mute); font-weight: 600; }
+  .ov-kpi__v { font-size: var(--fs-h5); font-weight: 700; color: var(--ink); }
+  .ov-portales { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-4); }
+  .ov-sec { margin-top: var(--sp-6); }
+  .ov-sec h2 { font-size: var(--fs-h5); font-weight: 700; margin-bottom: var(--sp-3); color: var(--ink); }
+  /* Tabla en escritorio, tarjetas en iPhone. */
+  .ov-tabla { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+  .ov-tabla th { text-align: left; font-size: var(--fs-caption); color: var(--mute); font-weight: 600; padding: var(--sp-2) var(--sp-3); border-bottom: 1px solid var(--line-2); }
+  .ov-tabla td { padding: var(--sp-3); border-bottom: 1px solid var(--line); color: var(--ink-2); vertical-align: middle; }
+  .ov-tabla .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ov-foto { width: 72px; height: 54px; border-radius: var(--r-sm); object-fit: cover; background: var(--paper-2); display: block; }
+  .ov-foto--vacia { display: flex; align-items: center; justify-content: center; color: var(--mute); font-size: var(--fs-caption); }
+  .ov-tit { font-weight: 600; color: var(--ink); max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ov-tit a { color: inherit; }
+  @media (max-width: 720px) {
+    .ov-tabla thead { display: none; }
+    .ov-tabla, .ov-tabla tbody, .ov-tabla tr, .ov-tabla td { display: block; width: 100%; }
+    .ov-tabla tr { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: var(--sp-1) var(--sp-3); padding: var(--sp-3) 0; border-bottom: 1px solid var(--line); }
+    .ov-tabla td { border: 0; padding: 0; }
+    .ov-tabla td.ov-c-foto { grid-row: span 5; }
+    .ov-foto { width: 88px; height: 72px; }
+    .ov-tabla td.num { text-align: left; }
+    .ov-tabla td[data-l]::before { content: attr(data-l) " "; color: var(--mute); font-size: var(--fs-caption); }
+    .ov-tit { max-width: none; white-space: normal; }
+  }
+  .ov-cargando { display: flex; gap: var(--sp-3); align-items: center; padding: var(--sp-5); }
+  .ov-pie { font-size: var(--fs-caption); color: var(--mute); margin-top: var(--sp-4); }
+</style>
+</head>
+<body data-app="opinion-valor">
+<div class="ov-scroll" id="ov-root"><div class="bk-cargando">Cargando…</div></div>
+
+<script src="app-shell.js" defer></script>
+<script src="bk-api.js" defer></script>
+<script src="opinion-valor.js" defer></script>
+</body>
+</html>

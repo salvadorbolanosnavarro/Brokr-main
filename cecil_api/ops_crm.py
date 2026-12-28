@@ -529,7 +529,7 @@ async def tarea_actualizar(c, a):
     cambios = solo(a, {"titulo", "descripcion", "notas", "categoria", "recordatorio_minutos_antes"})
     if a.get("fecha"):
         cambios["fecha_entrega"] = fecha_hora_local(a["fecha"], a.get("hora"))
-        cambios["recordatorio_enviado"] = False
+        cambios.update({"sin_hora": False, "recordatorio_enviado": False})
     if a.get("completada") is not None:
         cambios["completada"] = a["completada"]
         cambios["fecha_completada"] = ahora_iso() if a["completada"] else None

@@ -240,3 +240,16 @@ async def easybroker_migrar_fotos(request: Request):
         "cursor": ultimo_id,
         "hay_mas": hay_mas,
     }
+
+
+_tarea_copia: asyncio.Task | None = None
+
+
+@router.on_event("startup")
+async def _iniciar_copia_de_fotos() -> None:
+    """Sólo atiende renglones de fotos_copia que alguien puso 'en_curso'."""
+    global _tarea_copia
+    if _tarea_copia or settings.sin_trabajos_fondo or not settings.reminders_enabled:   # sólo en UNA instancia
+        return
+    from core.fotos_nube import ciclo
+    _tarea_copia = asyncio.create_task(ciclo(_comprimir_imagen))

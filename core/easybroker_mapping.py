@@ -5,6 +5,7 @@ from datetime import datetime
 import re
 from typing import Optional
 
+from core.eb_comercial import colaboracion_eb, comisiones_eb, detalles_eb, direccion_eb
 from core.catalogo_inmuebles import (
     EB_TIPOS,
     clasificar_amenidades,
@@ -42,10 +43,45 @@ _EB_STATUS_MAP = {
     "reserved": "reservada",
     "sold": "vendida",
     "rented": "rentada",
+    # Suspendidas en EasyBroker: se importan, pero archivadas en Cecil.
+    "suspended": "suspendida",
 }
 
-_EB_STATUS_DEFAULT = ["published", "reserved", "sold", "rented"]
-_EB_LIMITE_PROPIEDADES = 1000
+# Estatus de EasyBroker que entran archivados (no salen en el inventario
+# activo, sitios ni Cecil, pero no se pierden).
+_EB_STATUS_ARCHIVADA = frozenset({"suspended"})
+
+# Migración completa: todo el inventario, publicado o no.
+_EB_STATUS_DEFAULT = ["published", "not_published", "reserved", "sold", "rented", "suspended"]
+_EB_LIMITE_PROPIEDADES = 10000
+
+
+def aplicar_estatus_eb(inmueble: dict, eb_status: Optional[str]) -> dict:
+    """Pone en el inmueble el estatus de Cecil que corresponde al de
+    EasyBroker, guarda el original en eb_estatus (para cuadrar 1 a 1) y
+    archiva los suspendidos."""
+    if not eb_status:
+        return inmueble
+    inmueble["estatus"] = _EB_STATUS_MAP.get(eb_status, inmueble.get("estatus") or "activa")
+    inmueble["eb_estatus"] = eb_status
+    inmueble["archivada"] = eb_status in _EB_STATUS_ARCHIVADA
+    return inmueble
+
+
+def completar_obligatorios(inmueble: dict, prev: Optional[dict] = None) -> list[str]:
+    """La base exige tipo, operación y precio, y EasyBroker permite fichas sin
+    ellos (borradores): una sola tiraba su página completa. Manda lo que ya
+    había en Cecil; si no hay, «otro», «venta» y 0 (Cecil trata 0 como sin
+    precio). ``operaciones`` queda vacía, así no se inventa una oferta.
+    Regresa los campos que venían vacíos."""
+    prev = prev or {}
+    faltaban = [k for k in ("tipo", "operacion", "precio") if inmueble.get(k) is None]
+    if "operacion" in faltaban and prev.get("operaciones"):
+        inmueble["operaciones"] = prev["operaciones"]
+    for k in faltaban:
+        previo = prev.get(k)
+        inmueble[k] = previo if previo is not None else {"tipo": "otro", "operacion": "venta", "precio": 0}[k]
+    return faltaban
 
 
 def _split_street(s: str):
@@ -245,10 +281,7 @@ def _eb_to_brokr(prop_full: dict, user_id: str) -> dict:
         ciudad = ciu_n
         estado = est_n
 
-    street_raw = prop_full.get("street") or ""
-    if not street_raw and isinstance(location_raw, dict):
-        street_raw = location_raw.get("street") or ""
-    calle, num_ext, num_int = _split_street(street_raw)
+    calle, num_ext, num_int = direccion_eb(prop_full, _split_street)
 
     cp = prop_full.get("postal_code") or cp_from_loc or None
 
@@ -292,7 +325,7 @@ def _eb_to_brokr(prop_full: dict, user_id: str) -> dict:
         "estatus": "activa",
         "precio": precio,
         "moneda": moneda,
-        "calle": calle or street_raw or None,
+        "calle": calle,
         "num_exterior": num_ext,
         "num_interior": num_int,
         "colonia": colonia,
@@ -306,7 +339,6 @@ def _eb_to_brokr(prop_full: dict, user_id: str) -> dict:
         "medio_bano": _to_int(prop_full.get("half_bathrooms")),
         "estacionamientos": _to_int(prop_full.get("parking_spaces")),
         "nivel": str(prop_full.get("floor")) if prop_full.get("floor") not in (None, "") else None,
-        "mantenimiento": _to_float(prop_full.get("expenses")),
         "anio_construccion": anio_construccion,
         "descripcion": prop_full.get("description") or None,
         "amenidades": amenidades,
@@ -327,5 +359,10 @@ def _eb_to_brokr(prop_full: dict, user_id: str) -> dict:
         "clave_interna": _texto(prop_full.get("internal_id"), 60),
         "codigo_llave": _texto(prop_full.get("key_code") or prop_full.get("keys_location") or prop_full.get("key_location"), 120),
         "etiquetas": [str(t).strip()[:40] for t in (prop_full.get("tags") or []) if isinstance(t, str) and t.strip()][:40],
+        # Comisión, colaboración y alta original (migracion-easybroker-comisiones.sql).
+        **comisiones_eb(operaciones_eb),
+        **colaboracion_eb(prop_full),
+        **detalles_eb(prop_full),
+        "fecha_alta": prop_full.get("created_at") or None,
         "updated_at": datetime.utcnow().isoformat(),
     }

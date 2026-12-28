@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
+<title>AMPI Morelia × Cecil · Registro de socios</title>
+<meta name="description" content="Registro exclusivo para socios de AMPI Morelia: Cecil Max incluido en tu membresía."/>
+<meta name="robots" content="noindex"/>
+<meta name="theme-color" content="#FFFFFF"/>
+<link rel="icon" type="image/png" href="/cecil/brand/cecil-icon.png"/>
+<!-- Página exclusiva del convenio AMPI Morelia. El alta es la de siempre
+     (Supabase + perfil en `usuarios`); al tener sesión se canjea el código de
+     socio en /convenio/ampi-morelia/activar, que deja la cuenta en Cecil Max
+     sin pasar por Stripe (la asociación paga por fuera). -->
+<style>
+/* ════ AUDIT-EXEMPT: página de convenio con la marca Cecil (cecilapp.co), no usa el canon de Broquer ════ */
+@font-face{font-family:Manrope;src:url('/cecil/fonts/manrope-400.ttf') format('truetype');font-weight:400;font-display:swap}
+@font-face{font-family:Manrope;src:url('/cecil/fonts/manrope-600.ttf') format('truetype');font-weight:600;font-display:swap}
+@font-face{font-family:Manrope;src:url('/cecil/fonts/manrope-700.ttf') format('truetype');font-weight:700;font-display:swap}
+@font-face{font-family:Manrope;src:url('/cecil/fonts/manrope-800.ttf') format('truetype');font-weight:800;font-display:swap}
+:root{
+  --ink:#191C1F; --muted:#59636C; --paper:#FFFFFF; --surface:#F5F7F8; --line:#D5D9DD;
+  --action:#FF9257; --action-hover:#F57E3A; --action-soft:#FFF0E6;
+  --ampi:#00895B; --ampi-soft:#E6F4EE;
+  --danger:#B42318; --danger-soft:#FFF1F0; --ok:#05603A; --ok-soft:#ECFDF3;
+  --r:8px; --r-card:16px; --control:44px;
+  --font:Manrope, Arial, sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--surface)}
+body{color:var(--ink);font:400 15px/1.5 var(--font);-webkit-font-smoothing:antialiased}
+h1,h2,h3,p{margin:0}
+a{color:var(--ink);font-weight:700;text-underline-offset:2px}
+:focus-visible{outline:2px solid var(--action);outline-offset:2px;border-radius:4px}
+
+.page{min-height:100vh;display:grid;grid-template-columns:minmax(0,1fr)}
+@media (min-width:980px){.page{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+
+/* Lado del convenio */
+.hero{padding:40px 24px 8px;display:flex;flex-direction:column;gap:32px}
+@media (min-width:980px){.hero{padding:56px 64px;background:var(--paper);border-right:1px solid var(--line);justify-content:space-between;min-height:100vh;position:sticky;top:0}}
+.lockup{display:flex;align-items:center;gap:20px}
+.lockup img{display:block;width:auto}
+.lockup .ampi{height:52px}
+.lockup .x{color:var(--muted);font-size:22px;font-weight:400}
+.lockup .cecil{height:38px}
+.lockup__sec{display:block;margin-top:6px;color:var(--ampi);font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}
+.hero__body{max-width:520px}
+.badge{display:inline-flex;align-items:center;gap:8px;margin-bottom:20px;padding:6px 12px;border-radius:999px;background:var(--ampi-soft);color:var(--ampi);font-size:13px;font-weight:800}
+.hero h1{font-size:clamp(30px,4.4vw,46px);font-weight:800;line-height:1.05;letter-spacing:-.035em}
+.hero h1 em{font-style:normal;color:var(--action-hover)}
+.hero__sub{margin-top:16px;color:var(--muted);font-size:16px;line-height:1.6}
+.perks{display:none;margin:28px 0 0;padding:0;list-style:none;gap:14px}
+@media (min-width:980px){.perks{display:grid}}
+.perks li{display:flex;gap:12px;align-items:flex-start;font-size:15px}
+.perks svg{flex:0 0 auto;margin-top:2px;color:var(--ampi)}
+.hero__foot{display:none;color:var(--muted);font-size:13px}
+@media (min-width:980px){.hero__foot{display:block}}
+
+/* Formulario */
+.side{display:flex;justify-content:center;align-items:flex-start;padding:24px 16px 64px}
+@media (min-width:980px){.side{align-items:center;padding:56px 40px}}
+.card{width:min(100%,460px);padding:28px;border:1px solid var(--line);border-radius:var(--r-card);background:var(--paper);box-shadow:0 16px 48px #191C1F14}
+@media (max-width:520px){.card{padding:20px}}
+.card h2{font-size:24px;font-weight:800;letter-spacing:-.02em}
+.card__sub{margin:6px 0 20px;color:var(--muted);font-size:14px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:20px;padding:4px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface)}
+.seg button{min-height:36px;border:0;border-radius:6px;background:transparent;color:var(--muted);font:700 14px/1 var(--font);cursor:pointer}
+.seg button.is-on{background:var(--ink);color:var(--paper)}
+.field{margin-bottom:14px}
+.field label{display:block;margin-bottom:6px;font-size:13px;font-weight:700}
+.hint{margin-top:6px;color:var(--muted);font-size:12px;line-height:1.45}
+.input{width:100%;min-height:var(--control);padding:0 14px;border:1px solid var(--line);border-radius:var(--r);background:var(--paper);color:var(--ink);font:500 16px/1 var(--font)}
+.input::placeholder{color:#8A939B}
+.input:focus{outline:none;border-color:var(--action);box-shadow:0 0 0 3px var(--action-soft)}
+.input--code{text-transform:uppercase;letter-spacing:.08em;font-weight:700}
+.tel{display:flex;gap:8px}
+.tel span{display:flex;align-items:center;padding:0 12px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);color:var(--muted);font-weight:700;font-size:15px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:520px){.grid2{grid-template-columns:1fr;gap:0}}
+.code-box{margin-bottom:18px;padding:14px;border:1px solid var(--ampi);border-radius:var(--r);background:var(--ampi-soft)}
+.code-box label{color:var(--ampi)}
+.legal{display:flex;gap:10px;align-items:flex-start;margin:6px 0 16px;color:var(--muted);font-size:12.5px;line-height:1.5;cursor:pointer}
+.legal input{width:16px;height:16px;margin-top:2px;flex:0 0 auto;accent-color:var(--action)}
+.btn{width:100%;min-height:var(--control);border:0;border-radius:var(--r);background:var(--action);color:var(--ink);font:800 15px/1 var(--font);cursor:pointer;transition:background .15s}
+.btn:hover{background:var(--action-hover)}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+.btn--ghost{margin-top:10px;background:transparent;border:1px solid var(--line);font-weight:700}
+.btn--ghost:hover{background:var(--surface)}
+.link{display:block;margin:-4px 0 14px;text-align:right;font-size:12.5px}
+.msg{display:none;margin-bottom:16px;padding:12px 14px;border-radius:var(--r);font-size:14px;line-height:1.45}
+.msg.is-err{display:block;background:var(--danger-soft);color:var(--danger)}
+.msg.is-ok{display:block;background:var(--ok-soft);color:var(--ok)}
+.spin{display:inline-block;width:18px;height:18px;border:2px solid #191C1F40;border-top-color:var(--ink);border-radius:50%;animation:spin .7s linear infinite;vertical-align:middle}
+@keyframes spin{to{transform:rotate(360deg)}}
+.foot{margin-top:18px;color:var(--muted);text-align:center;font-size:12px}
+[hidden]{display:none!important}
+/* /AUDIT-EXEMPT ════ */
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<div class="page">
+  <aside class="hero">
+    <div>
+      <div class="lockup">
+        <img class="ampi" src="convenios/ampi-logo.svg" alt="AMPI"/>
+        <span class="x" aria-hidden="true">×</span>
+        <img class="cecil" src="convenios/cecil-wordmark.png" alt="Cecil"/>
+      </div>
+      <span class="lockup__sec">Sección Morelia</span>
+    </div>
+    <div class="hero__body">
+      <div class="badge">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+        Exclusivo para socios de AMPI Morelia
+      </div>
+      <h1>Cecil Max, <em>incluido</em> en tu membresía.</h1>
+      <p class="hero__sub">Crea tu cuenta con tu código de socio y entra directo a Cecil Max. Sin tarjeta y sin pagos: el convenio lo cubre AMPI Morelia.</p>
+      <ul class="perks">
+        <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Todo Cecil Max: CRM, inmuebles, WhatsApp, contratos, ISR y ACM.</li>
+        <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Tu cuenta es tuya: los mismos datos y funciones que cualquier usuario de Cecil.</li>
+        <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>¿Ya usas Cecil? Inicia sesión aquí y activa el convenio en tu cuenta.</li>
+      </ul>
+    </div>
+    <p class="hero__foot">¿No tienes tu código de socio? Pídelo en la oficina de AMPI Morelia.</p>
+  </aside>
+
+  <main class="side">
+    <div class="card">
+      <h2 id="titulo">Crea tu cuenta</h2>
+      <p class="card__sub" id="subtitulo">Registro para socios de AMPI Morelia.</p>
+
+      <div class="msg" id="msg" role="status" aria-live="polite"></div>
+
+      <!-- Con sesión: solo falta canjear el código -->
+      <section id="vista-activar" hidden>
+        <div class="code-box">
+          <div class="field" style="margin:0">
+            <label for="a-codigo">Código de socio AMPI Morelia</label>
+            <input class="input input--code" id="a-codigo" autocomplete="off" placeholder="Tu código"/>
+          </div>
+        </div>
+        <button class="btn" id="btn-activar" type="button">Activar Cecil Max</button>
+        <button class="btn btn--ghost" id="btn-otra" type="button">Usar otra cuenta</button>
+      </section>
+
+      <!-- Sin sesión: alta o inicio de sesión -->
+      <section id="vista-acceso">
+        <div class="seg" role="tablist">
+          <button type="button" class="is-on" id="tab-alta" role="tab">Crear cuenta</button>
+          <button type="button" id="tab-login" role="tab">Ya tengo cuenta</button>
+        </div>
+
+        <div class="code-box">
+          <div class="field" style="margin:0">
+            <label for="f-codigo">Código de socio AMPI Morelia</label>
+            <input class="input input--code" id="f-codigo" autocomplete="off" placeholder="Tu código"/>
+            <div class="hint">Te lo da AMPI Morelia. Activa Cecil Max sin costo.</div>
+          </div>
+        </div>
+
+        <form id="form-alta" novalidate>
+          <div class="grid2">
+            <div class="field"><label for="s-nombre">Nombre(s)</label><input class="input" id="s-nombre" autocomplete="given-name" placeholder="Ej. Ana"/></div>
+            <div class="field"><label for="s-apellidos">Apellidos</label><input class="input" id="s-apellidos" autocomplete="family-name" placeholder="Ej. López"/></div>
+          </div>
+          <div class="field">
+            <label for="s-telefono">Teléfono</label>
+            <div class="tel"><span>+52</span><input class="input" type="tel" id="s-telefono" autocomplete="tel-national" inputmode="tel" placeholder="443 123 4567"/></div>
+          </div>
+          <div class="field"><label for="s-email">Correo electrónico</label><input class="input" type="email" id="s-email" autocomplete="email" placeholder="tu@correo.com"/></div>
+          <div class="grid2">
+            <div class="field"><label for="s-pass">Contraseña</label><input class="input" type="password" id="s-pass" autocomplete="new-password" placeholder="Mínimo 8"/></div>
+            <div class="field"><label for="s-pass2">Confírmala</label><input class="input" type="password" id="s-pass2" autocomplete="new-password" placeholder="••••••••"/></div>
+          </div>
+          <label class="legal"><input type="checkbox" id="s-legal"/><span>He leído y acepto los <a href="legal.html" target="_blank" rel="noopener">Términos</a>, el <a href="legal.html" target="_blank" rel="noopener">Contrato de suscripción</a> y el <a href="legal.html#privacidad" target="_blank" rel="noopener">Aviso de Privacidad</a> de Cecil.</span></label>
+          <button class="btn" type="submit" id="btn-alta">Crear cuenta y activar Cecil Max</button>
+        </form>
+
+        <form id="form-login" novalidate hidden>
+          <div class="field"><label for="l-email">Correo electrónico</label><input class="input" type="email" id="l-email" autocomplete="email" placeholder="tu@correo.com"/></div>
+          <div class="field"><label for="l-pass">Contraseña</label><input class="input" type="password" id="l-pass" autocomplete="current-password" placeholder="••••••••"/></div>
+          <a class="link" href="#" id="btn-olvide">¿Olvidaste tu contraseña?</a>
+          <button class="btn" type="submit" id="btn-login">Entrar y activar Cecil Max</button>
+        </form>
+      </section>
+
+      <p class="foot">AMPI Morelia × Cecil · Convenio para socios</p>
+    </div>
+  </main>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var SB_URL = 'https://urtgysmtnvoqaljuhntz.supabase.co';
+  var SB_KEY = 'sb_publishable_EVGLfmHVorBpQQWAh-vypA_hANNk_-i';
+  var API = 'https://api.broquer.app';
+  var CONVENIO = 'ampi-morelia';
+  var PENDIENTE = 'convenio_pendiente';   // {slug, codigo} mientras se confirma el correo
+  var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+  var $ = function (id) { return document.getElementById(id); };
+
+  // ── Mensajes y estado de botones ──────────────────────────────────────
+  function msg(t, tipo) { var e = $('msg'); e.textContent = t || ''; e.className = t ? 'msg is-' + (tipo || 'err') : 'msg'; }
+  function cargando(btn, on, texto) {
+    if (on) { btn.dataset.t = btn.textContent; btn.disabled = true; btn.innerHTML = '<span class="spin"></span>'; }
+    else { btn.disabled = false; btn.textContent = texto || btn.dataset.t || btn.textContent; }
+  }
+  function errorAuth(d) {
+    var raw = String((d && (d.error_description || d.msg || d.error)) || '').toLowerCase();
+    if (!raw) return 'No se pudo completar. Intenta de nuevo.';
+    if (raw.indexOf('email not confirmed') > -1) return 'Primero confirma tu correo: te enviamos un enlace al registrarte.';
+    if (raw.indexOf('invalid') > -1) return 'Correo o contraseña incorrectos.';
+    if (raw.indexOf('already registered') > -1 || raw.indexOf('already been registered') > -1) return 'Este correo ya tiene cuenta. Usa “Ya tengo cuenta”.';
+    if (raw.indexOf('password') > -1) return 'La contraseña no cumple los requisitos (mínimo 8 caracteres).';
+    if (raw.indexOf('rate') > -1 || raw.indexOf('too many') > -1) return 'Demasiados intentos. Espera unos minutos.';
+    if (raw.indexOf('network') > -1) return 'Sin conexión. Revisa tu internet e intenta de nuevo.';
+    return 'No se pudo completar. Intenta de nuevo.';
+  }
+  function codigo() { return ($('f-codigo').value || $('a-codigo').value || '').trim().toUpperCase(); }
+
+  // ── Sesión (mismas llaves que el resto de la app) ─────────────────────
+  function guardarSesion(token, refresh, user) {
+    try {
+      localStorage.setItem('sb_token', token);
+      if (refresh) localStorage.setItem('sb_refresh', refresh);
+      localStorage.setItem('sb_user', JSON.stringify(user || {}));
+      sessionStorage.setItem('sb_token', token);
+      sessionStorage.setItem('sb_user', JSON.stringify(user || {}));
+      localStorage.setItem('sesion_activa', 'true');
+    } catch (_) {}
+  }
+  function borrarSesion() {
+    ['sb_token', 'sb_refresh', 'sb_user', 'sesion_activa'].forEach(function (k) { try { localStorage.removeItem(k); } catch (_) {} });
+    ['sb_token', 'sb_user'].forEach(function (k) { try { sessionStorage.removeItem(k); } catch (_) {} });
+  }
+  function usuarioGuardado() {
+    try { return JSON.parse(localStorage.getItem('sb_user') || sessionStorage.getItem('sb_user') || '{}') || {}; } catch (_) { return {}; }
+  }
+  async function sbAuth(path, body, redirect) {
+    var url = SB_URL + '/auth/v1/' + path + (redirect ? (path.indexOf('?') > -1 ? '&' : '?') + 'redirect_to=' + encodeURIComponent(redirect) : '');
+    try {
+      var r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SB_KEY }, body: JSON.stringify(body) });
+      var d = await r.json().catch(function () { return { error: 'invalid_response' }; });
+      if (d && typeof d === 'object') d.__status = r.status;
+      return d || {};
+    } catch (_) { return { error: 'network' }; }
+  }
+  async function usuarioDeToken(token) {
+    try {
+      var r = await fetch(SB_URL + '/auth/v1/user', { headers: { apikey: SB_KEY, Authorization: 'Bearer ' + token } });
+      return r.ok ? await r.json() : null;
+    } catch (_) { return null; }
+  }
+  async function tokenVigente() {
+    var token = localStorage.getItem('sb_token') || sessionStorage.getItem('sb_token');
+    if (token && await usuarioDeToken(token)) return token;
+    var refresh = localStorage.getItem('sb_refresh');
+    if (!refresh) { if (token) borrarSesion(); return null; }
+    var d = await sbAuth('token?grant_type=refresh_token', { refresh_token: refresh });
+    if (d && d.access_token) { guardarSesion(d.access_token, d.refresh_token, d.user); return d.access_token; }
+    borrarSesion();
+    return null;
+  }
+
+  // ── Perfil: igual que el alta normal (nombre, teléfono y país en usuarios) ─
+  async function guardarPerfil(token, user, perfil) {
+    if (!perfil || !perfil.nombre) return;
+    var h = { apikey: SB_KEY, Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', Prefer: 'return=minimal' };
+    try {
+      var r = await fetch(SB_URL + '/rest/v1/usuarios?id=eq.' + user.id, { method: 'PATCH', headers: h, body: JSON.stringify({ nombre: perfil.nombre, telefono: perfil.telefono }) });
+      if (!r.ok) {
+        await fetch(SB_URL + '/rest/v1/usuarios', { method: 'POST', headers: Object.assign({}, h, { Prefer: 'resolution=merge-duplicates,return=minimal' }),
+          body: JSON.stringify({ id: user.id, email: user.email || '', nombre: perfil.nombre, telefono: perfil.telefono }) });
+      }
+      await fetch(SB_URL + '/rest/v1/usuarios?id=eq.' + user.id, { method: 'PATCH', headers: h, body: JSON.stringify({ pais: 'MX' }) });
+      try { localStorage.setItem('bk_pais', 'MX'); } catch (_) {}
+    } catch (_) {}
+  }
+  function perfilPendiente() {
+    try { var p = JSON.parse(localStorage.getItem('pending_profile') || 'null'); return p && p.nombre ? p : null; } catch (_) { return null; }
+  }
+  function codigoPendiente() {
+    try { var p = JSON.parse(localStorage.getItem(PENDIENTE) || 'null'); return p && p.slug === CONVENIO ? p.codigo : ''; } catch (_) { return ''; }
+  }
+
+  // ── Canje del código de socio ─────────────────────────────────────────
+  async function activar(token, cod) {
+    try {
+      var r = await fetch(API + '/convenio/' + CONVENIO + '/activar', {
+        method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ codigo: cod })
+      });
+      var d = await r.json().catch(function () { return {}; });
+      if (r.ok && d.ok) return { ok: true, pagoPropio: !!d.pago_propio };
+      return { ok: false, error: d.detail || 'No pudimos activar tu acceso. Intenta de nuevo.', status: r.status };
+    } catch (_) { return { ok: false, error: 'Sin conexión. Revisa tu internet e intenta de nuevo.' }; }
+  }
+  async function terminar(token, user) {
+    var perfil = perfilPendiente();
+    if (perfil) { await guardarPerfil(token, user, perfil); try { localStorage.removeItem('pending_profile'); } catch (_) {} }
+    var cod = codigo() || codigoPendiente();
+    if (!cod) { mostrarActivar(user); return; }
+    msg('Activando Cecil Max…', 'ok');
+    var res = await activar(token, cod);
+    if (!res.ok) {
+      mostrarActivar(user);
+      $('a-codigo').value = cod;
+      msg(res.error);
+      return;
+    }
+    try { localStorage.removeItem(PENDIENTE); localStorage.removeItem('promo_pendiente'); } catch (_) {}
+    msg(res.pagoPropio ? 'Tu cuenta ya tiene Cecil Max con tu propia suscripción. Entrando…' : '¡Listo! Cecil Max quedó activo en tu cuenta. Entrando…', 'ok');
+    setTimeout(function () { window.location.replace('index.html'); }, 900);
+  }
+  function mostrarActivar(user) {
+    $('vista-acceso').hidden = true;
+    $('vista-activar').hidden = false;
+    $('titulo').textContent = 'Activa tu convenio';
+    $('subtitulo').textContent = 'Sesión iniciada como ' + ((user && user.email) || 'tu cuenta') + '. Escribe tu código de socio para activar Cecil Max.';
+  }
+
+  // ── Pestañas ──────────────────────────────────────────────────────────
+  function pestana(t) {
+    $('tab-alta').classList.toggle('is-on', t === 'alta');
+    $('tab-login').classList.toggle('is-on', t === 'login');
+    $('form-alta').hidden = t !== 'alta';
+    $('form-login').hidden = t !== 'login';
+    $('titulo').textContent = t === 'alta' ? 'Crea tu cuenta' : 'Entra a tu cuenta';
+    $('subtitulo').textContent = t === 'alta' ? 'Registro para socios de AMPI Morelia.' : 'Activa el convenio en tu cuenta de Cecil.';
+    msg('');
+  }
+  $('tab-alta').onclick = function () { pestana('alta'); };
+  $('tab-login').onclick = function () { pestana('login'); };
+
+  // ── Alta ──────────────────────────────────────────────────────────────
+  $('form-alta').addEventListener('submit', async function (e) {
+    e.preventDefault(); msg('');
+    var cod = codigo();
+    var nombre = $('s-nombre').value.trim(), apellidos = $('s-apellidos').value.trim();
+    var dig = $('s-telefono').value.replace(/\D/g, '');
+    if (dig.length === 12 && dig.indexOf('52') === 0) dig = dig.slice(2);
+    var email = $('s-email').value.trim().toLowerCase(), pass = $('s-pass').value, pass2 = $('s-pass2').value;
+    if (!cod) { msg('Escribe tu código de socio AMPI Morelia.'); $('f-codigo').focus(); return; }
+    if (!nombre) { msg('Escribe tu nombre.'); $('s-nombre').focus(); return; }
+    if (!apellidos) { msg('Escribe tus apellidos.'); $('s-apellidos').focus(); return; }
+    if (dig.length !== 10) { msg('El teléfono debe tener 10 dígitos.'); $('s-telefono').focus(); return; }
+    if (!EMAIL_RE.test(email)) { msg('El correo electrónico no es válido.'); $('s-email').focus(); return; }
+    if (pass.length < 8) { msg('La contraseña debe tener al menos 8 caracteres.'); $('s-pass').focus(); return; }
+    if (pass !== pass2) { msg('Las contraseñas no coinciden.'); $('s-pass2').focus(); return; }
+    if (!$('s-legal').checked) { msg('Debes aceptar los Términos y el Aviso de Privacidad para continuar.'); return; }
+
+    var btn = $('btn-alta'); cargando(btn, true);
+    try {
+      var rx = await fetch(API + '/auth/correo-existe?email=' + encodeURIComponent(email));
+      var dx = rx.ok ? await rx.json() : null;
+      if (dx && dx.existe) {
+        cargando(btn, false); pestana('login'); $('l-email').value = email;
+        msg('Este correo ya tiene cuenta. Inicia sesión para activar el convenio.');
+        return;
+      }
+    } catch (_) {}
+
+    var perfil = { nombre: (nombre + ' ' + apellidos).trim(), telefono: '+52' + dig, pais: 'MX' };
+    try {
+      localStorage.setItem('pending_profile', JSON.stringify(perfil));
+      localStorage.setItem(PENDIENTE, JSON.stringify({ slug: CONVENIO, codigo: cod }));
+      localStorage.setItem('bk_pais', 'MX');
+    } catch (_) {}
+
+    var regreso = window.location.origin + window.location.pathname;
+    var d = await sbAuth('signup', { email: email, password: pass }, regreso);
+    var ids = d && d.user && Array.isArray(d.user.identities) ? d.user.identities : null;
+    if (d && d.user && ids !== null && ids.length === 0) {
+      cargando(btn, false); pestana('login'); $('l-email').value = email;
+      msg('Este correo ya tiene cuenta. Inicia sesión para activar el convenio.');
+      return;
+    }
+    if (!d || d.error || !(d.user || d.id)) { cargando(btn, false); msg(errorAuth(d)); return; }
+
+    var token = d.access_token || (d.session && d.session.access_token) || '';
+    if (token) {
+      var user = d.user || d;
+      guardarSesion(token, d.refresh_token || (d.session && d.session.refresh_token), user);
+      await terminar(token, user);
+      cargando(btn, false);
+      return;
+    }
+    cargando(btn, false);
+    $('form-alta').hidden = true;
+    $('tab-alta').parentNode.hidden = true;
+    $('titulo').textContent = 'Revisa tu correo';
+    $('subtitulo').textContent = '';
+    msg('Te enviamos un correo de confirmación a ' + email + '. Ábrelo desde este mismo dispositivo: al confirmarlo regresarás aquí y Cecil Max se activará solo.', 'ok');
+  });
+
+  // ── Inicio de sesión (cuentas existentes) ─────────────────────────────
+  $('form-login').addEventListener('submit', async function (e) {
+    e.preventDefault(); msg('');
+    var cod = codigo();
+    var email = $('l-email').value.trim().toLowerCase(), pass = $('l-pass').value;
+    if (!cod) { msg('Escribe tu código de socio AMPI Morelia.'); $('f-codigo').focus(); return; }
+    if (!EMAIL_RE.test(email) || !pass) { msg('Escribe tu correo y tu contraseña.'); return; }
+    var btn = $('btn-login'); cargando(btn, true);
+    var d = await sbAuth('token?grant_type=password', { email: email, password: pass });
+    if (!d || !d.access_token) { cargando(btn, false); msg(errorAuth(d)); return; }
+    guardarSesion(d.access_token, d.refresh_token, d.user);
+    await terminar(d.access_token, d.user || {});
+    cargando(btn, false);
+  });
+
+  $('btn-olvide').addEventListener('click', async function (e) {
+    e.preventDefault();
+    var email = $('l-email').value.trim().toLowerCase();
+    if (!EMAIL_RE.test(email)) { msg('Escribe tu correo arriba y vuelve a tocar “¿Olvidaste tu contraseña?”.'); $('l-email').focus(); return; }
+    var d = await sbAuth('recover', { email: email }, window.location.origin + '/reset-password.html');
+    if (d && d.error) { msg(errorAuth(d)); return; }
+    msg('Te enviamos un enlace para cambiar tu contraseña a ' + email + '.', 'ok');
+  });
+
+  // ── Con sesión: canjear el código ─────────────────────────────────────
+  $('btn-activar').addEventListener('click', async function () {
+    var cod = $('a-codigo').value.trim().toUpperCase();
+    if (!cod) { msg('Escribe tu código de socio.'); $('a-codigo').focus(); return; }
+    var btn = this; cargando(btn, true);
+    var token = await tokenVigente();
+    if (!token) { cargando(btn, false); location.reload(); return; }
+    await terminar(token, usuarioGuardado());
+    cargando(btn, false);
+  });
+  $('btn-otra').addEventListener('click', function () {
+    borrarSesion();
+    $('vista-activar').hidden = true; $('vista-acceso').hidden = false; pestana('login');
+  });
+
+  // ── Al abrir la página ────────────────────────────────────────────────
+  (async function () {
+    var q = new URLSearchParams(location.search);
+    if (q.get('codigo')) $('f-codigo').value = q.get('codigo').toUpperCase();
+    var pend = codigoPendiente();
+    if (pend && !$('f-codigo').value) $('f-codigo').value = pend;
+
+    var hash = new URLSearchParams((location.hash || '').replace(/^#/, ''));
+    if (hash.get('error') || hash.get('error_description')) {
+      history.replaceState(null, '', location.pathname);
+      msg('El enlace ya no es válido o expiró. Inicia sesión para activar tu convenio.');
+      pestana('login');
+      return;
+    }
+    // Regreso del correo de confirmación: Supabase deja la sesión en el #.
+    if (hash.get('access_token')) {
+      var t = hash.get('access_token'), rf = hash.get('refresh_token');
+      history.replaceState(null, '', location.pathname);
+      var u = await usuarioDeToken(t);
+      if (!u) { msg('No pudimos validar tu sesión. Inicia sesión para continuar.'); pestana('login'); return; }
+      guardarSesion(t, rf, u);
+      msg('Correo confirmado.', 'ok');
+      await terminar(t, u);
+      return;
+    }
+    // Ya había sesión en este navegador: solo falta el código.
+    var token = await tokenVigente();
+    if (token) {
+      var user = await usuarioDeToken(token) || usuarioGuardado();
+      if (pend || perfilPendiente()) { await terminar(token, user); return; }
+      mostrarActivar(user);
+    }
+  })();
+})();
+</script>
+</body>
+</html>

@@ -8,16 +8,21 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class CopiaLocalPorCuentaTests(unittest.TestCase):
     def test_llave_por_cuenta_y_sin_la_copia_compartida_vieja(self):
-        for pagina, base in (("contactos.html", "brokr_contactos_cache"), ("clientes.html", "brokr_clientes_cache")):
+        # La copia vive en IndexedDB (lista-por-partes.js), con el id de la cuenta como llave.
+        js = (ROOT / "lista-por-partes.js").read_text(encoding="utf-8")
+        self.assertIn("PREFIJO = 'brokr_contactos_cache:'", js)
+        self.assertIn("localStorage.getItem(PREFIJO + uid) === 'idb'", js)
+        self.assertIn("if (!vale || String(c.key).split('|')[0] !== uid) c.delete();", js)
+        self.assertIn("s.put(filas, uid + cfg.llave)", js)
+        self.assertIn("['brokr_contactos_cache', 'brokr_clientes_cache',", js)
+        for pagina in ("contactos.html", "clientes.html"):
             html = (ROOT / pagina).read_text(encoding="utf-8")
-            linea = next(l for l in html.splitlines() if l.startswith("const LS_CACHE"))
-            self.assertIn(f"'{base}:' + u.id", linea, pagina)
-            self.assertIn(f"localStorage.removeItem('{base}')", linea, pagina)
-            self.assertNotIn(f"const LS_CACHE = '{base}';", html, pagina)
+            self.assertNotIn("localStorage.setItem(LS_CACHE", html, pagina)
 
     def test_cerrar_sesion_y_borrar_cuenta_limpian_las_copias(self):
         js = (ROOT / "app-shell.js").read_text(encoding="utf-8")
         self.assertIn("function limpiarCopiasLocales()", js)
+        self.assertIn("indexedDB.deleteDatabase('bk-listas')", js)
         self.assertEqual(len(re.findall(r"limpiarCopiasLocales\(\);", js)), 2)
 
 

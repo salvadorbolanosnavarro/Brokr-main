@@ -439,9 +439,13 @@ class WhatsAppMediaTests(unittest.TestCase):
             url = asyncio.run(wm.publicar_foto("u1/c1/1-a.jpg"))
         self.assertEqual(url, "https://sb/fotos/x.jpg")
         self.assertEqual(up.call_args.args[0], "fotos-propiedades")
-        brain = (ROOT / "routers/whatsapp_prospect_brain.py").read_text(encoding="utf-8")
-        self.assertIn("publicar_foto(f.get(\"media_path\"))", brain)
-        self.assertNotIn('fotos = [f["media_url"]', brain)
+        # Las propiedades de colegas se dan de alta en whatsapp_alta_colegas: las
+        # fotos se copian al bucket público, nunca se liga la del chat.
+        alta = (ROOT / "routers/whatsapp_alta_colegas.py").read_text(encoding="utf-8")
+        self.assertIn("deps.publicar_foto(r) for r in fotos", alta)
+        self.assertNotIn('media_url', alta)
+        api = (ROOT / "routers/whatsapp_alta_colegas_api.py").read_text(encoding="utf-8")
+        self.assertIn("publicar_foto=publicar_foto", api)
 
 
 class RescateFotosTests(unittest.TestCase):

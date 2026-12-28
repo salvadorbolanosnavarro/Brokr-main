@@ -126,6 +126,12 @@
               location.href = d.tarea_id
                 ? 'tareas.html?id=' + encodeURIComponent(d.tarea_id)
                 : 'tareas.html';
+            } else if (d.tipo === 'propiedad') {
+              location.href = d.propiedad_id
+                ? 'propiedades.html?id=' + encodeURIComponent(d.propiedad_id)
+                : 'propiedades.html';
+            } else if (d.tipo === 'colegas_pendientes') {
+              location.href = 'propiedades.html?colegas=1';
             } else if (d.tipo === 'supervision') {
               location.href = d.contacto_id
                 ? 'clientes.html?id=' + encodeURIComponent(d.contacto_id) + '&tab=bitacora'

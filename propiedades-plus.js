@@ -30,7 +30,9 @@
   // las tiene, el guardado reintenta sin ellas para no bloquear al usuario.
   var COLS_EXT = ['subtipo', 'operaciones', 'precio_unidad', 'mantenimiento_incluido', 'antiguedad',
     'condicion', 'disposicion', 'orientacion', 'pisos_edificio', 'caracteristicas',
-    'otras_caracteristicas', 'lat', 'lng', 'fecha_cierre', 'videos', 'tours', 'documentos'];
+    'otras_caracteristicas', 'lat', 'lng', 'fecha_cierre', 'videos', 'tours', 'documentos',
+    'comision_venta_monto', 'comision_venta_moneda', 'comision_renta_monto', 'comision_renta_moneda',
+    'comision_compartida_pct', 'fecha_alta'];
   window.pxQuitarExtendidas = function (obj) {
     var out = {};
     Object.keys(obj).forEach(function (k) { if (COLS_EXT.indexOf(k) === -1) out[k] = obj[k]; });
@@ -117,7 +119,7 @@
     if (f.elements['precio']) f.elements['precio'].value = o.precio != null ? String(o.precio) : '';
     if (f.elements['moneda']) f.elements['moneda'].value = o.moneda || moneda0();
     if (f.elements['operaciones_json']) f.elements['operaciones_json'].value = JSON.stringify(ops);
-    if (typeof pfActualizarComision === 'function') pfActualizarComision(C.opLegacy(o.tipo) || '');
+    bkComision.mostrar(ops.map(function (x) { return x.tipo; }));
   }
   window.pxOpCambio = function () {
     // Si cambió el tipo de alguna fila, se repinta para mostrar periodo/unidad.
@@ -338,6 +340,8 @@
   }
 
   window.pxPasaFiltros = function (p) {
+    var ts = window.pxTiposSel || [];
+    if (ts.length && ts.indexOf(p.subtipo || p.tipo) === -1) return false;
     if (!vacio(F.rec) && n(p.recamaras) < n(F.rec)) return false;
     if (!vacio(F.ban) && n(p.banos) < n(F.ban)) return false;
     if (!vacio(F.est) && n(p.estacionamientos) < n(F.est)) return false;
@@ -359,7 +363,7 @@
     if (F.exclusiva === 'no' && p.exclusiva === 'si') return false;
     if (F.comparte === 'si' && p.comision_compartida !== true && p.en_bolsa !== true) return false;
     if (F.comparte === 'no' && (p.comision_compartida === true || p.en_bolsa === true)) return false;
-    if (!enRango(p.created_at, F.creadaDesde, F.creadaHasta)) return false;
+    if (!enRango(p.fecha_alta || p.created_at, F.creadaDesde, F.creadaHasta)) return false;
     if (!enRango(p.updated_at, F.actDesde, F.actHasta)) return false;
     if (!enRango(p.fecha_cierre, F.cierreDesde, F.cierreHasta)) return false;
     if (!vacio(F.ciudades) && F.ciudades.indexOf(normaliza(p.ciudad)) === -1) return false;
@@ -833,8 +837,13 @@
       var sc = document.createElement('script'); sc.id = 'px-cierre-js'; sc.src = 'propiedades-cierre.js'; sc.defer = true;
       document.body.appendChild(sc);
     }
-    var selTipo = g('props-filter-tipo');
-    if (selTipo) selTipo.innerHTML = C.tiposOptions('', { vacio: 'Todos los tipos' });
+    // Tipo: varias casillas por grupo del catálogo (filtro multi-selección).
+    var ddTipo = g('props-tipo-dropdown');
+    if (ddTipo) ddTipo.innerHTML = C.data.tipos.map(function (gr) {
+      return '<div class="props-tipo-grupo">' + esc(gr.grupo) + '</div>' + gr.items.map(function (t) {
+        return '<label class="props-est-option"><input type="checkbox" value="' + esc(t.key) + '" onchange="pxTipoCambio()"> ' + esc(t.label) + '</label>';
+      }).join('');
+    }).join('');
     var selOp = g('props-filter-op');
     if (selOp) selOp.innerHTML = C.listaOptions(C.data.operaciones, '', 'Todas las operaciones');
     var f = g('prop-form');
@@ -875,6 +884,10 @@
   function completar(d) {
     var esc = window.bkEsc || function (s) { return String(s == null ? '' : s); };
     var sum = document.getElementById('eb-import-summary');
+    var porCapturar = (d && d.comision_por_capturar) || [];
+    if (sum && porCapturar.length) {
+      sum.insertAdjacentHTML('beforeend', '<div>Captura a mano la comisión de estas rentas (EasyBroker la trae en porcentaje): ' + esc(porCapturar.join(', ')) + '</div>');
+    }
     if (sum && d && (d.propietarios_ligados || d.asignadas_agente)) {
       sum.insertAdjacentHTML('beforeend',
         (d.asignadas_agente ? '<div><b>' + d.asignadas_agente + '</b> con su agente asignado</div>' : '') +
@@ -891,3 +904,48 @@
     }
   }
 })();
+
+// "Propiedades de colegas por completar" (alta automática desde WhatsApp).
+(function () {
+  var s = document.createElement('script');
+  s.src = 'colegas-pendientes.js';
+  s.defer = true;
+  document.head.appendChild(s);
+})();
+
+// Filtro de tipo multi-selección de Mis Inmuebles (las casillas se pintan en init).
+var pxTiposSel = [];
+function pxTipoCambio() {
+  pxTiposSel = getSelectedTipos();
+  updateTipoLabel();
+  filterProps();
+}
+function toggleTipoDropdown() {
+  var dd = g('props-tipo-dropdown');
+  var isOpen = dd.classList.contains('is-open');
+  dd.classList.toggle('is-open', !isOpen);
+  g('props-filter-tipo-btn').classList.toggle('is-active', !isOpen || getSelectedTipos().length > 0);
+}
+
+document.addEventListener('click', function(e) {
+  var wrap = g('props-filter-tipo-wrap');
+  if (wrap && !wrap.contains(e.target)) {
+    g('props-tipo-dropdown').classList.remove('is-open');
+    g('props-filter-tipo-btn').classList.toggle('is-active', getSelectedTipos().length > 0);
+  }
+});
+
+function getSelectedTipos() {
+  var checks = document.querySelectorAll('#props-tipo-dropdown input[type="checkbox"]:checked');
+  return Array.from(checks).map(c => c.value);
+}
+
+function updateTipoLabel() {
+  var sel = getSelectedTipos();
+  var label = g('props-filter-tipo-label');
+  if (!label) return;
+  if (sel.length === 0) label.textContent = 'Todos los tipos';
+  else if (sel.length === 1) label.textContent = window.bkCat ? bkCat.tipoLabel(sel[0]) : sel[0];
+  else label.textContent = sel.length + ' tipos';
+}
+

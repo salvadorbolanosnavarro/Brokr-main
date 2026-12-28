@@ -33,3 +33,6 @@ playwright-report/
 .DS_Store
 .idea/
 .vscode/
+
+.eb-logs/
+.venv-eb/

@@ -153,151 +153,173 @@
     <!-- Estado: inválida o vencida -->
     <div id="un-invalida" hidden>
       <div class="un-kicker">Invitación</div>
-      <h1 class="un-hed">Esta invitación ya no es válida</h1>
+      <h1 class="un-hed" id="un-invalida-t">Esta invitación ya no es válida</h1>
       <p class="un-sub">
-        Puede que haya vencido o que la hayan cancelado. Pide al administrador de la inmobiliaria que te genere una nueva.
+        Pide al administrador de la inmobiliaria que te genere una nueva.
       </p>
     </div>
 
-    <!-- Estado: válida -->
-    <div id="un-valida" hidden>
-      <div class="un-kicker">Tu equipo en Broquer</div>
-      <h1 class="un-hed">Te invitaron a un equipo</h1>
+    <!-- Estado: sin conexión o el servidor no contestó -->
+    <div id="un-error" hidden>
+      <div class="un-kicker">Invitación</div>
+      <h1 class="un-hed">No pudimos continuar</h1>
+      <p class="un-sub" id="un-error-txt"></p>
+      <div class="un-botones"><button type="button" class="bk-btn bk-btn--forest" id="un-btn-reintentar">Intentar de nuevo</button></div>
+    </div>
+
+    <!-- Estado: el correo invitado ya tenía cuenta -->
+    <div id="un-existente" hidden>
+      <div class="un-kicker">Invitación</div>
+      <h1 class="un-hed">Este correo ya tiene cuenta de Broquer</h1>
       <p class="un-sub">
-        <span class="un-empresa" id="un-empresa"></span> te invita a unirte a su equipo en Broquer
-        con el correo <strong id="un-email"></strong>.
+        Para entrar al equipo de <span class="un-empresa" data-empresa></span> necesitas una cuenta nueva.
+        Pide al administrador que te invite con otro correo. Tu cuenta <strong data-email></strong> no cambia.
       </p>
+      <div class="un-botones"><button type="button" class="bk-btn bk-btn--forest" data-seguir>Ir a mi cuenta</button></div>
+    </div>
 
-      <div class="un-datos" id="un-datos-si" hidden>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
-        <p>Entras con tu información: tu inventario, tus contactos y todo lo demás se integran a la empresa para trabajar en conjunto.</p>
-      </div>
-      <div class="un-datos" id="un-datos-no" hidden>
+    <!-- Estado: hay otra sesión abierta -->
+    <div id="un-otra" hidden>
+      <div class="un-kicker">Tu equipo en Broquer</div>
+      <h1 class="un-hed">Cierra tu sesión para continuar</h1>
+      <p class="un-sub">
+        <span class="un-empresa" data-empresa></span> te invitó a su equipo con el correo <strong data-email></strong>.
+        Para crear esa cuenta, primero cierra la que tienes abierta<span id="un-otra-actual"></span>.
+      </p>
+      <div class="un-datos">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--mute)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-        <p>Entras con cuenta limpia. Si ya usas Broquer, tu información actual queda guardada en tu cuenta individual — no se pierde ni se comparte con la empresa.</p>
+        <p>Tu cuenta anterior no cambia: conserva su información y puedes volver a entrar con ella cuando quieras. La empresa no la ve.</p>
       </div>
-
-      <div class="bk-alert bk-alert--danger" id="un-err" hidden style="margin-bottom:var(--sp-4);"></div>
-
-      <!-- Con sesión -->
-      <div class="un-botones" id="un-con-sesion" hidden>
-        <button type="button" class="bk-btn bk-btn--forest" id="un-btn-unirme">Unirme al equipo</button>
-        <button type="button" class="un-liga" id="un-btn-otra">Entrar con otra cuenta</button>
+      <div class="un-botones">
+        <button type="button" class="bk-btn bk-btn--forest" id="un-btn-cerrar">Cerrar sesión y continuar</button>
+        <button type="button" class="un-liga" data-seguir>Seguir en mi cuenta actual</button>
       </div>
-
-      <!-- Sin sesión: login.html detecta el token, muestra la invitación,
-           precarga el correo y elige sola entre entrar o crear cuenta. -->
-      <div class="un-botones" id="un-sin-sesion" hidden>
-        <button type="button" class="bk-btn bk-btn--forest" id="un-btn-login">Continuar</button>
-      </div>
-
-      <p class="un-pie">La invitación solo funciona con el correo indicado y vence a los 14 días.</p>
     </div>
 
     <!-- Estado: listo -->
     <div id="un-lista" hidden>
       <div class="un-kicker">Listo</div>
       <h1 class="un-hed">Ya eres parte del equipo</h1>
-      <p class="un-sub">Bienvenido a <span class="un-empresa" id="un-empresa-ok"></span>. Te llevamos a Broquer…</p>
+      <p class="un-sub">Te damos la bienvenida a <span class="un-empresa" data-empresa></span>. Te llevamos a Broquer…</p>
     </div>
   </section>
 </div>
 </div>
 
 <script>
+/* El enlace de invitación crea una cuenta nueva para la empresa. Esta página
+   solo decide a dónde sigue la persona; quien valida es el backend. */
 (function () {
   'use strict';
   var API_BASE = 'https://api.broquer.app';
   var token = new URLSearchParams(window.location.search).get('inv') || '';
+  var aLogin = 'login.html?inv=' + encodeURIComponent(token);
 
   function $(s) { return document.querySelector(s); }
+  function todos(s, f) { Array.prototype.forEach.call(document.querySelectorAll(s), f); }
   function estado(id) {
-    ['#un-cargando', '#un-invalida', '#un-valida', '#un-lista'].forEach(function (s) {
+    ['#un-cargando', '#un-invalida', '#un-error', '#un-existente', '#un-otra', '#un-lista'].forEach(function (s) {
       $(s).hidden = (s !== id);
     });
   }
   function sesion() {
     try { return localStorage.getItem('sb_token') || sessionStorage.getItem('sb_token') || ''; } catch (_) { return ''; }
   }
-
-  async function api(path, opts) {
-    opts = opts || {};
-    var headers = { 'Content-Type': 'application/json' };
-    var t = sesion();
-    if (t) headers['Authorization'] = 'Bearer ' + t;
-    var r = await fetch(API_BASE + path, {
-      method: opts.method || 'GET',
-      headers: headers,
-      body: opts.body ? JSON.stringify(opts.body) : undefined,
-    });
-    var d = null;
-    try { d = await r.json(); } catch (_) {}
-    if (!r.ok) throw new Error((d && d.detail) || 'Algo salió mal. Intenta de nuevo.');
-    return d || {};
+  // El correo de la sesión abierta viene dentro del propio token.
+  function correoDeSesion() {
+    try {
+      var b = sesion().split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+      return String(JSON.parse(decodeURIComponent(escape(atob(b)))).email || '').trim().toLowerCase();
+    } catch (_) { return ''; }
   }
-
-  function guardarPendiente() {
-    try { localStorage.setItem('inv_pendiente', token); } catch (_) {}
+  function cerrarSesion() {
+    try {
+      ['sb_token', 'sb_refresh', 'sb_user', 'sesion_activa', 'pending_profile'].forEach(function (k) { localStorage.removeItem(k); });
+      Object.keys(localStorage).forEach(function (k) {
+        if (k.indexOf('brokr_contactos_cache') === 0 || k.indexOf('brokr_clientes_cache') === 0) localStorage.removeItem(k);
+      });
+      sessionStorage.clear();
+      indexedDB.deleteDatabase('bk-listas');
+    } catch (_) {}
   }
   function limpiarPendiente() {
     try { localStorage.removeItem('inv_pendiente'); } catch (_) {}
   }
 
-  async function unirme() {
-    var btn = $('#un-btn-unirme');
-    var err = $('#un-err');
-    err.hidden = true;
-    btn.disabled = true;
-    btn.textContent = 'Uniéndote…';
+  async function api(path, opts) {
+    opts = opts || {};
+    var headers = { 'Content-Type': 'application/json' };
+    if (opts.method && sesion()) headers['Authorization'] = 'Bearer ' + sesion();
+    var r;
     try {
-      await api('/org/aceptar-invitacion', { method: 'POST', body: { token: token } });
-      limpiarPendiente();
-      $('#un-empresa-ok').textContent = $('#un-empresa').textContent;
-      estado('#un-lista');
-      setTimeout(function () { window.location.href = 'index.html'; }, 1400);
-    } catch (e) {
-      err.textContent = e.message;
-      err.hidden = false;
-      btn.disabled = false;
-      btn.textContent = 'Unirme al equipo';
+      r = await fetch(API_BASE + path, {
+        method: opts.method || 'GET', headers: headers,
+        body: opts.body ? JSON.stringify(opts.body) : undefined,
+      });
+    } catch (_) { throw new Error('Sin conexión. Revisa tu internet e intenta de nuevo.'); }
+    var d = null;
+    try { d = await r.json(); } catch (_) {}
+    if (!r.ok) {
+      var e = new Error((d && d.detail) || 'Algo salió mal. Intenta de nuevo.');
+      e.status = r.status;
+      throw e;
     }
+    return d || {};
+  }
+
+  function falla(e) {
+    $('#un-error-txt').textContent = e.message;
+    estado('#un-error');
   }
 
   async function iniciar() {
-    if (!token) { estado('#un-invalida'); limpiarPendiente(); return; }
+    estado('#un-cargando');
+    if (!token) { limpiarPendiente(); estado('#un-invalida'); return; }
     var d;
     try { d = await api('/org/invitacion/' + encodeURIComponent(token)); }
-    catch (_) { estado('#un-invalida'); limpiarPendiente(); return; }
-    if (!d.valida) { estado('#un-invalida'); limpiarPendiente(); return; }
+    catch (e) { falla(e); return; }
+    if (!d.valida) {
+      limpiarPendiente();
+      if (d.razon === 'vencida') $('#un-invalida-t').textContent = 'Esta invitación venció';
+      estado('#un-invalida');
+      return;
+    }
+    todos('[data-empresa]', function (n) { n.textContent = d.empresa || 'la inmobiliaria'; });
+    todos('[data-email]', function (n) { n.textContent = d.email || ''; });
 
-    $('#un-empresa').textContent = d.empresa || 'Una inmobiliaria';
-    $('#un-email').textContent = d.email || '';
-    $('#un-datos-si').hidden = !d.traer_datos;
-    $('#un-datos-no').hidden = !!d.traer_datos;
+    if (d.cuenta === 'existente') { limpiarPendiente(); estado('#un-existente'); return; }
+    if (!sesion()) { window.location.replace(aLogin); return; }
 
-    var conSesion = !!sesion();
-    $('#un-con-sesion').hidden = !conSesion;
-    $('#un-sin-sesion').hidden = conSesion;
-    estado('#un-valida');
+    var actual = correoDeSesion();
+    if (d.cuenta !== 'pendiente' || actual !== String(d.email || '').trim().toLowerCase()) {
+      $('#un-otra-actual').textContent = actual ? ' (' + actual + ')' : '';
+      estado('#un-otra');
+      return;
+    }
+    // Acaba de crear su cuenta con esta invitación: entra al equipo.
+    try {
+      await api('/org/aceptar-invitacion', { method: 'POST', body: { token: token } });
+    } catch (e) {
+      if (e.status === 401) { cerrarSesion(); window.location.replace(aLogin); return; }
+      falla(e);
+      return;
+    }
+    limpiarPendiente();
+    estado('#un-lista');
+    setTimeout(function () { window.location.href = 'index.html'; }, 1400);
   }
 
   document.addEventListener('DOMContentLoaded', function () {
-    $('#un-btn-unirme').addEventListener('click', unirme);
-    // El token viaja en la URL además de localStorage: así login.html sabe
-    // de la invitación aunque el navegador bloquee el almacenamiento.
-    var aLogin = 'login.html?inv=' + encodeURIComponent(token);
-    $('#un-btn-otra').addEventListener('click', function () {
-      guardarPendiente();
-      try {
-        localStorage.removeItem('sb_token'); localStorage.removeItem('sb_refresh');
-        localStorage.removeItem('sb_user'); localStorage.removeItem('sesion_activa');
-        sessionStorage.removeItem('sb_token'); sessionStorage.removeItem('sb_user');
-      } catch (_) {}
+    $('#un-btn-reintentar').addEventListener('click', iniciar);
+    $('#un-btn-cerrar').addEventListener('click', function () {
+      cerrarSesion();
       window.location.href = aLogin;
     });
-    $('#un-btn-login').addEventListener('click', function () {
-      guardarPendiente();
-      window.location.href = aLogin;
+    todos('[data-seguir]', function (n) {
+      n.addEventListener('click', function () {
+        limpiarPendiente();
+        window.location.href = sesion() ? 'index.html' : 'login.html';
+      });
     });
     iniciar();
   });

@@ -31,6 +31,7 @@ import httpx
 from fastapi import APIRouter, Request, Response, BackgroundTasks, HTTPException
 from pydantic import BaseModel
 
+from core.alcance_datos import fijar_usuario
 from core.auth import require_user_id
 from core.config import settings
 from core.database import delete_rows, get_rows, patch_rows, post_rows
@@ -193,6 +194,7 @@ from routers.whatsapp_data import sb_delete, sb_get, sb_patch, sb_post
 
 
 from routers.whatsapp_access import _ids_visibles, _require_user
+from routers.whatsapp_access import _ids_chats
 
 
 
@@ -256,7 +258,7 @@ async def wa2_numero_verificar(numero_id: str, request: Request):
 @router.get("/numeros")
 async def wa2_numeros_list(request: Request):
     user_id = await _require_user(request)
-    ids = await _ids_visibles(user_id)
+    ids = await _ids_chats(user_id)
     rows = await sb_get("wa2_numeros", {
         "user_id": _in_filter(ids), "select": "*", "order": "created_at.asc"})
     for r in rows:
@@ -355,9 +357,22 @@ async def _entrenamiento_de(user_id: str, numero_id: str) -> dict:
 # 3) EL CEREBRO — Anthropic, con JSON estructurado + acciones
 # =============================================================================
 from routers.whatsapp_brain import _recepcion2_responde_core
+from routers.whatsapp_ia_propia import llave_de as _ia_llave_de, marcar_falla as _ia_marcar_falla
+from routers.whatsapp_herramientas_eb import herramientas_de as _herramientas_de
 
 
-async def recepcion2_responde(history: list, contexto: str, agente: dict, entren: dict) -> dict:
+async def _ia_propia_falla(cfg: dict, status: int, err: str) -> None:
+    await _ia_marcar_falla(cfg, status, err, sb_patch=sb_patch, enviar_push=enviar_push, log=log)
+
+
+async def recepcion2_responde(history: list, contexto: str, agente: dict, entren: dict,
+                              user_id: str | None = None) -> dict:
+    # Si el dueño del número conectó su propia cuenta de Claude o ChatGPT, se usa esa.
+    try:
+        llave = await _ia_llave_de(user_id, sb_get=sb_get)
+    except Exception as e:
+        log.warning("No se pudo leer la IA propia de %s: %s", user_id, e)
+        llave = None
     return await _recepcion2_responde_core(
         history,
         contexto,
@@ -376,6 +391,10 @@ async def recepcion2_responde(history: list, contexto: str, agente: dict, entren
         ANTHROPIC_API_KEY=ANTHROPIC_API_KEY,
         WA2_MODEL=WA2_MODEL,
         log=log,
+        llave=llave,
+        on_llave_falla=_ia_propia_falla,
+        # Herramientas: inventario, agenda y (si está conectado) EasyBroker en vivo.
+        ejecutar_herramienta=await _herramientas_de(user_id, entren, sb_get=sb_get, log=log),
     )
 
 
@@ -549,7 +568,7 @@ from routers.whatsapp_template_api import (wa2_plantillas_list_core, wa2_plantil
 @router.get("/plantillas")
 async def wa2_plantillas_list(request: Request, numero_id: str):
     return await wa2_plantillas_list_core(
-        request, numero_id, _require_user=_require_user, _ids_visibles=_ids_visibles,
+        request, numero_id, _require_user=_require_user, _ids_visibles=_ids_chats,
         sb_get=sb_get, _in_filter=_in_filter, HTTPException=HTTPException,
         httpx=httpx, GRAPH_API=GRAPH_API, log=log,
     )
@@ -571,7 +590,7 @@ async def wa2_plantilla_crear(req: PlantillaCrearReq, request: Request):
 @router.post("/mensajes/plantilla")
 async def wa2_enviar_plantilla(req: PlantillaEnviarReq, request: Request):
     return await wa2_enviar_plantilla_core(
-        req, request, _require_user=_require_user, _ids_visibles=_ids_visibles,
+        req, request, _require_user=_require_user, _ids_visibles=_ids_para(req.conversacion_id),
         sb_get=sb_get, _in_filter=_in_filter, HTTPException=HTTPException,
         httpx=httpx, GRAPH_API=GRAPH_API, log=log, _guardar_mensaje=_guardar_mensaje,
     )
@@ -754,7 +773,7 @@ async def _persistir_entrantes(payload: dict):
         datetime=datetime, timezone=timezone, _descargar_media=_descargar_media,
         _transcribir_audio=_transcribir_audio, _describir_imagen=_describir_imagen,
         re=re, _guardar_archivo=_guardar_archivo, _OPT_OUT_PALABRAS=_OPT_OUT_PALABRAS,
-        _revisar_token=_revisar_token, enviar_push=enviar_push,
+        _revisar_token=_revisar_token, enviar_push=enviar_push, sb_post=sb_post,
     )
 
 
@@ -762,13 +781,29 @@ async def _persistir_entrantes(payload: dict):
 from routers.whatsapp_background import _procesar_en_segundo_plano_core
 
 async def _procesar_en_segundo_plano(item: dict):
+    fijar_usuario((item.get("numero") or {}).get("user_id"))
     return await _procesar_en_segundo_plano_core(
         item, sb_get=sb_get, enviar_push=enviar_push,
         _flujo_estado_de=_flujo_estado_de, _flujo_continuar=_flujo_continuar,
         log=log, _correr_automatizaciones=_correr_automatizaciones,
         WA2_DEBOUNCE=WA2_DEBOUNCE, asyncio=asyncio, _lock_conv=_lock_conv,
         _broq_asesor=_broq_asesor, _responder_conversacion=_responder_conversacion,
+        _alta_colegas=_alta_colegas_capturar,
     )
+
+
+# Alta automática desde WhatsApp (solo cuentas con wa2_cuenta_flags.auto_alta_colegas).
+from routers.whatsapp_alta_colegas import abrir_tanda_por_ia as _abrir_tanda_core, capturar_mensaje as _capturar_core
+from routers import whatsapp_alta_colegas_api as _alta_api
+router.include_router(_alta_api.router)
+
+
+async def _alta_colegas_capturar(item: dict) -> bool:
+    return await _capturar_core(item, _alta_api.deps())
+
+
+async def _abrir_tanda_alta(item: dict) -> None:
+    await _abrir_tanda_core(item, _alta_api.deps())
 
 
 
@@ -805,6 +840,52 @@ async def _asesor_ejecutar_tool(user_id: str, name: str, args: dict, zona: str |
 
 
 
+# ── Contratos dictados por WhatsApp y respuesta hablada ──────────────────
+# El asesor le dicta a Cecilia un contrato (texto o nota de voz, p. ej. manejando);
+# ella pregunta lo que falta y le manda el PDF listo para imprimir. Si le habló
+# con nota de voz, también le contesta con nota de voz.
+from routers.whatsapp_advisor_contrato import CONTRATO_TOOLS, ejecutar_tool_contrato
+from routers.whatsapp_voz_respuesta import responder_con_voz
+from routers.whatsapp_inbox_adjuntos import Envio as _Envio, mandar_a_meta as _mandar_a_meta
+
+
+async def _asesor_enviar_pdf(numero: dict, wa_id: str, pdf: bytes, archivo: str, pie: str):
+    envio = _Envio("document", pdf, "application/pdf", archivo, "pdf")
+    return await _mandar_a_meta(numero, wa_id, httpx=httpx, GRAPH_API=GRAPH_API, envio=envio,
+                                texto=pie, revisar_token=_revisar_token)
+
+
+async def _asesor_enviar_audio(numero: dict, wa_id: str, ogg: bytes) -> str | None:
+    envio = _Envio("audio", ogg, "audio/ogg", "nota-de-voz.ogg", "ogg", voz=True)
+    wamid, _err = await _mandar_a_meta(numero, wa_id, httpx=httpx, GRAPH_API=GRAPH_API, envio=envio,
+                                       revisar_token=_revisar_token)
+    return wamid
+
+
+async def _asesor_contrato_tool(name: str, args: dict, *, item: dict, numero: dict, user_id: str,
+                                zona: str | None) -> str:
+    from core.paises import pais_de_usuario
+    from core.subscriptions import has_paid_feature_access
+    return await ejecutar_tool_contrato(
+        name, args, user_id=user_id, conversacion_id=item["conversacion_id"], numero=numero,
+        wa_id=item["wa_id"], contacto_id=item["contacto_id"], hoy=_hora_local(zona).date(),
+        sb_get=sb_get, sb_patch=sb_patch, enviar_pdf=_asesor_enviar_pdf,
+        guardar_mensaje=_guardar_mensaje, guardar_archivo=_guardar_archivo,
+        pais_de_usuario=pais_de_usuario, tiene_acceso=has_paid_feature_access,
+    )
+
+
+async def _asesor_responder_voz(numero: dict, item: dict, user_id: str, texto: str) -> None:
+    wamid, ogg = await responder_con_voz(numero, item["wa_id"], texto, enviar_audio=_asesor_enviar_audio)
+    if wamid:
+        # Solo la etiqueta: el mismo texto ya quedó guardado como mensaje y
+        # repetirlo ensuciaría el historial que lee la IA.
+        media_url, media_path = await _guardar_archivo(user_id, item["conversacion_id"], ogg,
+                                                       "audio/ogg", "nota-de-voz.ogg")
+        await _guardar_mensaje(user_id, item["contacto_id"], item["conversacion_id"], wamid,
+                               "out", "ia", "[nota de voz]", media_url, media_path)
+
+
 from routers.whatsapp_advisor_brain import _broq_asesor_core
 
 async def _broq_asesor(item: dict, numero: dict, user_id: str):
@@ -815,6 +896,8 @@ async def _broq_asesor(item: dict, numero: dict, user_id: str):
         ANTHROPIC_BASE=ANTHROPIC_BASE, ANTHROPIC_API_KEY=ANTHROPIC_API_KEY, WA2_MODEL=WA2_MODEL,
         ASESOR_TOOLS=ASESOR_TOOLS, log=log, _asesor_ejecutar_tool=_asesor_ejecutar_tool,
         _wa_send_text=_wa_send_text, _guardar_mensaje=_guardar_mensaje,
+        _contrato_tool=_asesor_contrato_tool, CONTRATO_TOOLS=CONTRATO_TOOLS,
+        _responder_voz=_asesor_responder_voz,
     )
 
 
@@ -836,7 +919,7 @@ async def _responder_conversacion(item: dict, numero: dict, user_id: str):
         _resolver_inmueble_id=_resolver_inmueble_id, sb_post=sb_post,
         _fecha_hora_utc_iso=_fecha_hora_utc_iso, _construir_ics=_construir_ics,
         _wa_send_document=_wa_send_document, _alta_inmueble=_alta_inmueble, log=log, _money=_money,
-        _guardar_nota_sistema=_guardar_nota_sistema,
+        _guardar_nota_sistema=_guardar_nota_sistema, _abrir_tanda_alta=_abrir_tanda_alta,
     )
 
 
@@ -848,11 +931,45 @@ from routers.whatsapp_inbox_read import (
     wa2_conversaciones_list_core, wa2_mensajes_list_core,
 )
 
+from routers.whatsapp_asignacion import (
+    asignar_core as _asignar_core, avisar_asignado as _avisar_asignado, equipo_core as _equipo_core,
+    ids_con_asignado as _ids_con_asignado,
+)
+
+
+def _ids_para(conversacion_id: str):
+    """Visibility for one chat: also the chats assigned to the caller."""
+    async def _ids(user_id: str) -> list[str]:
+        return await _ids_con_asignado(user_id, conversacion_id, _ids_visibles=_ids_chats, sb_get=sb_get)
+    return _ids
+
+
+class AsignarReq(BaseModel):
+    asignado_a: str | None = None
+
+
+@router.post("/conversaciones/{conversacion_id}/asignar")
+async def wa2_asignar(conversacion_id: str, req: AsignarReq, request: Request):
+    """Assign the chat to a team member (or unassign it with null)."""
+    return await _asignar_core(
+        conversacion_id, req.asignado_a, request, _require_user=_require_user, _ids_visibles=_ids_visibles,
+        sb_get=sb_get, sb_patch=sb_patch, _in_filter=_in_filter, HTTPException=HTTPException,
+        get_org_context=get_org_context, enviar_push=enviar_push, _guardar_nota_sistema=_guardar_nota_sistema,
+    )
+
+
+@router.get("/equipo")
+async def wa2_equipo(request: Request, numero_id: str | None = None):
+    return await _equipo_core(request, numero_id, _require_user=_require_user, _ids_visibles=_ids_visibles,
+                              sb_get=sb_get, _in_filter=_in_filter, get_org_context=get_org_context)
+
+
+
 @router.get("/conversaciones")
 async def wa2_conversaciones_list(request: Request, numero_id: str | None = None):
     return await wa2_conversaciones_list_core(
         request, numero_id,
-        _require_user=_require_user, _ids_visibles=_ids_visibles,
+        _require_user=_require_user, _ids_visibles=_ids_chats,
         _in_filter=_in_filter, sb_get=sb_get, log=log,
     )
 
@@ -863,7 +980,7 @@ async def wa2_mensajes_list(request: Request, conversacion_id: str,
                             limit: int = 30, before: str | None = None, after: str | None = None):
     return await wa2_mensajes_list_core(
         request, conversacion_id, limit, before, after,
-        _require_user=_require_user, _ids_visibles=_ids_visibles,
+        _require_user=_require_user, _ids_visibles=_ids_para(conversacion_id),
         _in_filter=_in_filter, sb_get=sb_get,
     )
 
@@ -874,7 +991,7 @@ from routers.whatsapp_inbox_read import wa2_mensajes_estados_core
 async def wa2_mensajes_estados(request: Request, conversacion_id: str, ids: str = ""):
     return await wa2_mensajes_estados_core(
         request, conversacion_id, ids,
-        _require_user=_require_user, _ids_visibles=_ids_visibles,
+        _require_user=_require_user, _ids_visibles=_ids_para(conversacion_id),
         _in_filter=_in_filter, sb_get=sb_get,
     )
 
@@ -890,12 +1007,70 @@ from routers.whatsapp_inbox_write import wa2_enviar_manual_core, wa2_lectura_cor
 async def wa2_enviar_manual(req: EnviarManualReq, request: Request):
     return await wa2_enviar_manual_core(
         req, request,
-        _require_user=_require_user, _ids_visibles=_ids_visibles, sb_get=sb_get,
+        _require_user=_require_user, _ids_visibles=_ids_para(req.conversacion_id), sb_get=sb_get,
         _in_filter=_in_filter, HTTPException=HTTPException, WA_MAX_TEXTO=WA_MAX_TEXTO,
         _wa_send_text_detallado=_wa_send_text_detallado, _guardar_mensaje=_guardar_mensaje,
         _pausar_por_respuesta_manual=_pausar_por_respuesta_manual,
     )
 
+
+
+from fastapi import File, Form, UploadFile
+from pydantic import BaseModel
+from routers.whatsapp_inbox_adjuntos import wa2_enviar_adjunto_core, wa2_enviar_botones_core
+
+
+class BotonesReq(BaseModel):
+    conversacion_id: str
+    texto: str
+    botones: list[str] = []
+    enlace_titulo: str | None = None
+    enlace_url: str | None = None
+
+
+@router.post("/mensajes/adjunto")
+async def wa2_enviar_adjunto(request: Request, conversacion_id: str = Form(...),
+                             archivo: UploadFile = File(...), texto: str = Form(""),
+                             voz: bool = Form(False)):
+    """Photo, video, audio, voice note or document while the 24h window is open."""
+    contenido = await archivo.read(100 * 1024 * 1024 + 1)
+    return await wa2_enviar_adjunto_core(
+        conversacion_id, contenido, archivo.filename, archivo.content_type, texto, voz, request,
+        _require_user=_require_user, _ids_visibles=_ids_para(conversacion_id), sb_get=sb_get, _in_filter=_in_filter,
+        HTTPException=HTTPException, httpx=httpx, GRAPH_API=GRAPH_API, _guardar_mensaje=_guardar_mensaje,
+        _guardar_archivo=_guardar_archivo, _pausar_por_respuesta_manual=_pausar_por_respuesta_manual,
+        revisar_token=_revisar_token,
+    )
+
+
+@router.post("/medios")
+async def wa2_subir_medio(request: Request, archivo: UploadFile = File(...)):
+    """Photo, video, audio or document for templates and flows (advisor's library)."""
+    from core.storage import upload_object
+    from routers.whatsapp_inbox_adjuntos import EnvioRechazado
+    from routers.whatsapp_media_storage import WA_MEDIA_BUCKET
+    from routers.whatsapp_plantillas_media import subir_medio_core
+    from routers.whatsapp_template_api import _firmar
+    user_id = await _require_user(request)
+    contenido = await archivo.read(100 * 1024 * 1024 + 1)
+    try:
+        medio = await subir_medio_core(contenido, archivo.filename, archivo.content_type, user_id,
+                                       upload_object=upload_object, bucket=WA_MEDIA_BUCKET)
+    except EnvioRechazado as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.mensaje)
+    medio["url"] = await _firmar(medio["ruta"])   # para la vista previa
+    return medio
+
+
+@router.post("/mensajes/botones")
+async def wa2_enviar_botones(req: BotonesReq, request: Request):
+    """Message with up to 3 reply buttons, or one button that opens a link."""
+    return await wa2_enviar_botones_core(
+        req, request, _require_user=_require_user, _ids_visibles=_ids_para(req.conversacion_id), sb_get=sb_get,
+        _in_filter=_in_filter, HTTPException=HTTPException, httpx=httpx, GRAPH_API=GRAPH_API,
+        _guardar_mensaje=_guardar_mensaje, _pausar_por_respuesta_manual=_pausar_por_respuesta_manual,
+        revisar_token=_revisar_token,
+    )
 
 
 from routers.whatsapp_read_state_schema import LecturaReq
@@ -906,7 +1081,7 @@ from routers.whatsapp_read_state_schema import LecturaReq
 async def wa2_lectura(conversacion_id: str, req: LecturaReq, request: Request):
     return await wa2_lectura_core(
         conversacion_id, req, request,
-        _require_user=_require_user, _ids_visibles=_ids_visibles, sb_get=sb_get,
+        _require_user=_require_user, _ids_visibles=_ids_para(conversacion_id), sb_get=sb_get,
         _in_filter=_in_filter, HTTPException=HTTPException, sb_patch=sb_patch,
         _wa_marcar_leido=_wa_marcar_leido,
     )
@@ -923,7 +1098,7 @@ from routers.whatsapp_conversation_write import wa2_conversacion_patch_core
 async def wa2_conversacion_patch(conversacion_id: str, req: ConvPatchReq, request: Request):
     return await wa2_conversacion_patch_core(
         conversacion_id, req, request,
-        _require_user=_require_user, _ids_visibles=_ids_visibles, sb_get=sb_get,
+        _require_user=_require_user, _ids_visibles=_ids_para(conversacion_id), sb_get=sb_get,
         _in_filter=_in_filter, HTTPException=HTTPException, sb_patch=sb_patch,
     )
 
@@ -978,7 +1153,7 @@ async def wa2_contacto_patch(contacto_id: str, request: Request):
     return await wa2_contacto_patch_core(
         contacto_id, request,
         _require_user=_require_user, _ids_visibles=_ids_visibles, _in_filter=_in_filter,
-        _now=_now, sb_patch=sb_patch,
+        _now=_now, sb_get=sb_get, sb_patch=sb_patch,
     )
 
 
@@ -1310,3 +1485,83 @@ async def wa2_estadisticas(request: Request, zona: str | None = None):
         timezone=timezone, _agrega_ventana=_agrega_ventana,
         _VENTANAS_ESTAD=_VENTANAS_ESTAD, _now=_now,
     )
+
+
+
+# =============================================================================
+# SEGUIMIENTO AUTOMÁTICO — la IA le vuelve a escribir al cliente que dejó de
+# contestar (solo dentro de las 24 h gratis; se enciende por número).
+# =============================================================================
+from routers.whatsapp_seguimiento import (
+    SeguimientoReq, revisar_seguimientos as _revisar_seguimientos,
+    seguimiento_get_core as _seguimiento_get_core, seguimiento_put_core as _seguimiento_put_core,
+)
+
+
+@router.get("/seguimiento")
+async def wa2_seguimiento_get(request: Request, numero_id: str | None = None):
+    return await _seguimiento_get_core(request, numero_id or None, _require_user=_require_user, sb_get=sb_get,
+                                       _ids_visibles=_ids_visibles, _in_filter=_in_filter)
+
+
+@router.put("/seguimiento")
+async def wa2_seguimiento_put(req: SeguimientoReq, request: Request):
+    req.numero_id = req.numero_id or None
+    return await _seguimiento_put_core(req, request, _require_user=_require_user, sb_get=sb_get,
+                                       sb_patch=sb_patch, sb_post=sb_post, _ids_visibles=_ids_visibles,
+                                       _in_filter=_in_filter, _now=_now, TRAINING_DEFAULTS=TRAINING_DEFAULTS)
+
+
+async def _seguimientos_ciclo() -> None:
+    while True:
+        try:
+            n = await _revisar_seguimientos(
+                sb_get=sb_get, sb_patch=sb_patch, _in_filter=_in_filter, _entrenamiento_de=_entrenamiento_de,
+                _ia_decide=_ia_decide, _en_horario=_en_horario, _hora_local=_hora_local,
+                recepcion2_responde=recepcion2_responde, _perfil_agente=_perfil_agente,
+                _wa_send_text=_wa_send_text, _guardar_mensaje=_guardar_mensaje,
+                _flujo_estado_de=_flujo_estado_de, _lock_conv=_lock_conv, log=log,
+                HISTORY_LIMIT=HISTORY_LIMIT)
+            if n:
+                log.info("Seguimientos automáticos enviados: %s", n)
+        except Exception as e:
+            log.error("Falló la revisión de seguimientos: %s", e)
+        await asyncio.sleep(600)
+
+
+@router.on_event("startup")
+async def _iniciar_seguimientos() -> None:
+    # Manda mensajes reales: igual que los recordatorios, solo en UNA instancia.
+    if settings.reminders_enabled:
+        asyncio.create_task(_seguimientos_ciclo())
+        _alta_api.configurar(wa_send_text=_wa_send_text, guardar_mensaje=_guardar_mensaje,
+                             guardar_nota=_guardar_nota_sistema, enviar_push=enviar_push,
+                             get_org_context=get_org_context)
+        asyncio.create_task(_alta_api.ciclo())
+
+
+
+# =============================================================================
+# IA PROPIA — el usuario conecta su cuenta de Claude o ChatGPT y la IA de sus
+# WhatsApp se cobra a esa cuenta. La llave nunca regresa completa al navegador.
+# =============================================================================
+from routers.whatsapp_ia_propia import (
+    IaPropiaReq, ia_propia_delete_core as _ia_propia_delete_core, ia_propia_get_core as _ia_propia_get_core,
+    ia_propia_put_core as _ia_propia_put_core,
+)
+
+
+@router.get("/ia-propia")
+async def wa2_ia_propia_get(request: Request):
+    return await _ia_propia_get_core(request, _require_user=_require_user, sb_get=sb_get)
+
+
+@router.put("/ia-propia")
+async def wa2_ia_propia_put(req: IaPropiaReq, request: Request):
+    return await _ia_propia_put_core(req, request, _require_user=_require_user, sb_get=sb_get, sb_patch=sb_patch,
+                                     sb_post=sb_post, httpx=httpx, WA2_MODEL=WA2_MODEL)
+
+
+@router.delete("/ia-propia")
+async def wa2_ia_propia_delete(request: Request):
+    return await _ia_propia_delete_core(request, _require_user=_require_user, sb_delete=sb_delete)

@@ -155,7 +155,7 @@ class AccesoTests(unittest.TestCase):
                 return asyncio.run(acceso.puede_usar_api(agente))
 
         self.assertTrue(correr([[{"activo": True}], [{"org_id": "org-navarro"}]]))
-        self.assertFalse(correr([[{"activo": True}], []]), "sin membresía activa")
+        self.assertFalse(correr([[{"activo": True}], [], []]), "sin membresía activa")
         self.assertFalse(correr([[{"activo": False}]]), "cuenta desactivada")
         self.assertFalse(correr([[{"activo": True}], [{"org_id": "otra"}], []]))
 

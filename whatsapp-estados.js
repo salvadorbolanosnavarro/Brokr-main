@@ -68,4 +68,31 @@
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', engancharRefresco);
   else engancharRefresco();
+
+  // Fotos, videos, notas de voz, archivos y botones en la bandeja: en su
+  // propio archivo (whatsapp.html está en su techo de tamaño).
+  var adj = document.createElement('script');
+  adj.src = 'whatsapp-adjuntos.js?v=1';
+  adj.defer = true;
+  document.head.appendChild(adj);
+  // Plantillas y flujos con foto, video, documento y botones.
+  var pla = document.createElement('script');
+  pla.src = 'whatsapp-plantillas.js?v=1';
+  pla.defer = true;
+  document.head.appendChild(pla);
+  // Asignar cada chat a alguien del equipo.
+  var asg = document.createElement('script');
+  asg.src = 'whatsapp-asignacion.js?v=2';
+  asg.defer = true;
+  document.head.appendChild(asg);
+  // Seguimiento automático (interruptor en Recepción IA).
+  var seg = document.createElement('script');
+  seg.src = 'whatsapp-seguimiento.js?v=2';
+  seg.defer = true;
+  document.head.appendChild(seg);
+  // Conectar la cuenta propia de Claude o ChatGPT (Recepción IA).
+  var iap = document.createElement('script');
+  iap.src = 'whatsapp-ia-propia.js?v=1';
+  iap.defer = true;
+  document.head.appendChild(iap);
 })();

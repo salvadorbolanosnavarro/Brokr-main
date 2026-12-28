@@ -28,12 +28,12 @@
     var cs = (typeof TAREA_CATS !== 'undefined' && TAREA_CATS[t.id]) || [];
     return cs.length ? colorCat(cs[0]) : 'var(--mute-2)';
   }
-  function hora(t) { var d = new Date(t.fecha_entrega); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+  function hora(t) { if (t.sin_hora) return ''; var d = new Date(t.fecha_entrega); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
   function lista() { return (typeof tareasFiltradas === 'function' ? tareasFiltradas() : tareas).filter(function (t) { return t.fecha_entrega; }); }
   function porDia(ts) {
     var m = {};
     ts.forEach(function (t) { var k = clave(new Date(t.fecha_entrega)); (m[k] = m[k] || []).push(t); });
-    Object.keys(m).forEach(function (k) { m[k].sort(function (a, b) { return new Date(a.fecha_entrega) - new Date(b.fecha_entrega); }); });
+    Object.keys(m).forEach(function (k) { m[k].sort(function (a, b) { return !!b.sin_hora - !!a.sin_hora || new Date(a.fecha_entrega) - new Date(b.fecha_entrega); }); });
     return m;
   }
   function chip(t, conHora) {
@@ -41,7 +41,7 @@
     var vencida = !t.completada && new Date(t.fecha_entrega) < hoy;
     var quien = (typeof tkEsEmpresa !== 'undefined' && tkEsEmpresa && t.asignado_a && typeof tkNombreAgente === 'function') ? ' · ' + tkNombreAgente(t.asignado_a) : '';
     return '<div class="tkc-ev' + (t.completada ? ' is-done' : '') + (vencida ? ' is-late' : '') + '" data-id="' + esc(String(t.id)) + '" style="--c:' + colorTarea(t) + '" title="' + esc(t.titulo + quien) + '">' +
-      (conHora ? '<span class="tkc-ev__h">' + hora(t) + '</span>' : '') + '<span class="tkc-ev__t">' + esc(t.titulo) + '</span></div>';
+      (conHora && !t.sin_hora ? '<span class="tkc-ev__h">' + hora(t) + '</span>' : '') + '<span class="tkc-ev__t">' + esc(t.titulo) + '</span></div>';
   }
 
   function montar() {
@@ -129,9 +129,11 @@
     } else {
       var k2 = clave(ancla), evs2 = m[k2] || [];
       titulo = DIAS[(ancla.getDay() + 6) % 7] + ' ' + ancla.getDate() + ' de ' + MESES[ancla.getMonth()] + ' ' + ancla.getFullYear();
-      html = '<div class="tkc-diaview">';
+      var todoElDia = evs2.filter(function (t) { return t.sin_hora; });
+      html = '<div class="tkc-diaview">' + (todoElDia.length ? '<div class="tkc-hora" data-dia="' + k2 + '"><span class="tkc-hora__l">Sin hora</span><div class="tkc-hora__evs">' +
+        todoElDia.map(function (t) { return chip(t, true); }).join('') + '</div></div>' : '');
       for (var h = 6; h <= 22; h++) {
-        var deHora = evs2.filter(function (t) { var x = new Date(t.fecha_entrega).getHours(); return x === h || (h === 6 && x < 6) || (h === 22 && x > 22); });
+        var deHora = evs2.filter(function (t) { if (t.sin_hora) return false; var x = new Date(t.fecha_entrega).getHours(); return x === h || (h === 6 && x < 6) || (h === 22 && x > 22); });
         html += '<div class="tkc-hora" data-dia="' + k2 + '" data-hora="' + h + '"><span class="tkc-hora__l">' + ('0' + h).slice(-2) + ':00</span><div class="tkc-hora__evs">' +
           deHora.map(function (t) { return chip(t, true); }).join('') + '</div></div>';
       }
@@ -193,17 +195,18 @@
 
   async function mover_(id, dia, horaNueva) {
     var t = tareas.find(function (x) { return String(x.id) === String(id); }); if (!t) return;
-    var antes = t.fecha_entrega, d = new Date(antes), p = dia.split('-');
+    var antes = t.fecha_entrega, antesSin = !!t.sin_hora, d = new Date(antes), p = dia.split('-');
     var n = new Date(+p[0], +p[1] - 1, +p[2], horaNueva != null ? +horaNueva : d.getHours(), horaNueva != null ? 0 : d.getMinutes());
-    if (n.getTime() === d.getTime()) return;
-    t.fecha_entrega = n.toISOString();
+    var sin = antesSin && horaNueva == null;   // soltarla en una hora le pone hora
+    if (n.getTime() === d.getTime() && sin === antesSin) return;
+    t.fecha_entrega = n.toISOString(); t.sin_hora = sin;
     pintar();
     try {
-      await sbFetch('tareas?id=eq.' + encodeURIComponent(id), 'PATCH', { fecha_entrega: t.fecha_entrega });
+      await sbFetch('tareas?id=eq.' + encodeURIComponent(id), 'PATCH', { fecha_entrega: t.fecha_entrega, sin_hora: sin });
       if (typeof showToast === 'function') showToast('Fecha cambiada al ' + n.getDate() + ' de ' + MESES[n.getMonth()]);
       if (typeof window.renderTareas === 'function') window.renderTareas();
     } catch (e) {
-      t.fecha_entrega = antes; pintar();
+      t.fecha_entrega = antes; t.sin_hora = antesSin; pintar();
       if (typeof showToast === 'function') showToast('No se pudo cambiar la fecha: ' + (e.message || e));
     }
   }

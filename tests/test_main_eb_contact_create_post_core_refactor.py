@@ -15,8 +15,7 @@ class MainEbContactCreatePostCoreRefactorTests(unittest.TestCase):
 
     def test_new_contact_post_uses_core_with_exact_legacy_statuses(self):
         block = self.block
-        self.assertIn('await post_rows(\n                        "contactos",', block)
-        self.assertIn('nuevo,', block)
+        self.assertIn('await _escribir(post_rows, "contactos", fila=nuevo,', block)
         self.assertIn('prefer="return=minimal"', block)
         self.assertIn('timeout=20', block)
         self.assertIn('accepted_statuses=(200, 201)', block)
@@ -25,10 +24,13 @@ class MainEbContactCreatePostCoreRefactorTests(unittest.TestCase):
 
     def test_counter_and_dedup_cache_contract_are_preserved(self):
         block = self.block
-        self.assertIn('importados += 1', block)
-        self.assertIn('if m["telefono"]:\n                        existing_by_tel[clave_telefono(m["telefono"])] = nuevo', block)
-        self.assertIn('if m["email"]:\n                        existing_by_email[m["email"]] = nuevo', block)
-        self.assertIn('except httpx.HTTPStatusError:\n                    errores += 1', block)
+        # El contador y la caché de duplicados (por eb_id, teléfono y correo)
+        # viven ahora en IndiceContactos / guardar_contactos.
+        self.assertIn('conteo["importados"] += 1', block)
+        self.assertIn('indice.agregar(nuevo)', block)
+        self.assertIn('self.por_tel.setdefault(clave_telefono(c["telefono"]), c)', block)
+        self.assertIn('self.por_mail.setdefault(c["email"].strip().lower(), c)', block)
+        self.assertIn('except httpx.HTTPStatusError:\n                conteo["errores"] += 1', block)
 
 
 if __name__ == "__main__":

@@ -34,7 +34,9 @@ class CoreDatabasePublicReadTests(unittest.TestCase):
     def test_service_and_public_reads_share_one_request_implementation(self):
         service_src = function_source(self.source, "get_rows")
         public_src = function_source(self.source, "get_public_rows")
-        shared_src = function_source(self.source, "_get_rows")
+        shared_src = function_source(self.source, "_get_page")
+        paged_src = function_source(self.source, "_get_rows")
+        self.assertIn("await _get_page(", paged_src)
 
         self.assertIn("return await _get_rows(", service_src)
         self.assertIn("headers=service_headers()", service_src)
