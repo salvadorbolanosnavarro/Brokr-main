@@ -6,7 +6,10 @@ concreto, una cuenta puede usar la API si TODO esto se cumple:
 1. CECIL_API_ACTIVA está encendida (interruptor general; apagada por defecto).
 2. La cuenta está activa en Cecil (`usuarios.activo` no es falso).
 3. La cuenta está en CECIL_UI_USER_IDS (las mismas cuentas del piloto de
-   Cecil) o es miembro ACTIVO de una empresa cuyo dueño está en esa lista.
+   Cecil), o es miembro ACTIVO de una empresa cuyo dueño está en esa lista,
+   o es miembro ACTIVO de una empresa de CECIL_API_ORG_IDS (28/dic/2026:
+   Grupo Navarro y sus agentes). Esa lista abre solo la API y el MCP; no
+   cambia quién ve la interfaz de Cecil.
 
 Ser elegible no da permisos de datos: lo que cada cuenta ve y cambia lo siguen
 decidiendo sus permisos en Cecil (RLS y endpoints). Esto solo abre la puerta.
@@ -27,6 +30,10 @@ def cuentas_base() -> set[str]:
     return {item.strip() for item in (settings.cecil_ui_user_ids or "").split(",") if item.strip()}
 
 
+def empresas_extra() -> set[str]:
+    return {item.strip() for item in (settings.cecil_api_org_ids or "").split(",") if item.strip()}
+
+
 def api_encendida() -> bool:
     return bool(settings.cecil_api_activa)
 
@@ -38,13 +45,18 @@ async def _calcular(user_id: str) -> bool:
     base = cuentas_base()
     if user_id in base:
         return True
-    if not base:
+    extra = empresas_extra()
+    if not base and not extra:
         return False
     membresias = await get_rows("organizacion_miembros", {
         "user_id": f"eq.{user_id}", "activo": "eq.true", "select": "org_id", "limit": "20",
     })
     org_ids = [m["org_id"] for m in membresias if m.get("org_id")]
     if not org_ids:
+        return False
+    if extra.intersection(org_ids):
+        return True
+    if not base:
         return False
     lista_orgs = ",".join(org_ids)
     lista_duenos = ",".join(sorted(base))
