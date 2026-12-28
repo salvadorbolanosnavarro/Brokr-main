@@ -41,6 +41,9 @@ window.bkLista = function (cfg) {
   // cfg: tabla, orden, que (nombre visible), llave (sufijo de la copia), primera (filas de la 1.ª petición)
   var PAGINA = 1000, A_LA_VEZ = 5, PRIMERA = cfg.primera || 1000, BASE = 'bk-listas', PREFIJO = 'brokr_contactos_cache:';
   var estado = 'cargando', cola = Promise.resolve(), timer = null, alDia = false, listo;
+  // Lo último que se conoce de la lista: de ahí parte la actualización corta.
+  var copia = null, RECIENTE = 12 * 3600e3, MARGEN = 10 * 60e3, avisarLeida;
+  var leida = new Promise(function (ok) { avisarLeida = ok; });
   var primeraVez = new Promise(function (ok) { listo = function () { alDia = true; ok(); }; });
   function cuenta() {
     try { return JSON.parse(localStorage.getItem('sb_user') || sessionStorage.getItem('sb_user') || '{}').id || null; }
@@ -60,6 +63,12 @@ window.bkLista = function (cfg) {
     });
   }
   async function leer() {
+    var filas = await leerCopia();
+    if (filas.length) copia = filas;
+    setTimeout(avisarLeida, 0);  // después de que la página reciba las filas
+    return filas;
+  }
+  async function leerCopia() {
     // La página pinta con funciones de sus otros archivos (defer): esperarlos.
     if (document.readyState === 'loading') await new Promise(function (ok) { document.addEventListener('DOMContentLoaded', ok, { once: true }); });
     try {
@@ -82,6 +91,7 @@ window.bkLista = function (cfg) {
     } catch (_) { return []; }
   }
   function guardar(filas) {
+    copia = filas;
     if (estado !== 'listo') return;
     clearTimeout(timer);
     timer = setTimeout(async function () {
@@ -92,8 +102,49 @@ window.bkLista = function (cfg) {
       } catch (_) {}
     }, 600);
   }
-  async function pagina(desde, cuantas) {
-    var ruta = 'rest/v1/' + cfg.tabla + '?select=*&order=' + cfg.orden + '&limit=' + (cuantas || PAGINA) + '&offset=' + desde, r;
+  function sello() { return 'brokr_contactos_cache_t:' + cuenta() + cfg.llave; }
+  function selloVale() {
+    try { return Date.now() - Number(localStorage.getItem(sello()) || 0) < RECIENTE; } catch (_) { return false; }
+  }
+  function ponerSello() { try { localStorage.setItem(sello(), String(Date.now())); } catch (_) {} }
+  // Con copia de hoy sólo se piden los registros que cambiaron (cambiado_en lo
+  // pone la base en cada cambio) y se confirma el total. Regresa null cuando no
+  // alcanza con eso: entonces se baja la lista completa.
+  // Límite: perder unos registros y ganar los mismos sin que ninguno cambie (otro
+  // permiso) cuadra el total; eso se corrige con la descarga completa cada 12 horas.
+  async function soloCambios() {
+    if (!copia || !copia.length || !selloVale()) return null;
+    var base = copia, max = 0;
+    base.forEach(function (c) { var t = Date.parse(c.cambiado_en || ''); if (t > max) max = t; });
+    if (!max) return null;  // la base aún no marca los cambios
+    var desde = encodeURIComponent(new Date(max - MARGEN).toISOString());
+    var dos = await Promise.all([pagina(0, PAGINA, '&cambiado_en=gte.' + desde), pagina(0, 1, '', 'id')]);
+    var nuevos = dos[0], total = dos[1].total;
+    if (nuevos.total > nuevos.filas.length || (!total && dos[1].filas.length)) return null;
+    var porId = new Map(base.map(function (c) { return [String(c.id), c]; })), cambio = false;
+    nuevos.filas.forEach(function (c) {
+      var id = String(c.id), antes = porId.get(id);
+      if (!antes || antes.cambiado_en !== c.cambiado_en) cambio = true;
+      porId.set(id, c);
+    });
+    if (porId.size !== total) {  // se borró algo, o cambió lo que esta cuenta puede ver
+      var quedan = new Set(), n = Math.ceil(total / PAGINA), k = 0;
+      await Promise.all(Array.from({ length: Math.min(A_LA_VEZ, n) }, async function () {
+        while (k < n) (await pagina(k++ * PAGINA, PAGINA, '', 'id', 'id.asc')).filas.forEach(function (c) { quedan.add(String(c.id)); });
+      }));
+      if (quedan.size !== total) return null;
+      porId.forEach(function (_, id) { if (!quedan.has(id)) porId.delete(id); });
+      if (porId.size !== total) return null;
+      cambio = true;
+    }
+    if (!cambio) return { filas: base, cambio: false };
+    var col = cfg.orden.split('.')[0], t = function (c) { return Date.parse(c[col] || '') || 0; };
+    var filas = Array.from(porId.values()).map(function (c) { return [t(c), c]; });
+    filas.sort(function (a, b) { return b[0] - a[0] || (String(a[1].id) < String(b[1].id) ? -1 : 1); });
+    return { filas: filas.map(function (f) { return f[1]; }), cambio: true };
+  }
+  async function pagina(desde, cuantas, filtro, columnas, orden) {
+    var ruta = 'rest/v1/' + cfg.tabla + '?select=' + (columnas || '*') + '&order=' + (orden || cfg.orden) + '&limit=' + (cuantas || PAGINA) + '&offset=' + desde + (filtro || ''), r;
     for (var i = 0; i < 2; i++) {
       try { r = await window.brokrSb.fetch(ruta, desde ? {} : { headers: { Prefer: 'count=exact' } }); } catch (e) { if (i) throw e; continue; }
       if (r.ok) break;
@@ -132,12 +183,14 @@ window.bkLista = function (cfg) {
   }
   return {
     leer: leer,
+    leida: leida,  // la página ya tiene (o no hubo) copia de la visita anterior
     guardar: guardar,
     // Una descarga a la vez, para que una vieja no pise a una más reciente.
     traer: function (alPrimera) {
-      var turno = cola.then(function () { return bajar(alPrimera); }).then(function (filas) {
-        estado = 'listo'; listo(); guardar(filas); return filas;
-      }, function (e) { listo(); if (estado === 'cargando') estado = 'error'; throw e; });
+      var turno = cola.then(function () { return soloCambios().catch(function () { return null; }); }).then(function (corta) {
+        if (corta) { estado = 'listo'; listo(); if (corta.cambio) guardar(corta.filas); return corta.filas; }
+        return bajar(alPrimera).then(function (filas) { estado = 'listo'; listo(); guardar(filas); ponerSello(); return filas; });
+      }).then(null, function (e) { listo(); if (estado === 'cargando') estado = 'error'; throw e; });
       cola = turno.catch(function () {});
       return turno;
     },

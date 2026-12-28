@@ -1,0 +1,32 @@
+"""Rapidez y buscador de Cecil: copia local corta, buscador y lo que se borra al salir."""
+import shutil
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'scripts'))
+import cecil_experiencia  # noqa: E402
+
+
+class ExperienciaCecilTests(unittest.TestCase):
+    @unittest.skipUnless(shutil.which('node'), 'sin node')
+    def test_copia_local_y_buscador(self):
+        r = subprocess.run(['node', str(ROOT / 'tests/check_experiencia.cjs')], capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_lo_recordado_se_borra_al_salir(self):
+        origen = (ROOT / 'scripts/cecil_experiencia.py').read_text(encoding='utf-8')
+        self.assertIn("k.startsWith('bk_arranque') || k.startsWith('bk_busca')", origen)
+        self.assertIn("LLAVE = 'bk_busca:' + cfg.uid", (ROOT / 'buscador-global.js').read_text(encoding='utf-8'))
+        self.assertIn("ARRANQUE = 'bk_arranque:'", cecil_experiencia.MEMORIA)
+
+    def test_si_el_diseno_cambia_no_se_publica_a_medias(self):
+        with self.assertRaises(ValueError):
+            cecil_experiencia.apply('app-shell.js', 'otra cosa')
+        self.assertEqual(cecil_experiencia.apply('isr.html', 'igual'), 'igual')
+
+
+if __name__ == '__main__':
+    unittest.main()

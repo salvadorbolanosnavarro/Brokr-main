@@ -1,0 +1,181 @@
+"""Cecil speed and search (owner, 2026-12-28), over the pinned design snapshot.
+
+build_cecil_canary.py calls `apply` on every file after the production modules.
+Every replacement must match exactly once: if the design changes, the build stops.
+
+* Boot: the shell drew nothing until five requests in a row had answered, on
+  every page. Now it draws with what the last page learned about the account
+  (profile, plan, company) and confirms it right after, in the background.
+  Forgotten on logout, after 12 hours and whenever account data is saved.
+* Property and contact sheets open in place (ficha-directa.js).
+* Search bar on every page (buscador-global.js), replacing the old ⌘K palette.
+* Links load on hover, and pages cross-fade instead of flashing white.
+"""
+import re
+
+FICHAS = ('propiedades.html', 'contactos.html', 'clientes.html')
+
+
+def _once(text, old, new, what):
+    if text.count(old) != 1:
+        raise ValueError('Cecil design changed: cannot install ' + what)
+    return text.replace(old, new, 1)
+
+
+MEMORIA = """  /* Lo que la página anterior ya averiguó de la cuenta (perfil, plan, empresa):
+     se dibuja con eso y se confirma en segundo plano (revalidarArranque). Los
+     permisos de verdad los pone el servidor en cada consulta. */
+  const ARRANQUE = 'bk_arranque:';
+  function olvidarArranque() {
+    try { Object.keys(localStorage).filter(k => k.startsWith(ARRANQUE)).forEach(k => localStorage.removeItem(k)); } catch (_) {}
+  }
+  function sesionVigente(tok) {
+    try { return JSON.parse(atob(tok.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).exp * 1000 > Date.now() + 60000; } catch (_) { return false; }
+  }
+  function leerArranque(uid) {
+    if (/[?&](suscripcion|sub)=ok/.test(location.search)) return null;
+    try {
+      const m = JSON.parse(localStorage.getItem(ARRANQUE + uid) || 'null');
+      return m && Date.now() - m.t < 12 * 3600e3 && m.perfil && m.pais && m.pais.pais ? m : null;
+    } catch (_) { return null; }
+  }
+  const pedirPerfil = uid => sbFetch(`usuarios?id=eq.${uid}&select=nombre,telefono,rol,modulos_desactivados,acceso_completo_hasta`).catch(() => []);
+  const pedirPais = uid => sbFetch(`usuarios?id=eq.${uid}&select=pais`).catch(() => []);
+  const pedirOrg = () => fetch(API_BASE + '/org', { headers: getToken() ? { Authorization: 'Bearer ' + getToken() } : {} }).then(r => r.ok ? r.json() : null).catch(() => null);
+  const pedirConfig = () => fetch(API_BASE + '/config/public').then(r => r.ok ? r.json() : null).catch(() => null);
+  let _arranque = null, _perfilCrudo = null;
+  function guardarArranque(uid, sub, org, cfg) {
+    // Sólo con todo confirmado: un tropiezo de red no se queda guardado.
+    if (!_perfilCrudo || !_perfilCrudo.perfil || !_perfilCrudo.pais || !org || !cfg || getToken() === null) return;
+    try { localStorage.setItem(ARRANQUE + uid, JSON.stringify({ t: Date.now(), perfil: _perfilCrudo.perfil, pais: _perfilCrudo.pais, sub, org, cfg })); } catch (_) {}
+  }
+  async function revalidarArranque(profile) {
+    const uid = profile.user.id;
+    const [p, pais, sub, org, cfg] = await Promise.all([pedirPerfil(uid), pedirPais(uid), checkSubscriptionActive(profile), pedirOrg(), pedirConfig()]);
+    if (sub === null || !p[0]) return;
+    _perfilCrudo = { perfil: p[0], pais: pais[0] };
+    const eraActiva = window.__BK_SUB_ACTIVE;
+    window.__BK_SUB_ACTIVE = sub === true;
+    if (eraActiva && !window.__BK_SUB_ACTIVE) bkInstallFreemiumGate();
+    if (org) { profile.org = org; profile.esEmpresa = !!(org.tiene_org && org.es_empresa); }
+    guardarArranque(uid, sub, org, cfg);
+    if (activeKey !== 'home' && (p[0].modulos_desactivados || []).includes(activeKey)) {
+      alert('Un administrador desactivó este módulo para tu cuenta.');
+      location.href = 'index.html';
+    }
+  }
+
+"""
+
+PERFIL_VIEJO = """    let profile = [];
+    try {
+      profile = await sbFetch(`usuarios?id=eq.${user.id}&select=nombre,telefono,rol,modulos_desactivados,acceso_completo_hasta`);
+    } catch (e) {}
+    await paisesListo;
+"""
+PERFIL_NUEVO = """    if (!sesionVigente(tok)) tok = await tryRefreshToken() || tok;
+    _arranque = sesionVigente(tok) ? leerArranque(user.id) : null;
+    let profile, paisFila;
+    if (_arranque) { profile = [{ ..._arranque.perfil }]; paisFila = _arranque.pais; }
+    else {
+      const [p, c] = await Promise.all([pedirPerfil(user.id), pedirPais(user.id)]);
+      profile = p; paisFila = c[0]; _perfilCrudo = { perfil: p[0] && { ...p[0] }, pais: paisFila };
+    }
+    await paisesListo;
+"""
+
+ESPERA_VIEJA = """    const _tok = getToken();
+    const [subActive, _org, _cfg] = await Promise.all([
+      checkSubscriptionActive(profile),
+      fetch(API_BASE + '/org', { headers: _tok ? { Authorization: 'Bearer ' + _tok } : {} })
+        .then(r => r.ok ? r.json() : null).catch(() => null),
+      fetch(API_BASE + '/config/public').then(r => r.ok ? r.json() : null).catch(() => null),
+    ]);
+    if (subActive === null) return; // sesión expirada — ya se redirigió
+"""
+ESPERA_NUEVA = """    const [subActive, _org, _cfg] = _arranque ? [_arranque.sub, _arranque.org, _arranque.cfg]
+      : await Promise.all([checkSubscriptionActive(profile), pedirOrg(), pedirConfig()]);
+    if (subActive === null) return; // sesión expirada — ya se redirigió
+    if (!_arranque) guardarArranque(profile.user.id, subActive, _org, _cfg);
+"""
+
+FETCH_VIEJO = """      return ORIG_FETCH(input, init);
+    };
+"""
+FETCH_NUEVO = """      // Se guardó algo de la cuenta (nombre, país, plan, empresa): lo recordado ya no vale.
+      const metodo = String((init && init.method) || (input && input.method) || 'GET').toUpperCase();
+      if (metodo !== 'GET' && metodo !== 'HEAD' && /\\/rest\\/v1\\/usuarios|\\/org(\\/|$|\\?)|\\/organizacion|\\/subscription|\\/suscrip|\\/perfil|\\/cuenta/.test(String((input && input.url) || input))) {
+        olvidarArranque();
+        return ORIG_FETCH(input, init).finally(olvidarArranque);
+      }
+      return ORIG_FETCH(input, init);
+    };
+"""
+
+BUSCADOR = """    // ── Buscador de toda la app (buscador-global.js): barra abajo a la izquierda, ⌘K o "/" ──
+    if (!document.getElementById('bkb-js')) {
+      const b = document.createElement('script');
+      b.id = 'bkb-js'; b.src = 'buscador-global.js';
+      b.onload = () => window.bkBuscador({ uid: profile.user.id, icono: svg,
+        modulos: MODS.filter(visible).map(m => ({ key: m.key, href: m.href, label: m.label, icon: m.icon })) });
+      document.head.appendChild(b);
+    }
+
+    """
+
+# Prefetch only: prerendering would run the page (WhatsApp polling, notices).
+PRECARGA = """
+    // ── La siguiente pantalla se va bajando al pasar el cursor o tocar su liga ──
+    if (!IS_IOS_NATIVE) {
+      if (HTMLScriptElement.supports && HTMLScriptElement.supports('speculationrules')) {
+        const s = document.createElement('script'); s.type = 'speculationrules';
+        s.textContent = JSON.stringify({ prefetch: [{ where: { and: [{ href_matches: '/*.html*' }, { not: { selector_matches: '[download],[target=_blank]' } }] }, eagerness: 'moderate' }] });
+        document.head.appendChild(s);
+      } else {
+        const ya = new Set([location.pathname]);
+        const bajar = e => {
+          const a = e.target.closest && e.target.closest('a[href]');
+          if (!a || a.origin !== location.origin || !/\\.html$/.test(a.pathname) || ya.has(a.pathname)) return;
+          ya.add(a.pathname); fetch(a.pathname, { priority: 'low' }).catch(() => {});
+        };
+        document.addEventListener('pointerover', bajar, { passive: true });
+        document.addEventListener('touchstart', bajar, { passive: true });
+      }
+    }
+    if (_arranque) revalidarArranque(profile).catch(() => {});
+"""
+
+
+def shell(text):
+    text = _once(text, "  function doLogout() {\n", MEMORIA + "  function doLogout() {\n", 'the boot memory')
+    text = _once(text, ".filter(k => k.startsWith('brokr_contactos_cache') || k.startsWith('brokr_clientes_cache'))",
+                 ".filter(k => k.startsWith('brokr_contactos_cache') || k.startsWith('brokr_clientes_cache') || k.startsWith('bk_arranque') || k.startsWith('bk_busca'))", 'the logout cleaning')
+    text = _once(text, PERFIL_VIEJO, PERFIL_NUEVO, 'the remembered profile')
+    text = _once(text, "(await sbFetch(`usuarios?id=eq.${user.id}&select=pais`).catch(() => []))[0]", 'paisFila', 'the remembered country')
+    text = _once(text, ESPERA_VIEJA, ESPERA_NUEVA, 'the remembered plan')
+    text = _once(text, FETCH_VIEJO, FETCH_NUEVO, 'forgetting the boot memory')
+    text, n = re.subn(r"    // ── Paleta de comandos \(⌘K\).*?(?=    // ── Diagnóstico de cascada CSS)", lambda _m: BUSCADOR.rstrip(' '), text, flags=re.S)
+    if n != 1: raise ValueError('Cecil design changed: cannot install the search bar')
+    text, n = re.subn(r"\n\.bk-cmdk-bg \{.*?\n\.bk-cmdk__empty \{[^\n]*\n", '\n', text, flags=re.S)
+    if n != 1: raise ValueError('Cecil design changed: cannot retire the old palette styles')
+    listo = "    window.dispatchEvent(new CustomEvent('brokr-shell-ready', { detail: { profile, activeKey } }));\n"
+    return _once(text, listo, listo + PRECARGA, 'loading the next page ahead')
+
+
+DIRECTO = "<script>if(/[?&](id|propiedad|contacto)=[^&]/.test(location.search))document.documentElement.classList.add('bk-directo')</script>\n"
+
+
+def apply(name, text):
+    if name == 'app-shell.js':
+        return shell(text)
+    if name in FICHAS:
+        text = _once(text, '</head>', DIRECTO + '</head>', 'the direct sheet')
+        text = _once(text, '</body>', '<script src="ficha-directa.js" defer></script>\n</body>', 'the direct sheet')
+        text = _once(text, 'if (openId && ', 'if (openId && !(window.bkFichaDirecta && bkFichaDirecta.atendida(openId)) && ', 'the direct sheet')
+    if name == 'propiedades.html':
+        text, n = re.subn(r"// Cada inmueble se abre en su propia pestaña.*?\nfunction abrirPropiedadEnPestana", lambda _m: '// La ficha se abre aquí mismo (ficha-directa.js reemplaza esta función).\nfunction abrirPropiedadEnPestana', text, flags=re.S)
+        if n != 1: raise ValueError('Cecil design changed: cannot open the property in place')
+    if name == 'tareas.html':
+        text = _once(text, "  const id = new URLSearchParams(location.search).get('id');\n",
+                     "  const id = new URLSearchParams(location.search).get('id');\n  if (new URLSearchParams(location.search).get('nuevo')) { history.replaceState(null, '', 'tareas.html'); tknAbrir(); }\n", 'the new task link')
+    return text
