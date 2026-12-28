@@ -344,6 +344,22 @@ class MigracionPersistente(unittest.TestCase):
         p = next(p for p in self.db.tabla("propiedades") if p["eb_public_id"] == "EB-NP0")
         self.assertEqual((p["tipo"], p["operacion"], p["precio"], p["operaciones"]), ("casa", "renta", 9000, ops))
 
+    def test_solo_nombres_no_toca_nada_mas(self):
+        self.assertEqual(self.correr(), "terminada")
+        conts = [c for c in self.db.tabla("contactos") if c.get("eb_id")][:3]
+        reales = [c["nombre"] for c in conts]
+        conts[0].update(nombre="524430000000", etiquetas=["WhatsApp 2.0"], name_source=None)
+        conts[1].update(nombre="APODO", etiquetas=["WhatsApp 2.0"], name_source="manual")
+        conts[2].update(nombre="Corregido", etiquetas=["WhatsApp 2.0"], name_source=None)
+        total = len(self.db.tabla("contactos"))
+        next(p for p in self.db.tabla("eb_migracion_pasos") if p["paso"] == "contactos").update(
+            estado="pendiente", cursor={"solo_nombres": ""})
+        self.db.tabla("eb_migracion")[0].update(estado="en_curso", lease_hasta=None)
+        antes = self.eb.llamadas
+        self.assertEqual(self.correr(eb=self.eb), "terminada")
+        self.assertEqual([c["nombre"] for c in conts], [reales[0], "APODO", "Corregido"])
+        self.assertEqual((len(self.db.tabla("contactos")), self.eb.llamadas - antes), (total, 1))
+
     def test_corte_a_media_migracion_se_reanuda_sin_duplicar(self):
         # El proceso muere después de varias páginas de tareas (redeploy).
         original = J.paso_tareas

@@ -89,7 +89,8 @@ class Parche(unittest.TestCase):
         self.assertEqual(queda("MAITE LUNA", "Maite"), "MAITE LUNA")                      # más completo en Cecil
         self.assertEqual(queda("MARIA LUNA", "5524000000"), "MARIA LUNA")
         self.assertEqual(queda("ALE", "Alejandra Vega", name_source="manual"), "ALE")
-        self.assertEqual(queda("ALE", "Alejandra Vega", eb_id="9"), "ALE")               # corregido después de migrar
+        self.assertEqual(queda("ALE", "Alejandra Vega", eb_id="9"), "Alejandra Vega")    # migrado con el de WhatsApp
+        self.assertEqual(queda("Ale V", "Alejandra Vega", eb_id="9"), "Ale V")           # corregido después de migrar
         self.assertEqual(queda("ALE", "Alejandra Vega", etiquetas=[]), "ALE")
 
     def test_el_dueno_de_la_operacion_se_liga_al_inmueble(self):

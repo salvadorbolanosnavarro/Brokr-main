@@ -514,7 +514,7 @@ let _pdIntTurno = 0;
 let _buscPdIntContacto;
 function _asegurarBuscadorPdInt() {
   if (_buscPdIntContacto) return;
-  _buscPdIntContacto = bkBuscadorContactos('pd-int-contacto-buscar', 'pd-int-contacto', 'pd-int-contacto-sug', 'No tienes más contactos para ligar');
+  _buscPdIntContacto = bkBuscadorContactos('pd-int-contacto-buscar', 'pd-int-contacto', 'pd-int-contacto-sug', 'Sin coincidencias');
   document.addEventListener('click', (ev) => {
     if (_buscPdIntContacto.manejarClick(ev.target)) return;
     _buscPdIntContacto.cerrarSiClickAfuera(ev.target);

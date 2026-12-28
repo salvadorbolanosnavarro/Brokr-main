@@ -203,14 +203,14 @@ def nombre_real(nombre: Any) -> bool:
 
 def conviene_nombre_eb(existente: dict, nombre_eb: str) -> bool:
     """El nombre que el equipo escribió en EasyBroker manda sobre el que dejó
-    WhatsApp. Se respeta el de Cecil si alguien lo corrigió, si el contacto ya
-    estaba migrado, o si es el mismo nombre más completo."""
+    WhatsApp (siempre en MAYÚSCULAS). Se respeta el de Cecil si alguien lo
+    corrigió o si es el mismo nombre más completo."""
     actual = existente.get("nombre")
     if not nombre_real(nombre_eb) or existente.get("name_source") == "manual" or actual == nombre_eb:
         return False
     if not nombre_real(actual):
         return True
-    if existente.get("eb_id") or "WhatsApp 2.0" not in (existente.get("etiquetas") or []):
+    if "WhatsApp 2.0" not in (existente.get("etiquetas") or []) or (existente.get("eb_id") and actual != actual.upper()):
         return False
     return not set(_clave(nombre_eb).split()) <= set(_clave(actual).split())
 

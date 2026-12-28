@@ -236,9 +236,36 @@ async def paso_propiedades(ctx: Contexto, cursor: dict) -> tuple[dict, Optional[
 
 # ── Paso: contactos ─────────────────────────────────────────────────────────
 
+async def _solo_nombres(ctx: Contexto, desde: str) -> tuple[dict, Optional[dict]]:
+    """Relee en EasyBroker sólo a los contactos que conservan el nombre de
+    WhatsApp y corrige nada más el nombre (cursor {"solo_nombres": ""})."""
+    from core.eb_contactos import conviene_nombre_eb, mapear_contacto
+    filtro = {"org_id": f"eq.{ctx.org_id}", "eb_id": "not.is.null", "select": "id,eb_id,nombre,name_source,etiquetas",
+              "order": "id.asc", "limit": "1000"}
+    if desde:
+        filtro["id"] = f"gt.{desde}"
+    leidos = await ctx.db.get("contactos", filtro, timeout=60)
+    filas = [c for c in leidos if "WhatsApp 2.0" in (c.get("etiquetas") or []) and c.get("name_source") != "manual"
+             and (c.get("nombre") or "") == (c.get("nombre") or "").upper()][:50]
+    detalles, malos = await _detalles(ctx, [f"/contacts/{c['eb_id']}" for c in filas])
+    nombres, antes = {str(d.get("id")): mapear_contacto(d)["nombre"] for d in detalles}, []
+    for c in filas:
+        nuevo = nombres.get(str(c["eb_id"])) or ""
+        if conviene_nombre_eb(c, nuevo):
+            await ctx.db.patch("contactos", {"id": f"eq.{c['id']}", "org_id": f"eq.{ctx.org_id}"},
+                               {"nombre": nuevo, "updated_at": ahora_iso()}, timeout=20)
+            antes.append({"id": c["id"], "antes": c.get("nombre")})
+    conteo = {"nombres_corregidos": len(antes), "nombres_anteriores": antes, "nombres_sin_leer": malos}
+    if len(filas) == 50:
+        return conteo, {"solo_nombres": filas[-1]["id"]}
+    return conteo, {"solo_nombres": leidos[-1]["id"]} if len(leidos) == 1000 else None
+
+
 async def paso_contactos(ctx: Contexto, cursor: dict) -> tuple[dict, Optional[dict]]:
     from routers.easybroker_contact_import import guardar_contactos, leer_indice_contactos
 
+    if "solo_nombres" in cursor:
+        return await _solo_nombres(ctx, cursor["solo_nombres"])
     pagina = int(cursor.get("page", 1))
     ctx.progreso(f"contactos, página {pagina}")
     data = _revisar_respuesta(await ctx.eb_get("/contacts", {"page": pagina, "limit": 50}), f"contactos p{pagina}")

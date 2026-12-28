@@ -167,3 +167,7 @@
   .filtro-fecha-rango { width: 100%; }
   .filtro-fecha-rango input { flex: 1; min-width: 0; }
 }
+
+/* En el celular el buscador se encogía y tapaba el selector de relación. */
+.bk-forma > .prop-buscador { min-width: 160px; }
+@media (max-width: 640px) { .bk-forma > .prop-buscador { flex-basis: 100%; } }
