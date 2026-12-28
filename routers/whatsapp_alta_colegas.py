@@ -35,6 +35,7 @@ import re
 import unicodedata
 from typing import Any, Awaitable, Callable
 
+from core.alcance_datos import fijar_usuario
 from routers.whatsapp_colegas_lenguaje import (
     MENSAJE_CONFIRMACION, RESPUESTA_NO_PUBLICAMOS, bloquear_y_avisar, mensaje_seguro, pregunta_si_publicamos,
 )
@@ -941,6 +942,7 @@ async def procesar_tandas_listas(deps: Deps) -> int:
                                      {"estado": "procesando", "updated_at": _iso(deps.now())})
         if not tomada:
             continue
+        fijar_usuario(tanda["user_id"])
         if not await alta_activa(tanda["user_id"], deps.sb_get):
             await deps.sb_patch("wa2_alta_tandas", {"id": f"eq.{tanda['id']}"}, {"estado": "descartada"})
             continue
@@ -970,6 +972,7 @@ async def revisar_pendientes(deps: Deps) -> dict:
     cuentas: dict[str, dict] = {}
     for b in abiertos:
         uid = b["user_id"]
+        fijar_usuario(uid)
         if uid not in cuentas:
             cuentas[uid] = await config_cuenta(uid, deps.sb_get)
         cfg = cuentas[uid]

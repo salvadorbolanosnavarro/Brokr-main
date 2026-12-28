@@ -31,6 +31,7 @@ import httpx
 from fastapi import APIRouter, Request, Response, BackgroundTasks, HTTPException
 from pydantic import BaseModel
 
+from core.alcance_datos import fijar_usuario
 from core.auth import require_user_id
 from core.config import settings
 from core.database import delete_rows, get_rows, patch_rows, post_rows
@@ -780,6 +781,7 @@ async def _persistir_entrantes(payload: dict):
 from routers.whatsapp_background import _procesar_en_segundo_plano_core
 
 async def _procesar_en_segundo_plano(item: dict):
+    fijar_usuario((item.get("numero") or {}).get("user_id"))
     return await _procesar_en_segundo_plano_core(
         item, sb_get=sb_get, enviar_push=enviar_push,
         _flujo_estado_de=_flujo_estado_de, _flujo_continuar=_flujo_continuar,

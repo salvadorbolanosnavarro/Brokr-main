@@ -115,7 +115,7 @@ def cecil_landing_video(text):
 # them there changes Broquer and Cecil at once.
 MODULOS_PRODUCCION = ('whatsapp-estados.js', 'whatsapp-adjuntos.js', 'whatsapp-plantillas.js',
     'whatsapp-asignacion.js', 'whatsapp-seguimiento.js', 'whatsapp-ia-propia.js', 'colegas-pendientes.js',
-    'lista-por-partes.js', 'propiedades-comision.js')
+    'lista-por-partes.js', 'propiedades-comision.js', 'invitacion-registro.js', 'aviso-datos-empresa.js')
 
 # Modules the design snapshot carries untouched from the production base: the
 # current production file replaces them. If a new snapshot edits one, the build stops.
@@ -594,6 +594,15 @@ def build(output):
         'routers/whatsapp_conversation_settings.py','routers/whatsapp_conversation_write.py','tests/test_buzon.py',
         'tests/test_agenda_estadisticas_calificacion.py','scripts/e2e/e2e_buzon.py','scripts/e2e/e2e_cierres.py',
         'scripts/e2e/e2e_tareas_calendario.py'})
+    # Company invitations only for new accounts and one member's one-time choice
+    # about their old data (owner, 2026-12-28). Pages reach Cecil through cecil_design.py.
+    allowed_changes.update({'aviso-datos-empresa.js','invitacion-registro.js','unirse.html','login.html','soporte.html','legal.html',
+        'core/alcance_datos.py','core/auth.py','routers/organizaciones.py','routers/bolsa.py','routers/admin_delete.py',
+        'routers/whatsapp_alta_colegas.py','routers/whatsapp_identidad.py','routers/whatsapp_prospect_brain.py',
+        'routers/whatsapp_seguimiento.py','routers/whatsapp_webhook_ingest.py','scripts/architecture_debt.py',
+        'sql-manual/20261228-invitaciones-solo-cuentas-nuevas.sql','sql-manual/20261228-invitaciones-solo-cuentas-nuevas-REVERSA.sql',
+        'tests/sql/empresas_base.sql','tests/test_alcance_datos.py','tests/test_invitaciones_y_eleccion_sql.py',
+        'tests/test_organizaciones_invitaciones.py','scripts/e2e/e2e_invitaciones.py'})
     changed=set(git('diff','--name-only',BASE_REF,'HEAD').decode().splitlines())
     # Backend-only API, MCP and Zapier app of Cecil (cecil_api/, zapier/cecil/,
     # their tests, SQL and the api.cecilapp.co Worker): never part of the artifact.
@@ -664,7 +673,7 @@ def build(output):
                                 "        (ac.etiqueta || 'Tu ficha está lista') + ': <a href=\"' + url")):
                             if text.count(old_js)!=1:raise ValueError('Cecil app-shell.js changed: review the assistant voice/PDF patch')
                             text=text.replace(old_js,new_js,1)
-                        text=text.replace(marker,marker+"\n    const rollout=document.createElement('script');rollout.src='/ui/cecil-rollout.js';rollout.onload=()=>window.bkCecilRollout?.({api:API_BASE,getToken,userId:profile.user.id});document.head.appendChild(rollout);",1)
+                        text=text.replace(marker,marker+"\n    const rollout=document.createElement('script');rollout.src='/ui/cecil-rollout.js';rollout.onload=()=>window.bkCecilRollout?.({api:API_BASE,getToken,userId:profile.user.id});document.head.appendChild(rollout);\n    const avisoDatos=document.createElement('script');avisoDatos.src='aviso-datos-empresa.js';avisoDatos.onload=()=>bkAvisoDatosEmpresa({api:API_BASE,getToken,userId:profile.user.id});document.head.appendChild(avisoDatos);",1)
                     text=with_production_modules(str(relative), text)
                     if relative==Path('legal.html'):
                         text=cecil_legal(text, brand)
