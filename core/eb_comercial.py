@@ -1,4 +1,4 @@
-"""Comisión, colaboración, dirección y fecha de alta que vienen de EasyBroker.
+"""Comisión, colaboración, dirección, fecha de alta y detalles de EasyBroker.
 
 Nombres confirmados contra respuestas reales de GET /v1/properties/{id}; todos
 llegan con la API key, sin pasar por el conector:
@@ -11,6 +11,14 @@ llegan con la API key, sin pasar por el conector:
   exclusive                 true / null (null = no indicado)
   location.street / exterior_number / interior_number / postal_code
   created_at                fecha original de alta
+  collaboration_notes       texto libre
+  maintenance_amount / maintenance_currency   número / "MXN"
+  expenses                  texto libre: "4230.93", "7%", "Por definir"
+  rental_maintenance_included    true / false / null
+  floors                    pisos de la construcción
+  uncovered_space           m² no cubiertos
+  conservation_state        new / excellent / good / null
+  age                       año, "new_construction" o "under_construction"
 
 Regla al reimportar y al rellenar: lo que ya tiene valor en Cecil manda.
 """
@@ -21,16 +29,18 @@ from typing import Any, Optional
 
 import httpx
 
-from core.catalogo_inmuebles import COLUMNAS_COMERCIALES, normaliza
+from core.catalogo_inmuebles import COLUMNAS_COMERCIALES, COLUMNAS_PARIDAD, normaliza
 
 COMISION = {
     "venta": ("comision_venta_pct", "comision_venta_monto", "comision_venta_moneda"),
     "renta": ("comision_renta_meses", "comision_renta_monto", "comision_renta_moneda"),
 }
 _DIRECCION = ("calle", "num_exterior", "num_interior", "colonia", "ciudad", "estado", "cp")
+_DETALLES = ("condiciones_compartir", "mantenimiento", "mantenimiento_incluido", "pisos_edificio",
+             "m2_superficie_no_cubierta", "condicion")
 # Lo que nunca se pisa al reimportar y lo único que toca el relleno.
 COLUMNAS_PROTEGIDAS = (*COMISION["venta"], *COMISION["renta"], "comision_compartida",
-                       "comision_compartida_pct", "exclusiva", *_DIRECCION, "fecha_alta")
+                       "comision_compartida_pct", "exclusiva", *_DIRECCION, "fecha_alta", *_DETALLES)
 _COORDENADAS = ("lat", "lng")
 
 
@@ -45,7 +55,7 @@ def _numero(v: Any) -> Optional[float]:
 def _vacio(col: str, v: Any) -> bool:
     if v is None or (isinstance(v, str) and not v.strip()):
         return True
-    return col == "exclusiva" and v == "no_indicado"
+    return col in ("exclusiva", "mantenimiento_incluido") and v == "no_indicado"
 
 
 def comisiones_eb(operaciones) -> dict:
@@ -97,9 +107,35 @@ def colaboracion_eb(prop_full: dict) -> dict:
     }
 
 
+_CONSERVACION = {"new": "nuevo", "excellent": "excelente", "good": "bueno", "regular": "regular", "fair": "regular"}
+_EDAD = {"under_construction": "en_construccion", "new_construction": "nuevo"}
+
+
+def detalles_eb(prop_full: dict) -> dict:
+    """Mantenimiento, pisos, condición, superficie no cubierta y notas de
+    colaboración. Lo que EasyBroker no indica se queda vacío."""
+    # Cecil guarda el mantenimiento en pesos; otra moneda no se convierte.
+    pesos = str(prop_full.get("maintenance_currency") or "MXN").upper() == "MXN"
+    mantenimiento = _numero(prop_full.get("maintenance_amount")) if pesos else None
+    incluido = prop_full.get("rental_maintenance_included")
+    pisos = _numero(prop_full.get("floors"))
+    edad = prop_full.get("age")
+    notas = prop_full.get("collaboration_notes")
+    return {
+        "condiciones_compartir": (notas.strip()[:1000] or None) if isinstance(notas, str) else None,
+        "mantenimiento": mantenimiento or _numero(prop_full.get("expenses")) or None,
+        "mantenimiento_incluido": {True: "si", False: "no"}[incluido] if isinstance(incluido, bool) else "no_indicado",
+        "pisos_edificio": int(pisos) if pisos else None,
+        "m2_superficie_no_cubierta": _numero(prop_full.get("uncovered_space")) or None,
+        # En obra manda sobre el estado de conservación; "a estrenar" sólo si no hay otro dato.
+        "condicion": ("en_construccion" if edad == "under_construction"
+                      else _CONSERVACION.get(prop_full.get("conservation_state")) or _EDAD.get(edad)),
+    }
+
+
 # «módulo 70», «lote 4», «calle 5»: el número es parte del nombre, no el exterior.
 _NO_ES_NUMERO = re.compile(
-    r"(?:^|[\s,.])(?:m[oó]dulo|mod|lote|lt|manzana|mza?|km|kil[oó]metro|edificio|edif|torre|etapa|secci[oó]n|"
+    r"(?:^|[\s,.\-])(?:m[oó]dulo|mod|lote|lt|manzana|mza?|km|kil[oó]metro|edificio|edif|torre|etapa|secci[oó]n|coto|interior|int|"
     r"condominio|calle|avenida|av|privada|priv|cerrada|circuito|andador)\.?$", re.IGNORECASE)
 
 
@@ -119,7 +155,7 @@ def direccion_eb(prop_full: dict, separar) -> tuple:
         return calle, ext, inte
     base, ext, inte = separar(calle)
     if ext and _NO_ES_NUMERO.search(base or ""):
-        return calle, None, None
+        return (f"{base} {ext}" if inte else calle), None, inte
     return base or calle, ext, inte
 
 
@@ -138,7 +174,7 @@ def respetar_cecil(inm: dict, prev: dict) -> None:
         inm["comision_compartida"] = prev["comision_compartida"]
         if not mismo:
             inm["comision_compartida_pct"] = None
-    for c in ("comision_compartida_pct", "exclusiva", "fecha_alta"):
+    for c in ("comision_compartida_pct", "exclusiva", "fecha_alta", *_DETALLES):
         if not _vacio(c, prev.get(c)):
             inm[c] = prev[c]
 
@@ -182,5 +218,5 @@ async def leer_previos(get_rows, params: dict, columnas, **kw) -> tuple[list[dic
     except httpx.HTTPStatusError as e:
         if e.response.status_code != 400:
             raise
-    viejas = [c for c in todas if c not in COLUMNAS_COMERCIALES]
+    viejas = [c for c in todas if c not in COLUMNAS_COMERCIALES and c not in COLUMNAS_PARIDAD]
     return await get_rows("propiedades", {**params, "select": ",".join(viejas)}, **kw), False

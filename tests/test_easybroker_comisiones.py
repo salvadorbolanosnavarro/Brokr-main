@@ -131,9 +131,59 @@ class Direccion(unittest.TestCase):
         self.assertEqual(direccion(con_calle(None)), (None, None, None))
 
     def test_modulo_lote_o_nombre_de_calle_no_son_numero_exterior(self):
-        for c in ("Fracc. Los Ejemplos, módulo 70", "Lote 4", "Calle 5", "Carretera a Pátzcuaro km 12"):
+        for c in ("Fracc. Los Ejemplos, módulo 70", "Lote 4", "Calle 5", "Carretera a Pátzcuaro km 12", "Los Pinos-Lote 17",
+                  "Los Pinos-Manzana 3-coto 22", "Los Pinos #60-interior 101"):
             self.assertEqual(direccion(con_calle(c)), (c, None, None))
         self.assertEqual(direccion(con_calle("Calzada Blokm 12")), ("Calzada Blokm", "12", None))
+        self.assertEqual(direccion(con_calle("Torre 7 departamento 5B")), ("Torre 7", None, "5B"))
+
+
+class Detalles(unittest.TestCase):
+    CAMPOS = ("condiciones_compartir", "mantenimiento", "mantenimiento_incluido", "pisos_edificio", "m2_superficie_no_cubierta", "condicion")
+
+    def ver(self, **eb):
+        f = mapear(MODULO, **eb)
+        return {c: f[c] for c in self.CAMPOS if f[c] not in (None, "no_indicado")}
+
+    def test_se_guardan(self):
+        self.assertEqual(self.ver(collaboration_notes=" Sujeto a verificación \n", maintenance_amount=750, maintenance_currency="MXN",
+                                  rental_maintenance_included=False, floors=2, uncovered_space=22.87, conservation_state="excellent"),
+                         {"condiciones_compartir": "Sujeto a verificación", "mantenimiento": 750, "mantenimiento_incluido": "no",
+                          "pisos_edificio": 2, "m2_superficie_no_cubierta": 22.87, "condicion": "excelente"})
+        self.assertEqual(self.ver(rental_maintenance_included=True), {"mantenimiento_incluido": "si"})
+
+    def test_sin_indicar_no_inventa(self):
+        self.assertEqual(self.ver(collaboration_notes=" ", maintenance_amount=None, expenses=None, floors=None,
+                                  rental_maintenance_included=None, conservation_state=None, age="2015"), {})
+
+    def test_mantenimiento(self):
+        self.assertEqual(self.ver(expenses="4230.93"), {"mantenimiento": 4230.93})
+        self.assertEqual(self.ver(expenses="7%", maintenance_amount=600), {"mantenimiento": 600})
+        for texto in ("7%", "Por definir", "$36m2"):
+            self.assertEqual(self.ver(expenses=texto), {})
+        self.assertEqual(self.ver(maintenance_amount=100, maintenance_currency="USD"), {})
+
+    def test_condicion(self):
+        for edad, estado, espera in (("new_construction", None, "nuevo"), ("under_construction", "new", "en_construccion"),
+                                     ("new_construction", "good", "bueno"), (None, "new", "nuevo"), (None, "otro", None)):
+            self.assertEqual(mapear(MODULO, age=edad, conservation_state=estado)["condicion"], espera)
+
+    def test_las_claves_existen_en_el_catalogo(self):
+        from core.catalogo_inmuebles import CONDICIONES
+        from core.eb_comercial import _CONSERVACION, _EDAD
+        self.assertLessEqual({*_CONSERVACION.values(), *_EDAD.values()}, {c["key"] for c in CONDICIONES})
+
+    def test_reimportar_no_pisa_y_llena_lo_vacio(self):
+        eb = {**MODULO, "collaboration_notes": "Nueva", "maintenance_amount": 900, "floors": 3, "conservation_state": "new",
+              "rental_maintenance_included": True, "uncovered_space": 5}
+        prev = {"condiciones_compartir": "50%", "mantenimiento": 500, "pisos_edificio": 2, "condicion": "remodelar",
+                "mantenimiento_incluido": "no", "m2_superficie_no_cubierta": 9}
+        f = mapear(eb)
+        M.fusionar_fase9(f, prev, {}, None)
+        self.assertEqual({k: f[k] for k in prev}, prev)
+        f = mapear(eb)
+        M.fusionar_fase9(f, {"mantenimiento_incluido": "no_indicado"}, {}, None)
+        self.assertEqual((f["mantenimiento_incluido"], f["mantenimiento"]), ("si", 900))
 
 
 class FechaAlta(unittest.TestCase):
@@ -303,7 +353,9 @@ class Relleno(unittest.TestCase):
 
     def test_reporta_direccion_mal_separada_sin_tocarla(self):
         rep = self.correr(BaseRelleno(self.filas()))
-        self.assertEqual([d["id"] for d in rep["direccion_mal_separada"]], ["EB-MODULO"])
+        self.assertEqual(rep["direccion_mal_separada"], [{
+            "id": "EB-MODULO", "cecil": ["Fraccionamiento Los Ejemplos, módulo", "70", None],
+            "easybroker": ["Fraccionamiento Los Ejemplos, módulo 70", "61", None]}])
 
     def test_no_pisa_una_edicion_simultanea(self):
         rep = self.correr(BaseRelleno(self.filas(), editada=("1",)), ejecutar=True)
@@ -319,6 +371,7 @@ class Esquema(unittest.TestCase):
     def test_nada_de_comision_sale_en_sitios_publicos(self):
         from routers.sitios import COLUMNAS_PRIVADAS
         self.assertLessEqual({c for c in COLUMNAS_PROTEGIDAS if c.startswith("comision_") and c != "comision_compartida"}, set(COLUMNAS_PRIVADAS))
+        self.assertIn("condiciones_compartir", COLUMNAS_PRIVADAS)
 
     def test_error_de_lectura_no_se_confunde_con_columna_faltante(self):
         async def get(*a, **k):

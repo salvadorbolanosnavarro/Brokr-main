@@ -40,7 +40,7 @@ router = APIRouter(tags=["sitios"])
 # Datos internos que nunca salen en un sitio ni en una ficha compartida.
 COLUMNAS_PRIVADAS = ("notas", "descripcion_privada", "codigo_llave", "comision_venta_pct", "comision_renta_meses", "comision_real",
                      "comision_venta_monto", "comision_venta_moneda", "comision_renta_monto", "comision_renta_moneda",
-                     "comision_compartida_pct", "bolsa_notas")
+                     "comision_compartida_pct", "condiciones_compartir", "bolsa_notas")
 log = logging.getLogger("broquer.sitios")
 _SLUG = re.compile(r"^[a-z0-9](?:[a-z0-9-]{1,48}[a-z0-9])?$")
 _DOMINIO = re.compile(r"^(?=.{4,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$")

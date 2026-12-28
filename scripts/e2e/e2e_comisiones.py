@@ -23,8 +23,10 @@ def check(cond, msg):
 
 
 AMBAS = {**RENTA, "public_id": "EB-AMBAS", "title": "Venta y renta", "operations": MODULO["operations"] + RENTA["operations"]}
+DETALLES = {**MODULO, "collaboration_notes": "Sujeto a verificación", "maintenance_amount": 4230.93, "maintenance_currency": "MXN",
+            "rental_maintenance_included": False, "floors": 2, "uncovered_space": 22.87, "age": "new_construction"}
 FILAS = [{**_eb_to_brokr(eb, USER_ID), "id": f"{i}1111111-1111-1111-1111-111111111111", "org_id": ORG_ID,
-          "created_at": "2026-12-26T19:47:08Z"} for i, eb in enumerate((FIJO, MODULO, AMBAS), start=1)]
+          "created_at": "2026-12-26T19:47:08Z"} for i, eb in enumerate((FIJO, DETALLES, AMBAS), start=1)]
 IDS = {f["eb_public_id"]: f["id"] for f in FILAS}
 
 
@@ -67,7 +69,9 @@ with sync_playwright() as pw:
     page.screenshot(path=str(OUT / "ficha-EB-FIJO01.png"))
     t = ficha("EB-MODULO")
     check("Fraccionamiento Los Ejemplos, módulo 70, núm. 61" in t and "3%" in t and "No indicado" in t, "ficha EB-MODULO")
-    page.screenshot(path=str(OUT / "ficha-EB-MODULO.png"))
+    for dato in ("$4,230.93", "22.87 m²", "Nuevo / a estrenar", "Pisos del edificio", "Sujeto a verificación"):
+        check(dato in t, f"ficha muestra {dato}")
+    page.screenshot(path=str(OUT / "ficha-EB-MODULO.png"), full_page=True)
     check("Venta: 3% · Renta: 1 mes" in ficha("EB-AMBAS"), "ficha con venta y renta muestra las dos comisiones")
 
     editar("EB-FIJO01")
@@ -88,6 +92,11 @@ with sync_playwright() as pw:
     d = guardar()
     check((d["comision_venta_pct"], d["comision_venta_monto"], d["comision_compartida"], d["comision_compartida_pct"]) == (4.25, None, False, None),
           "cambiar de monto fijo a porcentaje")
+
+    editar("EB-MODULO")
+    d = guardar()
+    check((d["condiciones_compartir"], float(d["mantenimiento"]), d["mantenimiento_incluido"], d["pisos_edificio"], d["m2_superficie_no_cubierta"],
+           d["condicion"]) == ("Sujeto a verificación", 4230.93, "no", 2, 22.87, "nuevo"), "guardar conserva los detalles de EasyBroker")
 
     editar("EB-AMBAS")
     d = guardar()

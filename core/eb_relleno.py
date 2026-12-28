@@ -1,5 +1,5 @@
 """Relleno de inmuebles que ya se habían importado de EasyBroker: completa
-comisión, colaboración, dirección y fecha de alta SÓLO donde Cecil está vacío.
+comisión, colaboración, dirección, fecha de alta y detalles SÓLO donde Cecil está vacío.
 
 Por omisión simula. No toca updated_at (Estadísticas lo usa como fecha de
 cierre) ni ninguna otra columna. Se corre con scripts/relleno_easybroker.py.
@@ -16,13 +16,13 @@ from core.easybroker_mapping import _eb_to_brokr, _split_street
 from core.eb_comercial import cambios_relleno, comision_sin_columna, leer_previos
 
 
-def mal_separada(full: dict, fila: dict) -> bool:
-    """La dirección que hay en Cecil es la que partió el importador anterior y
-    EasyBroker manda otro número. Tiene valor, así que no se toca: se reporta."""
+def mal_separada(full: dict, fila: dict, mapeado: dict) -> bool:
+    """La dirección que hay en Cecil es exactamente la que partió el importador
+    anterior y hoy se leería distinta. Tiene valor, así que no se toca: se reporta."""
     loc = full.get("location") if isinstance(full.get("location"), dict) else {}
-    ext = str(loc.get("exterior_number") or "").strip()
     calle, num, _ = _split_street(loc.get("street") or "")
-    return bool(ext and num and num != ext and fila.get("calle") == calle and fila.get("num_exterior") == num)
+    return bool(num and fila.get("calle") == calle and fila.get("num_exterior") == num
+                and (mapeado["calle"], mapeado["num_exterior"]) != (calle, num))
 
 
 async def rellenar_org(org_id: str, eb_get: Callable[[str], Awaitable[Any]], db, *, ejecutar: bool = False) -> dict:
@@ -49,14 +49,14 @@ async def rellenar_org(org_id: str, eb_get: Callable[[str], Awaitable[Any]], db,
                 rep["errores"].append({"id": pid, "status": getattr(r, "status_code", None)})
                 continue
             full = r.json()
-            if mal_separada(full, fila):
-                loc = full["location"]
+            mapeado = _eb_to_brokr(full, "")
+            if mal_separada(full, fila, mapeado):
                 rep["direccion_mal_separada"].append({
-                    "id": pid, "cecil": [fila.get("calle"), fila.get("num_exterior")],
-                    "easybroker": [loc.get("street"), loc.get("exterior_number")]})
+                    "id": pid, "cecil": [fila.get("calle"), fila.get("num_exterior"), fila.get("num_interior")],
+                    "easybroker": [mapeado["calle"], mapeado["num_exterior"], mapeado["num_interior"]]})
             if comision_sin_columna(full):
                 rep["comision_por_capturar"].append(pid)
-            cambios = cambios_relleno(_eb_to_brokr(full, ""), fila)
+            cambios = cambios_relleno(mapeado, fila)
             if not cambios:
                 rep["sin_cambios"] += 1
                 continue
