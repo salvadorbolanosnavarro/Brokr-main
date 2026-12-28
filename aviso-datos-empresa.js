@@ -10,7 +10,7 @@
     + 'Si no, podemos actualizar tu cuenta para que veas exactamente lo mismo que tus compañeros. '
     + 'Si eliges conservarlos, le notificaremos al dueño de la empresa.';
   const CSS = `.bk-datos{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;padding:var(--sp-5);background:color-mix(in srgb,var(--ink) 55%,transparent);overflow-y:auto}
-.bk-datos__caja{width:min(100%,460px);padding:var(--sp-7) var(--sp-6);border:1px solid var(--line);border-radius:var(--r-xl);background:var(--paper);color:var(--ink);box-shadow:var(--shadow-md);font-family:var(--font-sans)}
+.bk-datos__caja{width:min(100%,460px);padding:var(--sp-7) var(--sp-6);border:1px solid var(--line);border-radius:var(--r-xl);background:var(--paper);color:var(--ink);box-shadow:var(--shadow-md);outline:none;font-family:var(--font-sans)}
 .bk-datos__caja p{margin:0 0 var(--sp-6);font-size:var(--fs-body);line-height:var(--lh);color:var(--ink)}
 .bk-datos__caja .bk-datos__err{margin:0 0 var(--sp-4);font-size:var(--fs-sm);color:var(--danger)}
 .bk-datos__btns{display:flex;flex-direction:column;gap:var(--sp-3)}
