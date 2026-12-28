@@ -117,6 +117,10 @@ MODULOS_PRODUCCION = ('whatsapp-estados.js', 'whatsapp-adjuntos.js', 'whatsapp-p
     'whatsapp-asignacion.js', 'whatsapp-seguimiento.js', 'whatsapp-ia-propia.js', 'colegas-pendientes.js',
     'lista-por-partes.js', 'propiedades-comision.js')
 
+# Modules the design snapshot carries untouched from the production base: the
+# current production file replaces them. If a new snapshot edits one, the build stops.
+MODULOS_ACTUALIZADOS = ('tareas-calendario.js', 'tarea-nueva.js', 'estadisticas-plus.js')
+
 
 def _replace_once(text, old, new, what):
     if text.count(old) != 1: raise ValueError('Cecil design changed: cannot install ' + what)
@@ -127,6 +131,82 @@ def _production_block(name, pattern, what):
     found = re.search(pattern, (ROOT/name).read_text(encoding='utf-8'), re.S)
     if not found: raise ValueError('Production ' + name + ' lost ' + what)
     return found.group(0)
+
+
+def _swap_blocks(name, text, patterns, what):
+    """Replace each block with production's version of the same block."""
+    for pattern in patterns:
+        block = _production_block(name, pattern, what)
+        text, n = re.subn(pattern, lambda _m: block, text, flags=re.S)
+        if n != 1: raise ValueError('Cecil design changed: cannot install ' + what + ' (' + pattern[:60] + ')')
+    return text
+
+
+def _js_function(name):
+    return r'(?:async )?function ' + name + r'\([^\n]*\) \{(?:[^\n]*\}\n|\n.*?\n\}\n)'
+
+
+# Statistics computed by the server (owner, 2026-12-28): what reads the totals.
+# The rest of the page keeps the snapshot's design.
+ESTADISTICAS = ('chBoard', 'calcLeads', 'conteo', 'calcFuentes', 'conversionPorFuente', 'calcEmbudoEtapas', 'calcProps',
+    'interesPorProp', 'actPorProp', 'tareasPorProp', 'visitasPorProp', 'panelLeads', 'panelInmuebles', 'panelMarketing',
+    'datosInmueble', 'panelInmueble', 'descargarReporte', 'panelActividad')
+SIN_HORA_FICHA = r"      sin_hora: !!fecha && [^\n]*\n"
+
+
+def with_estadisticas(text):
+    name, what = 'estadisticas.html', 'the server-side statistics'
+    text = _replace_once(text, 'let contactos = [], props = [], interes = [], actividades = [], tareas = [];\n',
+        _production_block(name, r'/\* R: totales que calcula.*?detalleInm = \{\};\n', what), what)
+    text = _swap_blocks(name, text, [r'async function cargarTodo\(\) \{.*?\n\}\n', r'async function cargarWhatsApp\(\) \{.*?\n\}\n'], what)
+    text = _swap_blocks(name, text, [_js_function(f) for f in ESTADISTICAS], what)
+    for pattern, before in ((r'/\* Cada grupo trae el periodo.*?(?=function diasEntre\()', 'function diasEntre('),
+            (r'/\* Al llegar WhatsApp.*?\n(?=\n)', '\n/* Arma las cuatro ventanas'),
+            (r'/\* Comisión ganada: operaciones.*?(?=function interesPorProp\()', 'function interesPorProp('),
+            (r'/\* Movimientos de un inmueble, por día.*?(?=function rankingInmuebles\()', 'function rankingInmuebles('),
+            (r'/\* Bitácora y visitas de un inmueble.*?(?=function datosInmueble\()', 'function datosInmueble('),
+            (r'function detalleHtml\(id\) \{.*?\n\}\n', '/* ═══════════════ AUDIT-EXEMPT: el reporte')):
+        text = _replace_once(text, before, _production_block(name, pattern, what) + before, what)
+    for old, new, veces in (("serieDe(contactos.filter(c => c.es_potencial), 'created_at', bb)", "serieContactos('leads', bb)", 1),
+            ("tareas.filter(t => !t.completada && t.fecha_entrega && new Date(t.fecha_entrega) < new Date()).length", 'R.tareas.vencidas', 1),
+            ("fmtMoneyShort(P.comisionGanada, '')", 'comisionGanada()', 1),
+            ("serieDe(actividades.filter(a => String(a.propiedad_id) === x.id), 'created_at', bb)", 'serieInm(x.id, bb)', 1),
+            ('nf(D.actsProp.length)', 'nf(D.acts)', 2), ('nf(D.tareasProp.length)', 'nf(D.tareas)', 1),
+            ("serieDe(D.actsProp, 'created_at', bb)", 'serieInm(D.id, bb)', 1), ('D.actsProp', 'D.bitacora', 2),
+            ('  if (!body) return;\n  const badge', '  if (!body || !R) return;\n  const badge', 1),
+            ("nf(contactos.length) + ' contactos'", "nf(suma(R.contactos.grupos)) + ' contactos'", 1),
+            ('  body.innerHTML = html;\n}\n', _production_block(name, r"  body\.innerHTML = html;\n  const det = .*?\n\}\n", what), 1)):
+        if text.count(old) != veces: raise ValueError('Cecil design changed: cannot install ' + what + ' (' + old[:60] + ')')
+        text = text.replace(old, new)
+    if re.search(r'\b(contactos|actividades|tareas|interes)\.(filter|forEach|length)', text): raise ValueError('Cecil estadisticas.html still reads row by row')
+    return text
+
+
+def with_sin_hora(name, text):
+    linea = "      fecha_entrega: fecha ? new Date(fecha + 'T' + hora + ':00').toISOString() : null,\n"
+    return _replace_once(text, linea, linea + _production_block(name, SIN_HORA_FICHA, 'the tasks without time'), 'the tasks without time')
+
+
+def with_buzon(text):
+    what = 'the Buzón total'
+    pide = "    try {\n      var d = await api('/buzon?' + qs.toString());\n"
+    for old, new in ((pide, _production_block('buzon.js', r"    var api = traerLista;[^\n]*\n", what) + pide),
+            ('  function pintarLista() {', _production_block('buzon.js', r'  // Al refrescar se vuelve a pedir.*?(?=  function pintarLista\(\))', what) + '  function pintarLista() {'),
+            ("chips + '</span></span></button>';\n    }).join('');\n", "chips + '</span></span></button>';\n    }).join('');\n    pintarTotal();\n")):
+        text = _replace_once(text, old, new, what)
+    return text
+
+
+def with_home_design(text):
+    """Next task on Inicio: a task without time is due that day, not at noon."""
+    what = 'the tasks without time on Inicio'
+    for old, new in (('select=id,titulo,fecha_entrega,contacto_id,propiedad_id,completada&', 'select=id,titulo,fecha_entrega,sin_hora,contacto_id,propiedad_id,completada&'),
+            ('      const now = Date.now();\n', '      const now = Date.now(), today = new Date().setHours(0, 0, 0, 0);\n      const late = t => new Date(t.fecha_entrega).getTime() < (t.sin_hora ? today : now);\n'),
+            ('t.fecha_entrega && new Date(t.fecha_entrega).getTime() < now)', 't.fecha_entrega && late(t))'),
+            ('!t.fecha_entrega || new Date(t.fecha_entrega).getTime() >= now)', '!t.fecha_entrega || !late(t))'),
+            ('dateTime.format(new Date(next.fecha_entrega))', "(next.sin_hora ? new Intl.DateTimeFormat('es-MX', { weekday:'short', day:'numeric', month:'short' }) : dateTime).format(new Date(next.fecha_entrega))")):
+        text = _replace_once(text, old, new, what)
+    return text
 
 
 COPIA_LOCAL = 'try { localStorage.setItem(LS_CACHE, JSON.stringify(_contactosMem)); } catch'
@@ -188,10 +268,15 @@ def with_production_modules(name, text):
             nuevo = nuevo or _production_block(name, pattern, 'the properties loader')
             text, n = re.subn(pattern, lambda _m: nuevo, text, flags=re.S)
             if n != 1: raise ValueError('Cecil design changed: cannot install the properties loader')
-        for pattern in (r"  if \(!props\.length\) \{\n    const aviso[^\n]*\n[^\n]*\n", r'function openPropForm\(id\) \{\n[^\n]*\n'):
+        for pattern in (r"  if \(!props\.length\) \{\n    const aviso[^\n]*\n[^\n]*\n[^\n]*\n", r'function openPropForm\(id\) \{\n[^\n]*\n'):
             block = _production_block(name, pattern, 'the properties loading notice')
             primera = block.split('\n')[0] + '\n'
             text = _replace_once(text, primera, block, 'the properties loading notice')
+        # Opens on "Activa"; archived ones are shown whatever their status.
+        for old, new in (('<input type="checkbox" value="activa" onchange', '<input type="checkbox" value="activa" checked onchange'),
+                ('<span id="props-filter-est-label">Todos los estatus</span>', '<span id="props-filter-est-label">Activa</span>')):
+            text = _replace_once(text, old, new, 'the Activa filter')
+        text = _swap_blocks(name, text, [_js_function('toggleArchivadas')], 'the Activa filter')
     elif name in ('contactos.html', 'clientes.html'):
         # Contacts load in parallel, show as they arrive and keep a local copy.
         for pattern in (r'async function cargarRemoto\(\) \{.*?\n\}\n', r'\(async function init\(\) \{.*?\n\}\)\(\);\n'):
@@ -222,6 +307,23 @@ def with_production_modules(name, text):
         carga = r'// Todas las pendientes \(de 1000.*?\nasync function cargarTodo\(\) \{\n'
         text = _replace_once(text, 'async function cargarTodo() {\n', _production_block(name, carga, 'the tasks loader'), 'the tasks loader')
         text = _replace_once(text, "      sbFetch('tareas?select=*&order=completada.asc,fecha_entrega.asc.nullslast,created_at.desc&limit=500'),\n", '      traerTareas(),\n', 'the tasks loader')
+        # Tasks without time show only their date.
+        que = 'the tasks without time'
+        text = _replace_once(text, 'function fechaHora(iso) {', _production_block(name, r'function cuandoVence\(t\)[^\n]*\n', que) + 'function fechaHora(iso) {', que)
+        text = _replace_once(text, '${fechaCorta(t.fecha_entrega)} · ${horaCorta(t.fecha_entrega)}', '${cuandoVence(t)}', que)
+        for pattern in (r"    fecha_entrega: fecha \? new Date\(fecha \+ 'T12:00:00'\)[^\n]*\n    sin_hora[^\n]*\n",
+                r"    fecha_entrega: fecha \? new Date\(fecha \+ 'T' \+ hora[^\n]*\n    sin_hora[^\n]*\n"):
+            block = _production_block(name, pattern, que)
+            text = _replace_once(text, block.split('\n')[0] + '\n', block, que)
+        text = _replace_once(text, "g('tke-hora').value = pad(", "g('tke-hora').value = t.sin_hora ? '' : pad(", que)
+    elif name == 'estadisticas.html':
+        text = with_estadisticas(text)
+    elif name == 'buzon.js':
+        text = with_buzon(text)
+    elif name == 'home-design.js':
+        text = with_home_design(text)
+    elif name == 'propiedades-ficha.js':
+        text = with_sin_hora(name, text)
     elif name == 'image-cleaner.html':
         # Whose photos carry the agency's logo, and every way out of the editor.
         marca = r'const WATERMARK_LOGO_SRC = .*?(?=\n</script>)'
@@ -230,6 +332,7 @@ def with_production_modules(name, text):
         if n != 1: raise ValueError('Cecil design changed: cannot install the watermark')
     elif name == 'contactos-ficha.js':
         text = _replace_once(text, COPIA_LOCAL + ' (_) {}', 'bkContactos.guardar(_contactosMem);', 'the contacts local copy')
+        text = with_sin_hora(name, text)
     elif name == 'app-shell.js':
         # Every long list (tasks, properties, statistics…): pages in parallel.
         text = _replace_once(text, PAGINAS_EN_FILA, PAGINAS_EN_PARALELO, 'the parallel pages')
@@ -461,6 +564,14 @@ def build(output):
         'propiedades.html','routers/cierres.py','routers/easybroker_migration.py','routers/sitios.py',
         'scripts/e2e/e2e_comisiones.py','scripts/e2e/harness.py','scripts/relleno_easybroker.py','tests/test_easybroker_comisiones.py',
         'tests/test_main_easybroker_existing_properties_read_core_refactor.py','scripts/cecil_comisiones.patch'})
+    # Agenda without time, server-side statistics, Buzón total, Activa and the colleagues' tab,
+    # and WhatsApp chats out of the pipeline until qualified (owner, 2026-12-28).
+    allowed_changes.update({'migracion-agenda-estadisticas.sql','tareas-calendario.js','tarea-nueva.js','estadisticas-plus.js',
+        'buzon.js','core/buzon.py','routers/buzon.py','core/whatsapp_calificacion.py','routers/whatsapp_agenda_api.py',
+        'routers/whatsapp_appointments.py','routers/whatsapp_contact_settings.py','routers/whatsapp_contact_write.py',
+        'routers/whatsapp_conversation_settings.py','routers/whatsapp_conversation_write.py','tests/test_buzon.py',
+        'tests/test_agenda_estadisticas_calificacion.py','scripts/e2e/e2e_buzon.py','scripts/e2e/e2e_cierres.py',
+        'scripts/e2e/e2e_tareas_calendario.py'})
     changed=set(git('diff','--name-only',BASE_REF,'HEAD').decode().splitlines())
     # Backend-only API, MCP and Zapier app of Cecil (cecil_api/, zapier/cecil/,
     # their tests, SQL and the api.cecilapp.co Worker): never part of the artifact.
@@ -493,6 +604,9 @@ def build(output):
             (source/'brand'/name).write_bytes((ROOT/'cecil_api'/'marca'/src).read_bytes())
         for name in MODULOS_PRODUCCION:
             if (source/name).exists(): raise ValueError('Cecil design now ships '+name+': remove it from MODULOS_PRODUCCION')
+            (source/name).write_bytes((ROOT/name).read_bytes())
+        for name in MODULOS_ACTUALIZADOS:
+            if (source/name).read_bytes() != git('show', BASE_REF+':'+name): raise ValueError('Cecil design now edits '+name+': remove it from MODULOS_ACTUALIZADOS')
             (source/name).write_bytes((ROOT/name).read_bytes())
         spec=importlib.util.spec_from_file_location('cecil_brand',source/'scripts/staging_brand.py')
         brand=importlib.util.module_from_spec(spec);spec.loader.exec_module(brand)

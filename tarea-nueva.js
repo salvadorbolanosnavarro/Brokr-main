@@ -304,6 +304,7 @@
       // Construir con Date (hora LOCAL del navegador) y toISOString() para el
       // instante UTC real; "fecha+T+hora" pelón Postgres lo tomaría como UTC.
       fecha_entrega: fecha ? new Date(fecha + 'T' + hora + ':00').toISOString() : null,
+      sin_hora: !!fecha && !$('tn-hora').value,
       notas: $('tn-notas').value.trim() || null,
       asignado_a: (ctx.esEmpresa && ctx.miembros.length) ? ($('tn-asignado').value || null) : null,
       // Columna "vieja" de un solo vínculo: la siguen leyendo Estadísticas y

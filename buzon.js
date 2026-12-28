@@ -35,6 +35,7 @@
     [['canal', 'bz-f-canal'], ['fuente_id', 'bz-f-fuente'], ['asignado', 'bz-f-asignado'], ['propiedad_id', 'bz-f-prop']].forEach(function (p) {
       var v = g(p[1]).value; if (v) qs.set(p[0], v);
     });
+    var api = traerLista;   // con el total y lo que ya habías cargado
     try {
       var d = await api('/buzon?' + qs.toString());
       if (carga !== cargaActual) return;
@@ -45,6 +46,40 @@
     }
     pintarLista();
     if (S.activo && !S.leads.some(function (l) { return l.id === S.activo; }) && window.innerWidth > 860) cerrarDetalle();
+  }
+  // Al refrescar se vuelve a pedir todo lo que ya estaba en pantalla, no sólo los primeros 200.
+  var pedido = 0;
+  async function traerLista(path) {
+    var mio = ++pedido, qs = path.split('?')[1], n = qs === S.qs ? S.leads.length : 0;
+    var d = await api(path + (n > 200 ? '&limit=500' : ''));
+    d.leads = d.leads || [];
+    while (d.leads.length < Math.min(n, d.total || 0)) {
+      var m = await api(path + '&limit=500&offset=' + d.leads.length);
+      if (!(m.leads || []).length) break;
+      d.leads = d.leads.concat(m.leads);
+    }
+    if (mio === pedido) { S.qs = qs; S.total = d.total || d.leads.length; }
+    return d;
+  }
+  // Los siguientes, al final de la lista (el total viene del servidor).
+  async function cargarMas(btn) {
+    btn.disabled = true; btn.textContent = 'Cargando…';
+    var qs = S.qs;
+    try {
+      var d = await api('/buzon?' + qs + '&offset=' + S.leads.length);
+      if (qs !== S.qs) return;
+      var ya = {}; S.leads.forEach(function (l) { ya[l.id] = 1; });
+      S.leads = S.leads.concat((d.leads || []).filter(function (l) { return !ya[l.id]; }));
+      S.total = (d.leads || []).length ? d.total : S.leads.length;
+      pintarLista();
+    } catch (e) { btn.disabled = false; btn.textContent = 'Cargar más'; toast(e.message); }
+  }
+  function pintarTotal() {
+    var n = S.total.toLocaleString('es-MX'), mas = S.leads.length < S.total;
+    g('bz-items').insertAdjacentHTML('beforeend', '<div class="bz-vacio" id="bz-total">' +
+      (mas ? 'Mostrando ' + S.leads.length.toLocaleString('es-MX') + ' de ' + n + '<br><button type="button" class="bk-btn bk-btn--ghost bk-btn--sm" id="bz-mas" style="margin-top:8px">Cargar más</button>'
+        : n + (S.total === 1 ? ' conversación' : ' conversaciones')) + '</div>');
+    if (mas) g('bz-mas').onclick = function () { cargarMas(this); };
   }
   function pintarLista() {
     var cont = g('bz-items');
@@ -64,6 +99,7 @@
         '<span class="bz-item__fila"><span class="bz-item__nombre">' + esc(l.nombre || l.telefono || l.email || 'Sin nombre') + '</span><span class="bz-item__hora">' + esc(hace(l.ultimo_mensaje_en)) + '</span></span>' +
         '<span class="bz-item__msg">' + esc(l.mensaje || '') + '</span><span class="bz-chips">' + chips + '</span></span></button>';
     }).join('');
+    pintarTotal();
   }
 
   // ── Detalle ──

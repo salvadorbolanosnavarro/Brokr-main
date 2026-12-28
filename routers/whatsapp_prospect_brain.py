@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from core.whatsapp_calificacion import calificar_en_crm
 from routers.whatsapp_alta_colegas import alta_activa
 from routers.whatsapp_cambios_ia import registrar_cambio_ia
 from routers.whatsapp_colegas_lenguaje import INSTRUCCION_COLEGAS, bloquear_y_avisar, mensaje_seguro
@@ -357,6 +358,7 @@ async def _responder_conversacion_core(item: dict, numero: dict, user_id: str, *
                     await sb_post("tareas_propiedades", {
                         "user_id": user_id, "tarea_id": creada[0]["id"], "propiedad_id": propiedad_id})
                 await sb_patch("wa2_contactos", {"id": f"eq.{item['contacto_id']}"}, {"etapa": "Cita"})
+                await calificar_en_crm(item["contacto_id"], sb_get=sb_get, sb_patch=sb_patch)
                 ics = _construir_ics(fecha, hora, titulo, inmueble_txt, entren.get("zona_horaria"))
                 await _wa_send_document(numero, item["wa_id"], ics.encode("utf-8"),
                                        "cita.ics", "Toca el archivo para agregarla a tu calendario.")

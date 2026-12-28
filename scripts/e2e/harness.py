@@ -96,6 +96,15 @@ class FakeDB:
         return []
 
 
+def estadisticas_resumen(db):
+    """Forma de public.estadisticas_resumen() con lo que haya en propiedades (el resto, vacío)."""
+    props = [{**p, "created_at": p.get("fecha_alta") or p.get("created_at")} for p in db.t.get("propiedades", [])]
+    return {"contactos": {"grupos": [], "serie": [], "recientes": [], "dias": {}},
+            "actividades": {"grupos": [], "serie": [], "inmuebles": {}, "inmuebles_dia": {}},
+            "tareas": {"pendientes": 0, "vencidas": 0, "grupos": [], "serie": [], "inmuebles": {}},
+            "interes": {}, "comision": {"MXN": {"semana": 0, "mes": 0, "trimestre": 0, "todo": 0}}, "propiedades": props}
+
+
 _CDN_CACHE: dict = {}
 
 
@@ -151,6 +160,8 @@ def instalar_mocks(page, db: FakeDB, api_handler=None):
         if "supabase.co" in host:
             if url.path.startswith("/auth/v1/user"):
                 return responder(route, data={"id": USER_ID, "email": "chava@prueba.mx"})
+            if url.path == "/rest/v1/rpc/estadisticas_resumen":
+                return responder(route, data=db.resumen if hasattr(db, "resumen") else estadisticas_resumen(db))
             m = re.match(r"/rest/v1/([a-z_0-9]+)", url.path)
             if m:
                 params = dict(urllib.parse.parse_qsl(url.query))

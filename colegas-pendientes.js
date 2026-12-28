@@ -2,7 +2,8 @@
 // colegas-pendientes.js · "Propiedades de colegas por completar"
 //
 // Borradores que Cecilia armó con lo que un colega compartió por WhatsApp y
-// que todavía no están completos. Solo aparece si hay alguno. El asesor
+// que todavía no están completos. Viven en su propia pestaña de Inmuebles, que
+// solo aparece si hay alguno (o si llegas desde la notificación). El asesor
 // decide: abrir el chat, darla de alta así (queda "Ajena") o descartarla.
 // Lo carga propiedades-plus.js; usa getValidToken y mostrarToast de
 // propiedades.html.
@@ -48,6 +49,29 @@
       '<button type="button" class="cp-btn cp-sec" data-acc="descartar">Descartar</button></div></div>';
   }
 
+  // Pestañas de Inmuebles: la lista de siempre y esta.
+  function abrir(colegas) {
+    document.body.classList.toggle('cp-ver-colegas', colegas);
+    document.querySelectorAll('#cp-tabs [data-cp]').forEach(function (b) {
+      var on = (b.dataset.cp === 'colegas') === colegas;
+      b.classList.toggle('is-active', on); b.setAttribute('aria-selected', on);
+    });
+  }
+  function abierta() { return document.body.classList.contains('cp-ver-colegas'); }
+  function ponerPestanas(n) {
+    var tabs = document.getElementById('cp-tabs');
+    if (!tabs) {
+      var barra = document.querySelector('.props-toolbar');
+      barra.insertAdjacentHTML('beforebegin', '<div class="bk-tabs cp-tabs" id="cp-tabs" role="tablist" aria-label="Inmuebles">' +
+        '<button type="button" class="bk-tab is-active" role="tab" aria-selected="true" data-cp="lista">Inmuebles</button>' +
+        '<button type="button" class="bk-tab" role="tab" aria-selected="false" data-cp="colegas">Propiedades de colegas por completar <span id="cp-n"></span></button></div>');
+      tabs = document.getElementById('cp-tabs');
+      tabs.addEventListener('click', function (e) { var b = e.target.closest('[data-cp]'); if (b) abrir(b.dataset.cp === 'colegas'); });
+    }
+    document.getElementById('cp-n').textContent = n;
+  }
+
+  var desdeAviso = !!new URLSearchParams(location.search).get('colegas');
   async function cargar() {
     var grid = document.getElementById('props-grid');
     if (!grid || typeof getValidToken !== 'function') return;
@@ -55,7 +79,11 @@
     try { data = await api('/alta-colegas/pendientes'); } catch (e) { return; }
     var lista = (data && data.borradores) || [];
     var box = document.getElementById('colegas-pendientes');
-    if (!lista.length) { if (box) box.remove(); return; }
+    if (!lista.length && !desdeAviso && !abierta()) {
+      var tabs = document.getElementById('cp-tabs');
+      if (tabs) tabs.remove(); if (box) box.remove(); return;
+    }
+    ponerPestanas(lista.length);
     if (!box) {
       box = document.createElement('section');
       box.id = 'colegas-pendientes';
@@ -63,9 +91,8 @@
       grid.parentNode.insertBefore(box, grid);
       box.addEventListener('click', accion);
     }
-    box.innerHTML = '<h3 class="cp-h">Propiedades de colegas por completar <span>' + lista.length + '</span></h3>' +
-      lista.map(tarjeta).join('');
-    if (new URLSearchParams(location.search).get('colegas')) box.scrollIntoView({ behavior: 'smooth' });
+    box.innerHTML = lista.length ? lista.map(tarjeta).join('') : '<p class="cp-sub">No hay propiedades de colegas por completar.</p>';
+    if (desdeAviso) { desdeAviso = false; abrir(true); }
   }
 
   async function accion(ev) {
@@ -80,6 +107,7 @@
       if (typeof mostrarToast === 'function') mostrarToast(acc === 'crear' ? 'Propiedad dada de alta como Ajena' : 'Descartada');
       await cargar();
       if (acc === 'crear' && typeof loadProps === 'function') {
+        abrir(false);
         await loadProps();
         if (r && r.propiedad_id && typeof openPropDetail === 'function') openPropDetail(r.propiedad_id);
       }
@@ -90,9 +118,11 @@
   }
 
   var css = document.createElement('style');
-  css.textContent = '.cp-box{border:1px solid var(--border,#e5e5e5);border-radius:12px;padding:12px 14px;margin:0 0 16px;background:var(--surface,#fff)}' +
-    '.cp-h{font-size:15px;margin:0 0 8px}.cp-h span{font-weight:400;opacity:.6}' +
-    '.cp-item{display:flex;gap:12px;justify-content:space-between;align-items:center;padding:10px 0;border-top:1px solid var(--border,#eee);flex-wrap:wrap}' +
+  css.textContent = '.cp-tabs{margin:0 0 12px;overflow-x:auto}.cp-tabs .bk-tab{white-space:nowrap}#cp-n{opacity:.6}' +
+    '#colegas-pendientes{display:none}.cp-ver-colegas #colegas-pendientes{display:block}' +
+    '.cp-ver-colegas .props-toolbar,.cp-ver-colegas #props-grid,.cp-ver-colegas #props-pager,.cp-ver-colegas #px-map,.cp-ver-colegas #px-map-aviso{display:none!important}' +
+    '.cp-box{border:1px solid var(--border,#e5e5e5);border-radius:12px;padding:12px 14px;margin:0 0 16px;background:var(--surface,#fff)}' +
+    '.cp-item{display:flex;gap:12px;justify-content:space-between;align-items:center;padding:10px 0;border-top:1px solid var(--border,#eee);flex-wrap:wrap}.cp-item:first-child{border-top:0}' +
     '.cp-sub{font-size:13px;opacity:.75;margin-top:2px}.cp-acc{display:flex;gap:6px;flex-wrap:wrap}' +
     '.cp-btn{font:inherit;font-size:13px;padding:6px 10px;border-radius:8px;border:1px solid var(--border,#ddd);background:transparent;color:inherit;cursor:pointer;text-decoration:none}' +
     '.cp-sec{opacity:.7}.cp-badge{font-size:12px;padding:2px 8px;border-radius:99px;background:rgba(0,0,0,.06);margin-left:6px}' +
