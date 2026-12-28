@@ -145,6 +145,20 @@ class AccesoTests(unittest.TestCase):
         acceso.olvidar()
         self.assertFalse(self.correr(USUARIO, [[{"activo": False}]]), "cuenta desactivada")
 
+    def test_empresa_abierta_solo_para_la_api(self):
+        agente = "33333333-3333-3333-3333-333333333333"
+        cfg = dataclasses.replace(CONFIG, cecil_api_org_ids="org-navarro")
+
+        def correr(respuestas):
+            acceso.olvidar()
+            with patch.object(acceso, "settings", cfg), patch.object(acceso, "get_rows", AsyncMock(side_effect=respuestas)):
+                return asyncio.run(acceso.puede_usar_api(agente))
+
+        self.assertTrue(correr([[{"activo": True}], [{"org_id": "org-navarro"}]]))
+        self.assertFalse(correr([[{"activo": True}], [], []]), "sin membresía activa")
+        self.assertFalse(correr([[{"activo": False}]]), "cuenta desactivada")
+        self.assertFalse(correr([[{"activo": True}], [{"org_id": "otra"}], []]))
+
 
 class SesionTests(unittest.TestCase):
     def setUp(self):
