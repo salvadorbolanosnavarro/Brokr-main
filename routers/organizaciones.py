@@ -28,6 +28,7 @@ from pydantic import BaseModel
 from core.auth import get_user_id_from_token
 from core.config import settings
 from core.database import delete_rows, get_rows, patch_rows, post_rows
+from core.database import call_service_rpc
 from core.paises import heredar_pais
 from core.permissions import ROLE_AGENT, VALID_ORG_ROLES, VALID_PERMISSIONS, default_permission
 
@@ -308,21 +309,48 @@ async def correo_existe(email: str = ""):
     return {"existe": bool(filas)}
 
 
+CUENTA_EXISTENTE = "Este usuario ya tiene cuenta de Cecil. Por favor elige otro correo."
+
+
+async def _estado_cuenta(email: str) -> Dict[str, Any]:
+    """Qué cuenta hay detrás de un correo (ver estado_cuenta_invitacion en SQL).
+
+    A diferencia de _sb_get, aquí una falla NO se confunde con "no hay cuenta":
+    si la base no contesta, no se invita ni se acepta a nadie.
+    """
+    try:
+        estado = await call_service_rpc("estado_cuenta_invitacion", {"p_email": email}, timeout=10)
+    except (httpx.HTTPError, ValueError) as exc:
+        raise HTTPException(status_code=503, detail="No pudimos revisar ese correo. Intenta de nuevo.") from exc
+    if not isinstance(estado, dict) or "existe" not in estado:
+        raise HTTPException(status_code=503, detail="No pudimos revisar ese correo. Intenta de nuevo.")
+    return estado
+
+
+def _registro_sin_terminar(estado: Dict[str, Any], org_id: str) -> bool:
+    """La cuenta nació de una invitación de ESTA empresa y todavía no tiene nada
+    propio. El registro siempre crea antes una cuenta individual vacía."""
+    return bool(estado.get("existe") and estado.get("vacia") and estado.get("invitacion_org") == org_id)
+
+
 class InvitarReq(BaseModel):
     email: str
     rol_org: str = "agente"
     permisos: Optional[Dict[str, bool]] = None
-    traer_datos: bool = False
 
 
 @router.post("/org/invitar")
 async def invitar(req: InvitarReq, request: Request):
     """Crea una invitación y devuelve el link para compartirlo.
     No manda correo todavía — el admin copia el link y lo pasa por donde quiera.
+
+    Una cuenta que ya existe no puede unirse: el correo tiene que ser nuevo. La
+    única excepción es quien se registró con un enlace de esta misma empresa y
+    no terminó: a esa persona se le puede generar otro.
     """
     ctx = await _exigir_admin_org(request)
 
-    email = (req.email or "").strip().lower()
+    email = re.sub(r"\s", "", req.email or "").lower()
     if not email or "@" not in email:
         raise HTTPException(status_code=400, detail="Correo inválido.")
 
@@ -335,36 +363,29 @@ async def invitar(req: InvitarReq, request: Request):
             status_code=403,
             detail="Tu cuenta es individual. Contáctanos para cambiar a Broquer para empresas.")
 
-    # Límite de asientos contratados.
+    estado = await _estado_cuenta(email)
+    if estado["existe"]:
+        if estado.get("org_id") == ctx["org_id"]:
+            raise HTTPException(status_code=400, detail=(
+                "Esa persona ya está en tu equipo." if estado.get("activo") else
+                "Esa persona está dada de baja en tu equipo. Reactívala desde Equipo."))
+        if not _registro_sin_terminar(estado, ctx["org_id"]):
+            raise HTTPException(status_code=400, detail=CUENTA_EXISTENTE)
+
+    # Límite de asientos contratados. La invitación anterior al mismo correo se
+    # reemplaza más abajo, así que no ocupa otro lugar.
     if ctx.get("asientos_max"):
         actuales = await _sb_get("organizacion_miembros", {
             "org_id": f"eq.{ctx['org_id']}", "activo": "eq.true", "select": "id",
         })
         pendientes = await _sb_get("organizacion_invitaciones", {
-            "org_id": f"eq.{ctx['org_id']}", "aceptada_el": "is.null", "select": "id",
+            "org_id": f"eq.{ctx['org_id']}", "aceptada_el": "is.null", "select": "id,email",
         })
-        if len(actuales) + len(pendientes) >= int(ctx["asientos_max"]):
+        otras = [p for p in pendientes if (p.get("email") or "").strip().lower() != email]
+        if len(actuales) + len(otras) >= int(ctx["asientos_max"]):
             raise HTTPException(
                 status_code=400,
                 detail=f"Ya usaste tus {ctx['asientos_max']} lugares. Contáctanos para ampliar.")
-
-    # ¿Ya es miembro de alguna cuenta? Un usuario pertenece a UNA sola.
-    # Con cuenta individual (org personal propia) SÍ se puede invitar: al
-    # aceptar, su membresía se mueve a esta empresa sin recrear nada.
-    # Solo se bloquea si ya pertenece a OTRA empresa.
-    ya = await _sb_get("usuarios", {"email": f"eq.{email}", "select": "id", "limit": "1"})
-    if ya:
-        m = await _sb_get("organizacion_miembros", {"user_id": f"eq.{ya[0]['id']}", "select": "org_id", "limit": "1"})
-        if m and m[0]["org_id"] == ctx["org_id"]:
-            raise HTTPException(status_code=400, detail="Esa persona ya está en tu equipo.")
-        if m and m[0].get("org_id"):
-            su_org = await _sb_get("organizaciones", {
-                "id": f"eq.{m[0]['org_id']}", "select": "tipo,owner_id", "limit": "1",
-            })
-            if su_org and su_org[0].get("tipo") == "empresa":
-                raise HTTPException(
-                    status_code=400,
-                    detail="Ese correo ya pertenece a otra empresa en Broquer. Debe salir de esa organización primero.")
 
     permisos = {}
     for k, v in (req.permisos or {}).items():
@@ -382,7 +403,6 @@ async def invitar(req: InvitarReq, request: Request):
         "email": email,
         "rol_org": req.rol_org,
         "permisos": permisos,
-        "traer_datos": bool(req.traer_datos),
         "token": token,
         "invitado_por": ctx["user_id"],
         "expira_el": (datetime.now(timezone.utc) + timedelta(days=14)).isoformat(),
@@ -439,13 +459,16 @@ class AceptarReq(BaseModel):
 
 @router.get("/org/invitacion/{token}")
 async def ver_invitacion(token: str):
-    """Público: registro.html lo llama para mostrar 'Te invitó Inmobiliaria X'
-    antes de que la persona se registre. No expone nada sensible.
+    """Público: unirse.html y login.html lo llaman para mostrar quién invita.
+
+    `cuenta` dice qué sigue: 'nueva' (crear la cuenta), 'pendiente' (se registró
+    con un enlace de esta empresa y falta terminar) o 'existente' (ese correo ya
+    tenía cuenta: no puede unirse).
     """
     filas = await _sb_get("organizacion_invitaciones", {
         "token": f"eq.{token}",
         "aceptada_el": "is.null",
-        "select": "org_id,email,rol_org,traer_datos,expira_el",
+        "select": "org_id,email,rol_org,expira_el",
         "limit": "1",
     })
     if not filas:
@@ -463,22 +486,27 @@ async def ver_invitacion(token: str):
         if orows:
             empresa = orows[0].get("nombre")
 
+    estado = await _estado_cuenta(f["email"])
+    cuenta = "nueva"
+    if estado["existe"]:
+        cuenta = "pendiente" if _registro_sin_terminar(estado, f["org_id"]) else "existente"
+
     return {
         "valida": True,
         "email": f["email"],
         "empresa": empresa,
         "rol_org": f["rol_org"],
-        "traer_datos": bool(f.get("traer_datos")),
+        "cuenta": cuenta,
     }
 
 
 @router.post("/org/aceptar-invitacion")
 async def aceptar_invitacion(req: AceptarReq, request: Request):
-    """Lo llama registro.html justo después de crear la cuenta en Supabase Auth.
+    """Lo llama unirse.html cuando la persona ya creó su cuenta con el enlace.
 
-    OJO: el usuario recién registrado ya tiene su org personal (la crea el mismo
-    flujo de registro). Al aceptar, lo movemos a la org de la empresa y su org
-    personal queda vacía y huérfana — se borra aquí mismo.
+    Se valida todo otra vez: solo entra una cuenta creada a partir de una
+    invitación de esta empresa y sin datos propios. OJO: el registro crea antes
+    una cuenta individual vacía; eso no la bloquea, y aquí mismo se borra.
     """
     user_id = await get_user_id_from_token(request)
     if not user_id:
@@ -486,7 +514,7 @@ async def aceptar_invitacion(req: AceptarReq, request: Request):
 
     filas = await _sb_get("organizacion_invitaciones", {
         "token": f"eq.{req.token}", "aceptada_el": "is.null",
-        "select": "id,org_id,email,rol_org,permisos,traer_datos,expira_el", "limit": "1",
+        "select": "id,org_id,email,rol_org,permisos,expira_el", "limit": "1",
     })
     if not filas:
         raise HTTPException(status_code=400, detail="Esa invitación ya no es válida.")
@@ -505,30 +533,25 @@ async def aceptar_invitacion(req: AceptarReq, request: Request):
     if not perfil or (perfil[0].get("email") or "").strip().lower() != inv["email"].strip().lower():
         raise HTTPException(status_code=403, detail="Esta invitación es para otro correo.")
 
-    # Su org actual (si tiene). Solo se puede mover una org PERSONAL propia;
-    # si es dueño de otra empresa o miembro de otra empresa, no puede unirse.
-    actual = await _sb_get("organizacion_miembros", {
-        "user_id": f"eq.{user_id}", "select": "id,org_id,rol_org", "limit": "1",
-    })
-    org_previa = None
-    if actual:
-        if actual[0].get("org_id") == inv["org_id"]:
-            raise HTTPException(status_code=400, detail="Ya eres parte de este equipo.")
-        prev = await _sb_get("organizaciones", {
-            "id": f"eq.{actual[0]['org_id']}", "select": "id,tipo,owner_id", "limit": "1",
-        })
-        if prev and prev[0]["tipo"] == "empresa":
-            if prev[0].get("owner_id") == user_id:
-                raise HTTPException(
-                    status_code=400,
-                    detail="Tu cuenta es dueña de una empresa. No puede unirse a otra.")
-            raise HTTPException(
-                status_code=400,
-                detail="Ya perteneces a otra empresa. Debes salir de esa organización primero.")
-        if prev and prev[0]["tipo"] == "personal" and prev[0]["owner_id"] == user_id:
-            org_previa = prev[0]["id"]
+    estado = await _estado_cuenta(inv["email"])
+    if estado.get("user_id") != user_id:
+        raise HTTPException(status_code=403, detail="Esta invitación es para otro correo.")
+    if estado.get("org_id") == inv["org_id"]:
+        raise HTTPException(status_code=400, detail=(
+            "Ya eres parte de este equipo." if estado.get("activo") else
+            "Tu acceso a este equipo está dado de baja. Pide al administrador que te reactive."))
+    if not _registro_sin_terminar(estado, inv["org_id"]):
+        raise HTTPException(status_code=400, detail=(
+            "Este correo ya tenía cuenta de Cecil y no puede unirse a una empresa. "
+            "Pide una invitación con otro correo."))
 
-        await _sb_patch("organizacion_miembros", {"id": f"eq.{actual[0]['id']}"}, {
+    # Su cuenta individual está vacía (lo acaba de confirmar la base): la
+    # membresía se mueve a la empresa y esa cuenta vacía se borra.
+    org_previa = estado.get("org_id")
+    if org_previa:
+        await _sb_patch("organizacion_miembros", {
+            "user_id": f"eq.{user_id}", "org_id": f"eq.{org_previa}",
+        }, {
             "org_id": inv["org_id"],
             "rol_org": inv["rol_org"],
             "permisos": inv.get("permisos") or {},
@@ -552,26 +575,90 @@ async def aceptar_invitacion(req: AceptarReq, request: Request):
     if dueno and dueno[0].get("owner_id"):
         await heredar_pais(user_id, dueno[0]["owner_id"])
 
-    # ── Sus datos ──
-    # Si el dueño de la empresa marcó "traer datos", el inventario y los
-    # contactos del invitado se mueven a la empresa. Si no, se quedan en su
-    # org personal, que se CONSERVA (en pausa) por si algún día sale del
-    # equipo — nada se borra.
-    trae = bool(inv.get("traer_datos"))
-    if org_previa and trae:
-        await _sb_patch("propiedades", {"org_id": f"eq.{org_previa}"},
-                        {"org_id": inv["org_id"]})
-        await _sb_patch("contactos", {"org_id": f"eq.{org_previa}"},
-                        {"org_id": inv["org_id"]})
-
-    # La org personal solo se borra cuando quedó realmente vacía.
     if org_previa:
-        restos = await _sb_get("propiedades", {"org_id": f"eq.{org_previa}", "select": "id", "limit": "1"})
-        contactos = await _sb_get("contactos", {"org_id": f"eq.{org_previa}", "select": "id", "limit": "1"})
-        if not restos and not contactos:
-            await _sb_delete("organizaciones", {"id": f"eq.{org_previa}"})
+        await _sb_delete("organizaciones", {
+            "id": f"eq.{org_previa}", "owner_id": f"eq.{user_id}", "tipo": "neq.empresa",
+        })
 
-    return {"ok": True, "org_id": inv["org_id"], "traer_datos": trae}
+    return {"ok": True, "org_id": inv["org_id"]}
+
+
+# ══════════════════════════════════════════════════════════════════════════
+# VENTANA ÚNICA — conservar los datos de la cuenta anterior o ver lo mismo que
+# el equipo. Solo existe para quien tenga fila en elecciones_datos_empresa. La
+# elección es definitiva; el candado vive en RLS y en core/alcance_datos.py.
+# ══════════════════════════════════════════════════════════════════════════
+
+class EleccionDatosReq(BaseModel):
+    eleccion: str
+
+
+async def _filas_eleccion(params: dict) -> List[dict]:
+    try:
+        return await get_rows("elecciones_datos_empresa", params, timeout=10)
+    except (httpx.HTTPError, RuntimeError) as exc:
+        raise HTTPException(status_code=503, detail="Algo salió mal. Intenta de nuevo.") from exc
+
+
+async def _exigir_sesion(request: Request) -> str:
+    user_id = await get_user_id_from_token(request)
+    if not user_id:
+        raise HTTPException(status_code=401, detail="Inicia sesión.")
+    return user_id
+
+
+@router.get("/org/datos-anteriores")
+async def datos_anteriores(request: Request):
+    """¿Le toca elegir a esta persona? ¿Hay un aviso para el dueño?"""
+    user_id = await _exigir_sesion(request)
+    propia = await _filas_eleccion({"user_id": f"eq.{user_id}", "eleccion": "is.null", "select": "org_id", "limit": "1"})
+    ctx = await get_org_context(user_id)
+    ventana = bool(propia and ctx and ctx["org_id"] == propia[0]["org_id"] and ctx["org_tipo"] == "empresa")
+    aviso = None
+    if ctx and ctx["rol_org"] == "owner":
+        filas = await _filas_eleccion({
+            "org_id": f"eq.{ctx['org_id']}", "eleccion": "eq.conservar", "aviso_visto_el": "is.null",
+            "select": "nombre", "limit": "1"})
+        if filas:
+            aviso = f"{filas[0]['nombre']} decidió conservar los contactos e inmuebles de su cuenta anterior."
+    return {"ventana": ventana, "aviso": aviso}
+
+
+@router.post("/org/datos-anteriores")
+async def elegir_datos_anteriores(req: EleccionDatosReq, request: Request):
+    """Guarda la elección. Una sola vez: la segunda responde 409."""
+    user_id = await _exigir_sesion(request)
+    if req.eleccion not in ("conservar", "equipo"):
+        raise HTTPException(status_code=400, detail="Elección inválida.")
+    ctx = await get_org_context(user_id)
+    if not ctx or ctx["org_tipo"] != "empresa":
+        raise HTTPException(status_code=403, detail="Esta elección no aplica a tu cuenta.")
+    try:
+        filas = await patch_rows("elecciones_datos_empresa", {
+            "user_id": f"eq.{user_id}", "org_id": f"eq.{ctx['org_id']}", "eleccion": "is.null",
+        }, {
+            "eleccion": req.eleccion, "elegida_el": datetime.now(timezone.utc).isoformat(),
+        }, prefer="return=representation", timeout=10)
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=503, detail="No se pudo guardar. Intenta de nuevo.") from exc
+    if not filas:
+        if await _filas_eleccion({"user_id": f"eq.{user_id}", "select": "user_id", "limit": "1"}):
+            raise HTTPException(status_code=409, detail="Ya habías elegido.")
+        raise HTTPException(status_code=403, detail="Esta elección no aplica a tu cuenta.")
+    return {"ok": True, "eleccion": req.eleccion}
+
+
+@router.post("/org/datos-anteriores/aviso-visto")
+async def aviso_datos_visto(request: Request):
+    """El dueño cerró el aviso."""
+    user_id = await _exigir_sesion(request)
+    ctx = await get_org_context(user_id)
+    if not ctx or ctx["rol_org"] != "owner":
+        raise HTTPException(status_code=403, detail="Solo el dueño de la cuenta puede hacer esto.")
+    await _sb_patch("elecciones_datos_empresa", {
+        "org_id": f"eq.{ctx['org_id']}", "eleccion": "eq.conservar", "aviso_visto_el": "is.null",
+    }, {"aviso_visto_el": datetime.now(timezone.utc).isoformat()})
+    return {"ok": True}
 
 
 class RolReq(BaseModel):

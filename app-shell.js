@@ -4250,6 +4250,11 @@ body[data-app="verificador"] .top-header { display: none !important; }
     cecilRollout.src = '/ui/cecil-rollout.js';
     cecilRollout.onload = () => window.bkCecilRollout?.({api: API_BASE, getToken, userId: profile.user.id});
     document.head.appendChild(cecilRollout);
+    // Ventana única de datos de la cuenta anterior (aviso-datos-empresa.js).
+    const avisoDatos = document.createElement('script');
+    avisoDatos.src = 'aviso-datos-empresa.js';
+    avisoDatos.onload = () => bkAvisoDatosEmpresa({ api: API_BASE, getToken, userId: profile.user.id });
+    document.head.appendChild(avisoDatos);
 
 
     // Un admin puede apagar módulos por cuenta desde la Consola, sin tocar

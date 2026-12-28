@@ -153,17 +153,7 @@
         </div>
         <div class="bk-field">
           <div class="bk-hint" id="eq-rol-hint">
-            Entra como parte de tu equipo. Por defecto ve el inventario, pero no los teléfonos de los propietarios ni las comisiones. Tú decides qué información sensible le abres con los interruptores de su tarjeta.
-          </div>
-        </div>
-        <div class="bk-field">
-          <label class="bk-switch">
-            <input type="checkbox" id="eq-traer-datos"/>
-            <span class="bk-switch__track"></span>
-            <span style="font-size:var(--fs-sm);color:var(--ink);">Puede entrar con su información</span>
-          </label>
-          <div class="bk-hint" style="margin-top:var(--sp-2);">
-            Si esta persona ya usa Broquer, su inventario, contactos y demás información se integran a la empresa al aceptar. Si lo dejas apagado, entra con cuenta limpia y su información queda guardada en su cuenta individual.
+            Escribe un correo que todavía no tenga cuenta de Broquer: la invitación crea una cuenta nueva para tu equipo. Por defecto ve el inventario, pero no los teléfonos de los propietarios ni las comisiones. Tú decides qué información sensible le abres con los interruptores de su tarjeta.
           </div>
         </div>
         <div class="bk-alert bk-alert--danger" id="eq-modal-err" hidden style="margin-bottom:var(--sp-4);"></div>
@@ -175,7 +165,7 @@
 
       <div id="eq-modal-ok" hidden>
         <p style="font-size:var(--fs-sm);color:var(--ink-2);line-height:1.6;">
-          Listo. Comparte este link con <strong id="eq-ok-mail"></strong>. Si ya tiene cuenta en Broquer entra con ella; si no, se registra ahí mismo.
+          Listo. Comparte este link con <strong id="eq-ok-mail"></strong>. Ahí crea su cuenta para entrar a tu equipo.
           Vence en 14 días y solo funciona con ese correo.
         </p>
         <div class="eq-link" id="eq-ok-link"></div>
@@ -491,18 +481,25 @@
           <span class="bk-badge ${i.vencida ? 'bk-badge--danger' : ''}">
             ${i.vencida ? 'Vencida' : esc(ETIQUETA_ROL[i.rol_org] || i.rol_org)}
           </span>
-          <button type="button" class="bk-btn bk-btn--ghost bk-btn--sm" data-copiar="${esc(i.link)}">
-            Copiar link
-          </button>
+          ${i.vencida
+            ? `<button type="button" class="bk-btn bk-btn--ghost bk-btn--sm" data-renovar="${esc(i.email)}">Generar otro link</button>`
+            : `<button type="button" class="bk-btn bk-btn--ghost bk-btn--sm" data-copiar="${esc(i.link)}">Copiar link</button>`}
           <button type="button" class="bk-btn bk-btn--quiet bk-btn--sm" data-cancelar="${esc(i.id)}">
             Cancelar
           </button>
         </div>
-        <div class="eq-link">${esc(i.link)}</div>
+        ${i.vencida ? '' : `<div class="eq-link">${esc(i.link)}</div>`}
       `;
       cont.appendChild(card);
 
-      card.querySelector('[data-copiar]').addEventListener('click', (ev) => {
+      card.querySelector('[data-renovar]')?.addEventListener('click', async (ev) => {
+        ev.target.disabled = true;
+        try {
+          await api('/org/invitar', { method: 'POST', body: { email: i.email, rol_org: i.rol_org } });
+          cargarInvitaciones();
+        } catch (e) { ev.target.disabled = false; alert(e.message); }
+      });
+      card.querySelector('[data-copiar]')?.addEventListener('click', (ev) => {
         navigator.clipboard.writeText(ev.target.dataset.copiar);
         ev.target.textContent = 'Copiado';
         setTimeout(() => { ev.target.textContent = 'Copiar link'; }, 1600);
@@ -525,7 +522,6 @@
     $('#eq-modal-ok').hidden = true;
     $('#eq-modal-err').hidden = true;
     $('#eq-email').value = '';
-    $('#eq-traer-datos').checked = false;
     $('#eq-email').focus();
   }
   function cerrarModal() { $('#eq-modal').classList.remove('is-open'); }
@@ -549,7 +545,7 @@
       btn.textContent = 'Creando…';
       try {
         const r = await api('/org/invitar', {
-          method: 'POST', body: { email, rol_org: 'agente', traer_datos: $('#eq-traer-datos').checked },
+          method: 'POST', body: { email, rol_org: 'agente' },
         });
         $('#eq-ok-mail').textContent = r.email;
         $('#eq-ok-link').textContent = r.link;

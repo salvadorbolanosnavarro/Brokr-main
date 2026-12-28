@@ -8,6 +8,7 @@ from datetime import datetime, timedelta, timezone
 import httpx
 from fastapi import APIRouter
 
+from core.alcance_datos import empresa_obligada
 from core.config import settings
 from core.database import get_rows, patch_rows
 
@@ -28,7 +29,7 @@ async def _revisar_recordatorios():
             tareas = await get_rows(
                 "tareas",
                 {
-                    "select": "id,user_id,titulo,fecha_entrega,recordatorio_minutos_antes",
+                    "select": "id,user_id,org_id,titulo,fecha_entrega,recordatorio_minutos_antes",
                     "completada": "eq.false", "recordatorio_enviado": "eq.false",
                     # Las que vencieron hace más de 6 h ya no se avisan (ver abajo): si se
                     # piden, las viejas llenan el lote y tapan las de hoy.
@@ -67,6 +68,14 @@ async def _revisar_recordatorios():
         # pasó DEMASIADO tiempo (el servidor estuvo caído, por ejemplo) para
         # no mandar un alud de avisos viejos.
         if ahora - fecha > timedelta(hours=6):
+            continue
+        # Quien eligió ver solo lo de su empresa no recibe avisos de tareas anteriores.
+        try:
+            empresa = await empresa_obligada(t.get("user_id"))
+        except Exception as e:
+            _recordatorios_log.warning("No se pudo revisar el alcance de la tarea %s: %s", t["id"], e)
+            continue
+        if empresa and t.get("org_id") != empresa:
             continue
 
         restantes = int((fecha - ahora).total_seconds() // 60)

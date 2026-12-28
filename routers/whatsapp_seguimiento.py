@@ -22,7 +22,8 @@ from datetime import datetime, timedelta, timezone
 from fastapi import HTTPException, Request
 from pydantic import BaseModel
 
-from routers.whatsapp_identidad import contexto_para_ia, quitar_nombre_no_confirmado, sin_ia
+from core.alcance_datos import fijar_usuario
+from routers.whatsapp_identidad import contexto_para_ia, marca_sin_ia_oculta, quitar_nombre_no_confirmado, sin_ia
 
 HORAS_VALIDAS = (2, 4, 8, 12)
 VENTANA_HORAS = 23          # margen antes de que Meta cierre las 24 h
@@ -128,6 +129,7 @@ async def revisar_seguimientos(*, sb_get, sb_patch, _in_filter, _entrenamiento_d
     for numero in numeros:
         if numero.get("ia_enabled") is False or numero.get("token_valido") is False:
             continue
+        fijar_usuario(numero["user_id"])
         entren = await _entrenamiento_de(numero["user_id"], numero["id"])
         cfg = config_de(entren)
         if not cfg["activo"] or not entren.get("activo", True):
@@ -186,7 +188,8 @@ async def _uno(conv, numero, entren, cfg, ahora, *, sb_get, sb_patch, _ia_decide
         crm = await sb_get("contactos", {"id": f"eq.{contacto['contacto_crm_id']}",
                                          "select": "id,nombre,apellido,tipo,etiquetas,notas,descripcion_privada",
                                          "limit": "1"})
-        fila_crm = crm[0] if crm else None
+        fila_crm = crm[0] if crm else await marca_sin_ia_oculta(
+            numero["user_id"], contacto["contacto_crm_id"], sb_get)
     if sin_ia(fila_crm):
         return False
 

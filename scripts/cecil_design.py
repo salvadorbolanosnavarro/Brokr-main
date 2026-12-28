@@ -260,7 +260,46 @@ def _mi_sitio(text):
         "  } finally {\n    btn.disabled = false;\n  }\n}\n\n/* ── Testimonios", 'the repeated link message')
 
 
+# Company invitations only create new accounts (owner, 2026-12-28): the texts and
+# the behaviour come from production; the snapshot keeps its own design.
+def _swap(name, text, patterns, what):
+    for pattern in patterns:
+        text = _sub(text, pattern, _production(name, pattern, what), what)
+    return text
+
+
+def _unirse(text):
+    return _swap('unirse.html', text, [r'^    <!-- Estado: inválida o vencida -->.*?^</script>$'], 'the invitation page')
+
+
+def _login(text):
+    text = _sub(text, r"const _urlInv=.*?localStorage\.getItem\('inv_pendiente'\)\|\|'';", "INV_TOKEN=_q.get('inv')||'';", 'the invitation sign-up')
+    text = _sub(text, r"^\(async\(\)=>\{if\(!INV_TOKEN\)return;[^\n]*\n", '', 'the invitation sign-up')
+    text = _swap('login.html', text, [r'<p><strong id="inv-empresa">.*?</p>'], 'the invitation notice')
+    return _once(text, '<script src="paises.js"></script>', '<script src="invitacion-registro.js"></script>\n<script src="paises.js"></script>', 'the invitation sign-up')
+
+
+def _equipo(text):
+    return _swap('equipo.html', text, [r'^      <div id="eq-modal-form">.*?^      </div>\n(?=\n      <div id="eq-modal-ok")',
+        r'^          Listo\. Comparte este link.*?^        </p>', r'^      card\.className = \'bk-card bk-card--pad\';\n      card\.innerHTML = `\n        <div class="eq-inv">.*?^      card\.querySelector\(\'\[data-cancelar\]\'\)',
+        r'^  function abrirModal\(\) \{.*?^  \}$', r"^          method: 'POST', body: \{ email, rol_org: 'agente'[^\n]*$"], 'the invitations')
+
+
+def _soporte(text):
+    return _swap('soporte.html', text, [r'^          Si [^\n]*a una empresa, ¿qué pasa con [^\n]*$'] + [
+        r'(?<=<div class="faq-a">)' + inicio + r'[^\n]*(?=</div>$)' for inicio in (
+            '(?:Sí, sin borrar ni recrear|No con esa misma cuenta)', '(?:Depende de cómo te invitaron|Nada cambia)',
+            'Desde el módulo <strong>Equipo</strong> decides todo')], 'Help: companies')
+
+
+def _legal(text):
+    return _swap('legal.html', text, [r'^<p class="h2">3\.7\. (?=Inc).*?(?=^<p class="h2">3\.9\. Terminación)',
+        r'^<p>En la modalidad "[^"]*", la información registrada bajo una organización[^\n]*$',
+        r'<p class="doc-date">Fecha de última actualización[^\n]*$'], 'the company clauses')
+
+
 PAGES = {
+    'unirse.html': _unirse, 'login.html': _login, 'equipo.html': _equipo, 'soporte.html': _soporte, 'legal.html': _legal,
     'app-shell.js': _app_shell, 'index.html': _index, 'home-design.js': _home_design, 'whatsapp.html': _whatsapp,
     'image-cleaner.html': _image_cleaner, 'contratos.html': _contratos, 'guia-agente.html': _guia, 'mi-sitio.html': _mi_sitio,
     'ui/cecil-production.css': lambda text: text + CSS,

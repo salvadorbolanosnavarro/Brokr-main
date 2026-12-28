@@ -11,6 +11,7 @@ from typing import Any, Mapping, Optional
 import json
 import httpx
 
+from core.alcance_datos import acotar
 from core.config import settings
 
 
@@ -176,7 +177,7 @@ async def count_rows(
     timeout: httpx.Timeout | float = DEFAULT_TIMEOUT,
 ) -> int:
     """Cuenta filas exacto (Prefer: count=exact) sin traerlas."""
-    base = {k: v for k, v in dict(params).items() if k not in ("limit", "offset", "order")}
+    base = {k: v for k, v in (await acotar(table, params)).items() if k not in ("limit", "offset", "order")}
     base.setdefault("select", "id")
     async with httpx.AsyncClient(timeout=timeout) as client:
         response = await client.get(
@@ -201,7 +202,7 @@ async def get_rows(
 ) -> list[dict[str, Any]]:
     return await _get_rows(
         table,
-        params,
+        await acotar(table, params),
         headers=service_headers(),
         timeout=timeout,
     )
@@ -235,11 +236,12 @@ async def get_service_json(
     status but intentionally accepted any valid JSON shape. Transport and JSON
     decoding errors propagate; callers may translate HTTP status errors locally.
     """
+    filtros = await acotar(table, params)
     async with httpx.AsyncClient(timeout=timeout) as client:
         response = await client.get(
             rest_url(table),
             headers=service_headers(),
-            params=dict(params),
+            params=filtros,
         )
     _require_response_status(response, accepted_statuses)
     return response.json()
@@ -392,11 +394,12 @@ async def patch_rows(
     pin an exact legacy status set while the default continues accepting all
     ordinary 2xx responses.
     """
+    filtros = await acotar(table, params)
     async with httpx.AsyncClient(timeout=timeout) as client:
         response = await client.patch(
             rest_url(table),
             headers=service_headers(prefer=prefer),
-            params=dict(params),
+            params=filtros,
             json=dict(payload),
         )
     _require_response_status(response, accepted_statuses)
@@ -421,11 +424,12 @@ async def patch_rows_no_response(
     that contract while still centralizing credentials, URL construction and
     optional exact-status validation.
     """
+    filtros = await acotar(table, params)
     async with httpx.AsyncClient(timeout=timeout) as client:
         response = await client.patch(
             rest_url(table),
             headers=service_headers(prefer=prefer),
-            params=dict(params),
+            params=filtros,
             json=dict(payload),
         )
     _require_response_status(response, accepted_statuses)
@@ -445,10 +449,11 @@ async def delete_rows(
     ordinary 2xx response accepted. Migrations that depended on a specific
     Prefer value or exact success-status set can make that contract explicit.
     """
+    filtros = await acotar(table, params)
     async with httpx.AsyncClient(timeout=timeout) as client:
         response = await client.delete(
             rest_url(table),
             headers=service_headers(prefer=prefer),
-            params=dict(params),
+            params=filtros,
         )
     _require_response_status(response, accepted_statuses)

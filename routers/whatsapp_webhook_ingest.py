@@ -4,6 +4,7 @@ Behavior-preserving extraction from whatsapp.py. Dependencies are injected so
 legacy wrappers and monkeypatch semantics remain under whatsapp.py.
 """
 
+from core.alcance_datos import fijar_usuario
 from core.telefonos import variantes_wa
 from routers.whatsapp_contexto import anuncio, cita, filas_de_historial, reaccion, texto_de_eco
 from routers.whatsapp_send_errors import cambio_por_acuse
@@ -39,6 +40,7 @@ async def _persistir_entrantes_core(
             if not numero:
                 log.warning("Número no registrado en wa2_numeros: %s — ignorado", phone_number_id)
                 continue
+            fijar_usuario(numero.get("user_id"))
             contactos_meta = {c["wa_id"]: c.get("profile", {}).get("name") for c in val.get("contacts", [])}
 
             # Estos eventos solo los manda Meta cuando el número está en

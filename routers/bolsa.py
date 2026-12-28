@@ -32,6 +32,7 @@ import httpx
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel
 
+from core.alcance_datos import acotar
 from core.auth import require_user_id
 from core.config import settings
 from core.catalogo_inmuebles import OPERACION_KEYS, TIPO_KEYS, es_error_columna_faltante, tipo_familia
@@ -273,13 +274,13 @@ async def bolsa_mis(request: Request):
             r = await client.get(
                 rest_url("propiedades"),
                 headers=service_headers(),
-                params={
+                params=await acotar("propiedades", {
                     "user_id": f"eq.{uid}",
                     "estatus": "eq.activa",
                     "select":  "*",
                     "order":   "updated_at.desc.nullslast",
                     "limit":   "300",
-                },
+                }),
             )
             if r.status_code != 200:
                 raise HTTPException(500, "No se pudo leer tu inventario.")
@@ -328,7 +329,7 @@ async def _patch_propia(uid: str, propiedad_id: str, cambios: dict) -> None:
         r = await client.patch(
             rest_url("propiedades"),
             headers=service_headers(prefer="return=representation"),
-            params={"id": f"eq.{propiedad_id}", "user_id": f"eq.{uid}"},
+            params=await acotar("propiedades", {"id": f"eq.{propiedad_id}", "user_id": f"eq.{uid}"}),
             json=cambios,
         )
         if r.status_code not in (200, 201):
