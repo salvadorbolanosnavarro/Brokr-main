@@ -7,6 +7,7 @@ import httpx
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
+from core.alcance_datos import alcance_completo
 from core.config import settings
 from core.database import call_service_rpc, get_rows, get_service_json
 from core.legacy_admin import require_legacy_admin
@@ -86,11 +87,12 @@ async def _storage_rutas_fotos_de_usuario(user_id: str) -> dict:
     prefijo_pub = f"{SUPABASE_URL}/storage/v1/object/public/"
     try:
         try:
-            filas = await get_rows(
-                "propiedades",
-                {"user_id": f"eq.{user_id}", "select": "fotos", "limit": "10000"},
-                timeout=30,
-            )
+            with alcance_completo():  # se borra todo lo suyo, también lo que no ve
+                filas = await get_rows(
+                    "propiedades",
+                    {"user_id": f"eq.{user_id}", "select": "fotos", "limit": "10000"},
+                    timeout=30,
+                )
         except httpx.HTTPStatusError:
             filas = []
         for fila in filas:

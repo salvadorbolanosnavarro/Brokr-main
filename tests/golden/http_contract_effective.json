@@ -1,5 +1,5 @@
 {
-  "count": 389,
+  "count": 392,
   "operations": [
     {
       "body": false,
@@ -2626,6 +2626,34 @@
       "responses": [
         "200",
         "422"
+      ]
+    },
+    {
+      "body": false,
+      "method": "GET",
+      "params": [],
+      "path": "/org/datos-anteriores",
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "body": true,
+      "method": "POST",
+      "params": [],
+      "path": "/org/datos-anteriores",
+      "responses": [
+        "200",
+        "422"
+      ]
+    },
+    {
+      "body": false,
+      "method": "POST",
+      "params": [],
+      "path": "/org/datos-anteriores/aviso-visto",
+      "responses": [
+        "200"
       ]
     },
     {

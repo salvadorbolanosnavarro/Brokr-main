@@ -8,7 +8,7 @@ from routers.whatsapp_contexto import historial_previo
 from routers.whatsapp_herramientas import por_ids
 from routers.whatsapp_identidad import (
     clase_de_contacto, contexto_para_ia, es_prospecto, nombre_autopresentado, nombre_crm,
-    quitar_nombre_no_confirmado, sin_ia,
+    marca_sin_ia_oculta, quitar_nombre_no_confirmado, sin_ia,
 )
 
 
@@ -44,7 +44,8 @@ async def _responder_conversacion_core(item: dict, numero: dict, user_id: str, *
         filas_crm = await sb_get("contactos", {
             "id": f"eq.{contacto['contacto_crm_id']}",
             "select": "id,nombre,apellido,tipo,etiquetas,notas,descripcion_privada", "limit": "1"})
-        fila_crm = filas_crm[0] if filas_crm else None
+        fila_crm = filas_crm[0] if filas_crm else await marca_sin_ia_oculta(
+            user_id, contacto["contacto_crm_id"], sb_get)
     if sin_ia(fila_crm):
         if conv.get("ai_enabled") or (conv.get("ia_modo") or "auto") != "off":
             await sb_patch("wa2_conversaciones", {"id": f"eq.{item['conversacion_id']}"},

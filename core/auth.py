@@ -10,6 +10,7 @@ from typing import Optional
 import httpx
 from fastapi import HTTPException, Request, status
 
+from core.alcance_datos import fijar_usuario
 from core.config import settings
 
 
@@ -81,6 +82,7 @@ async def get_user_id_from_token(request: Request) -> Optional[str]:
         return None
     if rows[0].get("activo") is False:
         return None
+    fijar_usuario(user_id)
     return user_id
 
 

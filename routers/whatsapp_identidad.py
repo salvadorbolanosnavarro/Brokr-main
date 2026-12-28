@@ -17,6 +17,7 @@ from __future__ import annotations
 import re
 import unicodedata
 
+from core.alcance_datos import alcance_completo, empresa_obligada
 from core.telefonos import clave_telefono
 
 NAME_SOURCES = ("crm", "whatsapp_profile", "self_reported", "manual")
@@ -59,6 +60,16 @@ def sin_ia(fila_crm: dict | None) -> bool:
     if isinstance(etiquetas, str):
         etiquetas = [etiquetas]
     return any(_sin_acentos(str(e)).strip().lower() in _ETIQUETAS_SIN_IA for e in etiquetas)
+
+
+async def marca_sin_ia_oculta(user_id: str, crm_id: str, sb_get) -> dict | None:
+    """Quien eligió ver solo lo de su empresa ya no ve este contacto, pero si lo
+    marcó como colega o "no IA", la IA sigue sin contestarle. No regresa nada más."""
+    if not await empresa_obligada(user_id):
+        return None
+    with alcance_completo():
+        filas = await sb_get("contactos", {"id": f"eq.{crm_id}", "select": "tipo,etiquetas", "limit": "1"})
+    return filas[0] if filas and sin_ia(filas[0]) else None
 
 
 def es_prospecto(contacto_wa2: dict | None, fila_crm: dict | None) -> bool:
