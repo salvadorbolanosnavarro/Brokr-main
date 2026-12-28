@@ -121,6 +121,7 @@ def mapear_tarea(t: dict, r: Resolver) -> dict:
         "descripcion": _txt(t.get("description"), 4000),
         "categoria": _txt(t.get("category"), 60),
         "fecha_entrega": _fecha_entrega(t.get("due")),
+        "sin_hora": len(str(t.get("due") or "")) == 10,   # EasyBroker sólo dio el día
         "completada": completada,
         "fecha_completada": t.get("completed_at") if completada else None,
         "contacto_id": contactos[0] if contactos else None,

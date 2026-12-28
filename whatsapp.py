@@ -1151,7 +1151,7 @@ async def wa2_contacto_patch(contacto_id: str, request: Request):
     return await wa2_contacto_patch_core(
         contacto_id, request,
         _require_user=_require_user, _ids_visibles=_ids_visibles, _in_filter=_in_filter,
-        _now=_now, sb_patch=sb_patch,
+        _now=_now, sb_get=sb_get, sb_patch=sb_patch,
     )
 
 

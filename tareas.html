@@ -555,6 +555,7 @@ function horaCorta(iso) {
   try { return new Date(iso).toLocaleTimeString('es-MX', { hour:'numeric', minute:'2-digit' }); }
   catch { return ''; }
 }
+function cuandoVence(t) { return fechaCorta(t.fecha_entrega) + (t.sin_hora ? '' : ' · ' + horaCorta(t.fecha_entrega)); }
 function fechaHora(iso) {
   if (!iso) return '';
   try {
@@ -831,7 +832,7 @@ function filaTarea(t, mostrarVencida) {
     <div class="tk-main" onclick="tkAbrirEditar('${esc(String(t.id))}')" style="cursor:pointer" title="Abrir tarea">
       <div class="tk-title">${esc(t.titulo)}</div>
       <div class="tk-meta">
-        ${due ? `<span class="tk-due${vencida ? ' is-overdue' : ''}">${vencida ? 'Vencida · ' : ''}${fechaCorta(t.fecha_entrega)} · ${horaCorta(t.fecha_entrega)}</span>` : ''}
+        ${due ? `<span class="tk-due${vencida ? ' is-overdue' : ''}">${vencida ? 'Vencida · ' : ''}${cuandoVence(t)}</span>` : ''}
         ${asignadoHtml}
         ${vinculoChip(t)}
         ${adjuntosChip(t)}
@@ -908,6 +909,7 @@ async function crearTarea() {
     // 6h para atrás. new Date(...) interpreta el texto en la hora LOCAL del
     // navegador, y toISOString() sí da el instante UTC correcto.
     fecha_entrega: fecha ? new Date(fecha + 'T12:00:00').toISOString() : null,
+    sin_hora: !!fecha,
     contacto_id: vinculo.startsWith('c:') ? vinculo.slice(2) : null,
     propiedad_id: vinculo.startsWith('p:') ? vinculo.slice(2) : null,
   };
@@ -1055,7 +1057,7 @@ function tkAbrirEditar(id) {
     // -que da el día en UTC- con toTimeString -que da la hora local-, porque
     // cerca de medianoche eso puede mostrar el día equivocado).
     g('tke-fecha').value = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
-    g('tke-hora').value = pad(d.getHours()) + ':' + pad(d.getMinutes());
+    g('tke-hora').value = t.sin_hora ? '' : pad(d.getHours()) + ':' + pad(d.getMinutes());
   } else {
     g('tke-fecha').value = '';
     g('tke-hora').value = '';
@@ -1160,6 +1162,7 @@ async function tkGuardarEdicion() {
     // toISOString() para el instante UTC real, en vez de mandar el texto
     // "fecha+T+hora" pelón que Postgres confundiría con UTC.
     fecha_entrega: fecha ? new Date(fecha + 'T' + hora + ':00').toISOString() : null,
+    sin_hora: !!fecha && !g('tke-hora').value,
     notas: g('tke-notas').value.trim() || null,
     // Si se cambia la fecha/hora hay que resetear el aviso: si ya se había
     // mandado el recordatorio (o el servidor ya lo había descartado por

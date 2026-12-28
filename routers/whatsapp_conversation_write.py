@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from core.whatsapp_calificacion import calificar_en_crm
+
 
 async def wa2_conversacion_patch_core(conversacion_id: str, req, request, *,
                                       _require_user, _ids_visibles, sb_get,
@@ -28,4 +30,5 @@ async def wa2_conversacion_patch_core(conversacion_id: str, req, request, *,
                            {"ai_enabled": modo != "off"})
     if req.etapa is not None:
         await sb_patch("wa2_contactos", {"id": f"eq.{conv_rows[0]['contacto_id']}"}, {"etapa": req.etapa})
+        await calificar_en_crm(conv_rows[0]['contacto_id'], sb_get=sb_get, sb_patch=sb_patch)
     return {"ok": True}

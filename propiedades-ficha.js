@@ -698,6 +698,7 @@ async function pdAgregarTarea() {
       // La columna es timestamptz: new Date(texto) lo lee en hora local y
       // toISOString() da el instante UTC correcto.
       fecha_entrega: fecha ? new Date(fecha + 'T' + hora + ':00').toISOString() : null,
+      sin_hora: !!fecha && !g('pd-tarea-hora').value,
     });
     const nueva = Array.isArray(creada) ? creada[0] : creada;
     if (nueva && nueva.id) {

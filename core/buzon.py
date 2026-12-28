@@ -21,6 +21,7 @@ import httpx
 
 from core.database import call_service_rpc, get_rows, patch_rows, post_rows
 from core.paises import datos_pais, pais_de_usuario
+from core.whatsapp_calificacion import POR_CALIFICAR
 
 log = logging.getLogger("broquer.buzon")
 
@@ -175,13 +176,14 @@ async def contacto_para(org_id: str, user_id: str, nombre: str, telefono: str, e
     if not (nombre or t or m):
         return None
     ahora = ahora_iso()
+    es_chat = canal == "whatsapp"   # un chat entra al pipeline hasta calificarse
     fila = {
         "id": nuevo_id_contacto(), "user_id": user_id, "org_id": org_id,
         "nombre": (nombre or telefono or email or "Sin nombre").upper()[:120],
         "telefono": telefono or None, "email": m or None,
         "fuente": (fuente or {}).get("nombre") or CANALES.get(canal), "fuente_id": (fuente or {}).get("id"),
-        "es_potencial": True, "estatus": "nuevo", "tipo": "comprador",
-        "etiquetas": [], "operaciones": [], "created_at": ahora, "updated_at": ahora,
+        "es_potencial": not es_chat, "estatus": "nuevo", "tipo": "comprador",
+        "etiquetas": ["WhatsApp 2.0", POR_CALIFICAR] if es_chat else [], "operaciones": [], "created_at": ahora, "updated_at": ahora,
     }
     try:
         creados = await post_rows("contactos", fila)

@@ -1,6 +1,7 @@
 """Canonical WhatsApp 2.0 CRM contact creation and synchronization."""
 from __future__ import annotations
 
+from core.whatsapp_calificacion import POR_CALIFICAR, cambios_por_calificar
 from routers.whatsapp_identidad import es_prospecto, nombre_crm
 
 
@@ -33,7 +34,8 @@ async def _crear_contacto_crm_core(
         "telefono": telefono, "wa": telefono,
         "tipo": "comprador", "fuente": "WhatsApp",
         "notas": "Prospecto creado automáticamente por WhatsApp 2.0.",
-        "es_potencial": True, "etiquetas": ["WhatsApp 2.0"],
+        "es_potencial": False,   # entra al pipeline al calificarse
+        "etiquetas": ["WhatsApp 2.0", POR_CALIFICAR],
         "operaciones": [],
         "created_at": _now(), "updated_at": _now(),
     }
@@ -70,6 +72,7 @@ async def _sincronizar_contacto_crm_core(
         rows = await sb_get("contactos", {"id": f"eq.{crm_id}",
                                           "select": "notas,nombre,apellido,tipo,etiquetas", "limit": "1"})
         fila_crm = rows[0] if rows else None
+        cambios.update(cambios_por_calificar(contacto_wa2, fila_crm))
         # El tipo solo se ajusta a prospectos; a un cliente, colega o
         # propietario que ya estaba en el CRM nunca se le cambia.
         busca = (resultado_ia.get("busca") or "").strip().lower()

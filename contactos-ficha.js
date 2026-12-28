@@ -759,6 +759,7 @@ async function crearTareaVinculada() {
       // texto en la hora LOCAL del navegador; toISOString() da el instante
       // UTC real (mismo arreglo que tareas.html).
       fecha_entrega: fecha ? new Date(fecha + 'T' + hora + ':00').toISOString() : null,
+      sin_hora: !!fecha && !document.getElementById('tarea-nueva-hora').value,
     });
     const nueva = Array.isArray(creada) ? creada[0] : creada;
     if (nueva && nueva.id) {

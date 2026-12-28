@@ -27,6 +27,7 @@
   function aviso() { window.dispatchEvent(new Event('brokr-buzon-cambio')); }
 
   // ── Lista ──
+  var POR_PAGINA = 200;
   async function cargar() {
     var qs = new URLSearchParams({ estado: S.estado });
     [['canal', 'bz-f-canal'], ['fuente_id', 'bz-f-fuente'], ['asignado', 'bz-f-asignado'], ['propiedad_id', 'bz-f-prop']].forEach(function (p) {
@@ -34,12 +35,32 @@
     });
     try {
       var d = await api('/buzon?' + qs.toString());
-      S.leads = d.leads || []; S.es_admin = !!d.es_admin;
+      S.leads = d.leads || []; S.total = d.total || S.leads.length; S.qs = qs.toString(); S.es_admin = !!d.es_admin;
     } catch (e) {
       g('bz-items').innerHTML = '<div class="bz-vacio">' + esc(e.message) + '</div>'; return;
     }
     pintarLista();
     if (S.activo && !S.leads.some(function (l) { return l.id === S.activo; }) && window.innerWidth > 860) cerrarDetalle();
+  }
+  // Los siguientes, al final de la lista (el total viene del servidor).
+  async function cargarMas(btn) {
+    btn.disabled = true; btn.textContent = 'Cargando…';
+    var qs = S.qs;
+    try {
+      var d = await api('/buzon?' + qs + '&offset=' + S.leads.length);
+      if (qs !== S.qs) return;
+      var ya = {}; S.leads.forEach(function (l) { ya[l.id] = 1; });
+      S.leads = S.leads.concat((d.leads || []).filter(function (l) { return !ya[l.id]; }));
+      S.total = (d.leads || []).length ? d.total : S.leads.length;
+      pintarLista();
+    } catch (e) { btn.disabled = false; btn.textContent = 'Cargar más'; toast(e.message); }
+  }
+  function pintarTotal() {
+    var n = S.total.toLocaleString('es-MX'), mas = S.leads.length < S.total;
+    g('bz-items').insertAdjacentHTML('beforeend', '<div class="bz-vacio" id="bz-total">' +
+      (mas ? 'Mostrando ' + S.leads.length.toLocaleString('es-MX') + ' de ' + n + '<br><button type="button" class="bk-btn bk-btn--ghost bk-btn--sm" id="bz-mas" style="margin-top:8px">Cargar más</button>'
+        : n + (S.total === 1 ? ' conversación' : ' conversaciones')) + '</div>');
+    if (mas) g('bz-mas').onclick = function () { cargarMas(this); };
   }
   function pintarLista() {
     var cont = g('bz-items');
@@ -58,6 +79,7 @@
         '<span class="bz-item__fila"><span class="bz-item__nombre">' + esc(l.nombre || l.telefono || l.email || 'Sin nombre') + '</span><span class="bz-item__hora">' + esc(hace(l.ultimo_mensaje_en)) + '</span></span>' +
         '<span class="bz-item__msg">' + esc(l.mensaje || '') + '</span><span class="bz-chips">' + chips + '</span></span></button>';
     }).join('');
+    pintarTotal();
   }
 
   // ── Detalle ──
@@ -234,7 +256,7 @@
       }
       abrir(id);
     }
-    setInterval(function () { if (!document.hidden && !S.activo) cargar(); }, 60000);
+    setInterval(function () { if (!document.hidden && !S.activo && S.leads.length <= POR_PAGINA) cargar(); }, 60000);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

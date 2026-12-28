@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from core.whatsapp_calificacion import calificar_en_crm
+
 
 async def wa2_agendar_core(req, request, *, _require_user, _ids_visibles, sb_get,
                            _in_filter, HTTPException, sb_patch, _entrenamiento_de,
@@ -26,6 +28,7 @@ async def wa2_agendar_core(req, request, *, _require_user, _ids_visibles, sb_get
         numero_rows = await sb_get("wa2_numeros", {"id": f"eq.{conv['numero_id']}", "select": "*", "limit": "1"})
         numero = numero_rows[0] if numero_rows else None
         await sb_patch("wa2_contactos", {"id": f"eq.{conv['contacto_id']}"}, {"etapa": "Cita"})
+        await calificar_en_crm(conv['contacto_id'], sb_get=sb_get, sb_patch=sb_patch)
 
     titulo = req.titulo.strip() or "Visita"
     if contacto and contacto.get("nombre") and contacto["nombre"] not in titulo:

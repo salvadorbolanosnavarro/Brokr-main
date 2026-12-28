@@ -6,6 +6,7 @@ from pydantic import BaseModel
 
 from routers.whatsapp_access import _ids_visibles, _require_user
 from routers.whatsapp_cloud_api import send_document as _wa_send_document
+from core.whatsapp_calificacion import calificar_en_crm
 from routers.whatsapp_data import sb_get, sb_patch, sb_post
 from routers.whatsapp_handoff import entrenamiento_de as _entrenamiento_de
 from routers.whatsapp_time import construir_ics as _construir_ics, fecha_hora_utc_iso as _fecha_hora_utc_iso
@@ -50,6 +51,7 @@ async def wa2_agendar(req: AgendarReq, request: Request):
         )
         numero = numero_rows[0] if numero_rows else None
         await sb_patch("wa2_contactos", {"id": f"eq.{conv['contacto_id']}"}, {"etapa": "Cita"})
+        await calificar_en_crm(conv['contacto_id'], sb_get=sb_get, sb_patch=sb_patch)
 
     titulo = req.titulo.strip() or "Visita"
     if contacto and contacto.get("nombre") and contacto["nombre"] not in titulo:

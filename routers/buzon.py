@@ -13,9 +13,11 @@
 # ──────────────────────────────────────────────────────────────────────────
 from __future__ import annotations
 
+import asyncio
 import logging
 from datetime import datetime
 from typing import Any, Dict, List, Optional
+from uuid import UUID
 
 import httpx
 from fastapi import APIRouter, HTTPException, Request
@@ -23,7 +25,7 @@ from pydantic import BaseModel
 
 from core import buzon as B
 from core.auth import get_user_id_from_token
-from core.database import delete_rows, get_rows, patch_rows, post_rows
+from core.database import count_rows, delete_rows, get_rows, patch_rows, post_rows
 from routers.organizaciones import get_org_context, permiso_efectivo
 
 router = APIRouter(prefix="/buzon", tags=["buzon"])
@@ -61,33 +63,78 @@ async def _lead(ctx: dict, lead_id: str) -> dict:
     return filas[0]
 
 
+def _momento(iso: str) -> datetime:
+    return datetime.fromisoformat(iso.replace("Z", "+00:00"))
+
+
 def _segundos(a: Optional[str], b: Optional[str]) -> Optional[int]:
     if not a or not b:
         return None
     try:
-        return max(0, int((datetime.fromisoformat(b.replace("Z", "+00:00")) -
-                           datetime.fromisoformat(a.replace("Z", "+00:00"))).total_seconds()))
+        return max(0, int((_momento(b) - _momento(a)).total_seconds()))
     except Exception:
         return None
 
 
+_LOTE_CONVERSACIONES = 80
+
+
+async def _primeras_respuestas(leads: List[dict]) -> Dict[str, List[str]]:
+    """Mensajes del agente por conversación, en pocas consultas y a la vez."""
+    async def lote(grupo: List[dict]) -> List[dict]:
+        filas: List[dict] = []
+        try:
+            while True:
+                pagina = await get_rows("wa2_mensajes", {
+                    "conversacion_id": f"in.({','.join(sorted({l['referencia'] for l in grupo}))})", "direction": "eq.out",
+                    "created_at": f"gte.{min(l['created_at'] for l in grupo)}",
+                    "select": "conversacion_id,created_at", "order": "created_at.asc,id.asc",
+                    "limit": "1000", "offset": str(len(filas))}, timeout=15)
+                filas += pagina
+                if len(pagina) < 1000:
+                    return filas
+        except httpx.HTTPError:
+            return filas
+    grupos = [leads[i:i + _LOTE_CONVERSACIONES] for i in range(0, len(leads), _LOTE_CONVERSACIONES)]
+    salida: Dict[str, List[str]] = {}
+    for filas in await asyncio.gather(*(lote(g) for g in grupos)):
+        for m in filas:
+            salida.setdefault(m["conversacion_id"], []).append(m["created_at"])
+    return salida
+
+
+def _es_uuid(v: Any) -> bool:
+    try:
+        return bool(UUID(str(v)))
+    except ValueError:
+        return False
+
+
 async def _completar_primera_respuesta(leads: List[dict]) -> None:
     """Para WhatsApp, la primera respuesta es el primer mensaje del agente en
-    la conversación después de que entró el lead."""
-    for l in leads:
-        if l.get("primera_respuesta_en") or l.get("canal") != "whatsapp" or not l.get("referencia"):
-            continue
+    la conversación después de que entró el lead. Se busca para todos juntos:
+    de uno en uno, 120 leads sin responder tardaban 20 segundos."""
+    pendientes = [l for l in leads if not l.get("primera_respuesta_en") and l.get("canal") == "whatsapp"
+                  and l.get("created_at") and _es_uuid(l.get("referencia"))]
+    if not pendientes:
+        return
+    enviados = await _primeras_respuestas(pendientes)
+    nuevos = []
+    for l in pendientes:
+        entro = _momento(l["created_at"])
+        primera = next((m for m in enviados.get(l["referencia"], []) if _momento(m) >= entro), None)
+        if primera:
+            l["primera_respuesta_en"] = primera
+            nuevos.append(l)
+
+    async def guardar(l: dict) -> None:
         try:
-            msgs = await get_rows("wa2_mensajes", {
-                "conversacion_id": f"eq.{l['referencia']}", "direction": "eq.out",
-                "created_at": f"gte.{l['created_at']}", "select": "created_at",
-                "order": "created_at.asc", "limit": "1"})
-        except httpx.HTTPStatusError:
-            continue
-        if msgs:
-            l["primera_respuesta_en"] = msgs[0]["created_at"]
             await patch_rows("buzon_leads", {"id": f"eq.{l['id']}", "primera_respuesta_en": "is.null"},
-                             {"primera_respuesta_en": msgs[0]["created_at"]})
+                             {"primera_respuesta_en": l["primera_respuesta_en"]})
+        except httpx.HTTPError as e:
+            log.warning("No se guardó la primera respuesta de un lead: %s", type(e).__name__)
+    for i in range(0, len(nuevos), 20):
+        await asyncio.gather(*(guardar(l) for l in nuevos[i:i + 20]))
 
 
 # ══════════════════════════════════════════════════════════════════════════
@@ -95,10 +142,11 @@ async def _completar_primera_respuesta(leads: List[dict]) -> None:
 # ══════════════════════════════════════════════════════════════════════════
 @router.get("")
 async def listar(request: Request, estado: str = "sin_atender", canal: str = "", fuente_id: str = "",
-                 asignado: str = "", propiedad_id: str = "", limit: int = 200):
+                 asignado: str = "", propiedad_id: str = "", limit: int = 200, offset: int = 0):
     ctx = await _ctx(request)
     p = _filtro_visibilidad(ctx)
-    p.update({"select": "*", "order": "ultimo_mensaje_en.desc", "limit": str(max(1, min(limit, 500)))})
+    p.update({"select": "*", "order": "ultimo_mensaje_en.desc,id.desc", "limit": str(max(1, min(limit, 500))),
+              "offset": str(max(0, offset))})
     if estado in B.ESTADOS:
         p["estado"] = f"eq.{estado}"
     if canal:
@@ -114,7 +162,7 @@ async def listar(request: Request, estado: str = "sin_atender", canal: str = "",
     elif asignado:
         p["asignado_a"] = f"eq.{asignado[:64]}"
     try:
-        leads = await get_rows("buzon_leads", p, timeout=15)
+        leads, total = await asyncio.gather(get_rows("buzon_leads", p, timeout=15), count_rows("buzon_leads", p, timeout=15))
     except httpx.HTTPStatusError:
         raise HTTPException(status_code=503, detail="Falta correr migracion-fase4-buzon.sql en Supabase.")
     await _completar_primera_respuesta(leads)
@@ -127,19 +175,18 @@ async def listar(request: Request, estado: str = "sin_atender", canal: str = "",
     for l in leads:
         l["propiedad_titulo"] = titulos.get(l.get("propiedad_id"))
         l["primera_respuesta_seg"] = _segundos(l.get("created_at"), l.get("primera_respuesta_en"))
-    return {"leads": leads, "es_admin": ctx["es_admin"]}
+    return {"leads": leads, "total": total, "es_admin": ctx["es_admin"]}
 
 
 @router.get("/contador")
 async def contador(request: Request):
     ctx = await _ctx(request)
     p = _filtro_visibilidad(ctx)
-    p.update({"estado": "eq.sin_atender", "select": "id", "limit": "500"})
+    p["estado"] = "eq.sin_atender"
     try:
-        filas = await get_rows("buzon_leads", p)
+        return {"sin_atender": await count_rows("buzon_leads", p)}   # exacto, sin tope
     except httpx.HTTPStatusError:
         return {"sin_atender": 0}
-    return {"sin_atender": len(filas)}
 
 
 @router.get("/estadisticas")

@@ -610,6 +610,7 @@
         "query:estado",
         "query:fuente_id",
         "query:limit",
+        "query:offset",
         "query:propiedad_id"
       ],
       "path": "/buzon",
