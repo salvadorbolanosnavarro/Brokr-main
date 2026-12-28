@@ -82,19 +82,13 @@ _LOTE_CONVERSACIONES = 80
 async def _primeras_respuestas(leads: List[dict]) -> Dict[str, List[str]]:
     """Mensajes del agente por conversación, en pocas consultas y a la vez."""
     async def lote(grupo: List[dict]) -> List[dict]:
-        filas: List[dict] = []
         try:
-            while True:
-                pagina = await get_rows("wa2_mensajes", {
-                    "conversacion_id": f"in.({','.join(sorted({l['referencia'] for l in grupo}))})", "direction": "eq.out",
-                    "created_at": f"gte.{min(l['created_at'] for l in grupo)}",
-                    "select": "conversacion_id,created_at", "order": "created_at.asc,id.asc",
-                    "limit": "1000", "offset": str(len(filas))}, timeout=15)
-                filas += pagina
-                if len(pagina) < 1000:
-                    return filas
+            return await get_rows("wa2_mensajes", {   # pagina hasta traerlos todos
+                "conversacion_id": f"in.({','.join(sorted({l['referencia'] for l in grupo}))})", "direction": "eq.out",
+                "created_at": f"gte.{min(l['created_at'] for l in grupo)}",
+                "select": "conversacion_id,created_at", "order": "created_at.asc,id.asc"}, timeout=15)
         except httpx.HTTPError:
-            return filas
+            return []
     grupos = [leads[i:i + _LOTE_CONVERSACIONES] for i in range(0, len(leads), _LOTE_CONVERSACIONES)]
     salida: Dict[str, List[str]] = {}
     for filas in await asyncio.gather(*(lote(g) for g in grupos)):

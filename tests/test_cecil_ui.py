@@ -96,7 +96,13 @@ class PilotTests(unittest.TestCase):
         # EasyBroker commission: fixed amounts, sharing and the original date.
         self.assertIn('id="pf-comision"',read('propiedades.html'))
         self.assertIn('bkComision.texto(p)',read('propiedades-ficha.js'))
-        self.assertIn('fecha_alta',read('estadisticas.html'))
+        # The totals come from the server, which uses the original date.
+        self.assertIn('rpc/estadisticas_resumen',read('estadisticas.html'))
+        self.assertIn('coalesce(fecha_alta, created_at)',(Path(__file__).resolve().parents[1]/'migracion-agenda-estadisticas.sql').read_text(encoding='utf-8'))
+        self.assertIn('value="activa" checked',read('propiedades.html'))
+        self.assertIn('cuandoVence(t)',read('tareas.html'))
+        self.assertIn('pintarTotal()',read('buzon.js'))
+        self.assertIn('t.sin_hora ? today : now',read('home-design.js'))
         for name in ('propiedades.html','estadisticas.html'):
             self.assertIn('src="propiedades-comision.js"',read(name),name)
         self.assertTrue((output/'propiedades-comision.js').exists())
