@@ -106,7 +106,7 @@ async def generar_reporte(ctx) -> dict:
     await del_paquete("operacion", "operaciones", "cierres", {
         "total": {}, "closed": {"eb_estatus": "eq.closed"}, "pending": {"eb_estatus": "eq.pending"},
         "cancelled": {"eb_estatus": "eq.cancelled"}})
-    await del_paquete("interes", "intereses", "contactos_propiedades", {"total": {}})
+    await del_paquete("interes", "intereses", "contactos_propiedades", {"total": {"relacion": "eq.interes"}})
     await del_paquete("lista", "listas", "listas_propiedades", {"total": {}})
     excluidos[("intereses", "total")] = await _contar(ctx, "eb_paquete", {
         "entidad": "eq.interes", "payload->property->>mls": "eq.true"}) or 0

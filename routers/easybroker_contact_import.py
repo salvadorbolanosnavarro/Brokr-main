@@ -23,7 +23,7 @@ from routers.organizaciones import get_org_id_for_user
 router = APIRouter()
 
 SELECT_EXISTENTES = ("id,telefono,email,nombre,empresa,notas,fuente,probabilidad,calle,mpio,cp,wa,etiquetas,"
-                     "tipo,estatus,asignado_a,created_at,eb_id,eb_estatus")
+                     "tipo,estatus,asignado_a,created_at,eb_id,eb_estatus,name_source")
 SELECT_EXISTENTES_VIEJO = "id,telefono,email,nombre,empresa,notas,fuente,probabilidad,calle,mpio,cp,wa,etiquetas"
 
 

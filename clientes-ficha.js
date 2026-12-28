@@ -586,7 +586,7 @@ async function cargarVinculos() {
 
   const [props, vinculos] = await Promise.all([
     cargarPropsMin(),
-    restGet('contactos_propiedades?select=*&contacto_id=eq.' + encodeURIComponent(cid) + '&order=created_at.desc').catch(() => []),
+    restGet('contactos_propiedades?select=*,propiedades(id,titulo,tipo,operacion,colonia,ciudad)&contacto_id=eq.' + encodeURIComponent(cid) + '&order=created_at.desc').catch(() => []),
   ]);
   if (!detContacto || detContacto.id !== cid) return;
 
@@ -601,10 +601,9 @@ async function cargarVinculos() {
     ? 'Busca por título, colonia o ciudad…'
     : (props.length ? 'Todas tus propiedades ya están vinculadas' : 'No tienes propiedades registradas');
 
-  const porId = Object.fromEntries(props.map(p => [String(p.id), p]));
   feed.innerHTML = vinculos.length
     ? vinculos.map(v => {
-        const p = porId[String(v.propiedad_id)] || {};
+        const p = v.propiedades || {};
         return `<div class="bk-fila">
           <span class="bk-fila__ico"><svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg></span>
           <a class="bk-fila__cuerpo" href="propiedades.html?id=${encodeURIComponent(String(v.propiedad_id))}">

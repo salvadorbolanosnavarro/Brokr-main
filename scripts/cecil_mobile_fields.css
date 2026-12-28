@@ -16,3 +16,6 @@
     }
   }
 }
+
+/* El buscador de contactos tapaba el selector de relación en la ficha del inmueble. */
+@media (max-width: 640px) { .bk-forma > .prop-buscador { flex-basis: 100% !important; } }
