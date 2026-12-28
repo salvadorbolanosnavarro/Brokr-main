@@ -26,12 +26,6 @@ html, body { background: var(--canvas); }
 }
 @media (max-width: 720px) { .es-hero h1 { font-size: var(--fs-h2); } }
 .es-hero__sub { font-size: var(--fs-sm); color: var(--bone); opacity: .88; margin-top: 6px; max-width: 560px; }
-.es-hero__count {
-  font-size: var(--fs-xs); color: var(--bone);
-  background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.22);
-  border-radius: var(--r-pill); padding: 5px 12px;
-  font-variant-numeric: tabular-nums; font-weight: 600;
-}
 
 /* Selector de periodo sobre el degradado */
 .es-seg { display: inline-flex; background: rgba(255,255,255,.16); border-radius: var(--r-pill); padding: 3px; gap: 2px; margin-top: 16px; }
@@ -98,9 +92,14 @@ html, body { background: var(--canvas); }
 .es-kpi:hover { box-shadow: var(--shadow); transform: translateY(-2px); }
 .es-kpi__n { font-family: var(--font-display); font-size: var(--fs-display); font-weight: 800; letter-spacing: -0.03em; color: var(--ink); font-variant-numeric: tabular-nums; line-height: 1.05; }
 .es-kpi__lbl { font-size: var(--fs-xs); color: var(--mute); margin-top: 4px; line-height: var(--lh-snug); }
-.es-kpi__n.is-good { color: var(--success); }
-.es-kpi__n.is-warn { color: var(--warn); }
-.es-kpi__n.is-bad  { color: var(--danger); }
+/* Las cifras son lo importante: naranja, grandes y siempre completas (--c = caracteres). Las largas ocupan dos columnas. */
+html body[data-app="estadisticas"] .es-kpis .es-kpi { container-type: inline-size; }
+html body[data-app="estadisticas"] .es-kpis .es-kpi .es-kpi__n {
+  color: #E85500; /* AUDIT-EXEMPT-LINE: naranja de las cifras, pedido por el dueño */
+  font-weight: 800; line-height: 1.1; white-space: nowrap;
+  font-size: min(40px, calc(100cqi / (var(--c, 6) * .56)));
+}
+html body[data-app="estadisticas"] .es-kpis .es-kpi--larga { grid-column: span 2; }
 .es-kpi__foot { font-size: var(--fs-caption); color: var(--mute); margin-top: 6px; font-variant-numeric: tabular-nums; }
 
 /* Grid de dos columnas para gráficas pareadas */
@@ -283,11 +282,6 @@ html, body { background: var(--canvas); }
 @media (max-width: 720px) { .es-hero { padding: 20px 16px 16px; } }
 .es-hero h1 { color: var(--ink); }
 .es-hero__sub { color: var(--mute); opacity: 1; }
-.es-hero__count {
-  color: var(--ink-2);
-  background: var(--paper-2);
-  border: 1px solid var(--line-2);
-}
 .es-seg {
   background: var(--paper-2);
   border: 1px solid var(--line-2);
@@ -339,7 +333,6 @@ html, body { background: var(--canvas); }
 <header class="es-hero">
   <div class="es-hero__row">
     <h1>Estadísticas</h1>
-    <span class="es-hero__count" id="count-badge">Cargando…</span>
   </div>
   <div class="es-hero__sub">Así va tu negocio: leads, inventario, WhatsApp y cierres, todo en un solo lugar.</div>
   <div class="es-seg" id="es-periodo">
@@ -1022,7 +1015,8 @@ function chScatter(puntos, ejeX, ejeY) {
 
 /* Bloques */
 function kpi(n, lbl, clase, pie) {
-  return '<div class="es-card es-kpi"><div class="es-kpi__n ' + (clase || '') + '">' + n + '</div>'
+  const largo = String(n).length;
+  return '<div class="es-card es-kpi' + (largo > 9 ? ' es-kpi--larga' : '') + '"><div class="es-kpi__n ' + (clase || '') + '" style="--c:' + Math.max(4, largo) + '">' + n + '</div>'
     + '<div class="es-kpi__lbl">' + esc(lbl) + '</div>'
     + (pie ? '<div class="es-kpi__foot">' + esc(pie) + '</div>' : '') + '</div>';
 }
@@ -2078,12 +2072,6 @@ function panelActividad() {
 function render() {
   const body = g('es-body');
   if (!body || !R) return;
-  const badge = g('count-badge');
-  const w = W();
-  if (badge) {
-    badge.textContent = nf(props.length) + ' inmuebles · ' + nf(suma(R.contactos.grupos)) + ' contactos'
-      + (w ? ' · ' + nf(w.totales.mensajes) + ' mensajes' : '');
-  }
   let html = '';
   if (tab === 'leads') html = panelLeads();
   else if (tab === 'inmuebles') html = panelInmuebles();
