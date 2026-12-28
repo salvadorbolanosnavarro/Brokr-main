@@ -15,7 +15,7 @@ Las 43 operaciones (inmuebles, contactos/leads, etapas, tareas, notas, equipo, W
 
 ## Permisos: quién ve qué
 
-1. **Quién puede usarla:** las cuentas de `CECIL_UI_USER_IDS` y los miembros activos de las empresas cuyo dueño está en esa lista. Además, `usuarios.activo` debe ser verdadero (`cecil_api/acceso.py`).
+1. **Quién puede usarla:** las cuentas de `CECIL_UI_USER_IDS` y los miembros activos de las empresas cuyo dueño está en esa lista. También los miembros activos de las empresas de `CECIL_API_ORG_IDS` (hoy Grupo Navarro); esa lista abre solo la API, el MCP y Zapier, no la interfaz de Cecil. Además, `usuarios.activo` debe ser verdadero (`cecil_api/acceso.py`).
 2. **Qué ve cada llave:** lo mismo que su dueño en Cecil. La API obtiene una sesión real de esa cuenta (`cecil_api/sesion.py`) y con ella:
    - lee y escribe en la base con RLS: `org_permiso('ver_inventario_completo')`, `ver_contactos_equipo`, registros asignados, quién puede borrar, etc.;
    - para finanzas, estadísticas, campañas, ACM, WhatsApp y la edición de contactos, llama a los mismos endpoints que usa la app.
