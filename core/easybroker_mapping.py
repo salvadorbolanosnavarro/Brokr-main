@@ -5,7 +5,7 @@ from datetime import datetime
 import re
 from typing import Optional
 
-from core.eb_comercial import colaboracion_eb, comisiones_eb, direccion_eb
+from core.eb_comercial import colaboracion_eb, comisiones_eb, detalles_eb, direccion_eb
 from core.catalogo_inmuebles import (
     EB_TIPOS,
     clasificar_amenidades,
@@ -339,7 +339,6 @@ def _eb_to_brokr(prop_full: dict, user_id: str) -> dict:
         "medio_bano": _to_int(prop_full.get("half_bathrooms")),
         "estacionamientos": _to_int(prop_full.get("parking_spaces")),
         "nivel": str(prop_full.get("floor")) if prop_full.get("floor") not in (None, "") else None,
-        "mantenimiento": _to_float(prop_full.get("expenses")),
         "anio_construccion": anio_construccion,
         "descripcion": prop_full.get("description") or None,
         "amenidades": amenidades,
@@ -363,6 +362,7 @@ def _eb_to_brokr(prop_full: dict, user_id: str) -> dict:
         # Comisión, colaboración y alta original (migracion-easybroker-comisiones.sql).
         **comisiones_eb(operaciones_eb),
         **colaboracion_eb(prop_full),
+        **detalles_eb(prop_full),
         "fecha_alta": prop_full.get("created_at") or None,
         "updated_at": datetime.utcnow().isoformat(),
     }
