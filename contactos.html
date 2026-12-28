@@ -2067,7 +2067,8 @@ let _propsMin = null;
 async function cargarPropsMin() {
   if (_propsMin) return _propsMin;
   try {
-    _propsMin = await restGet('propiedades?select=id,titulo,tipo,operacion,colonia,ciudad&order=updated_at.desc&limit=500');
+    const q = 'propiedades?select=id,titulo,tipo,operacion,colonia,ciudad&order=updated_at.desc,id.asc', sb = window.brokrSb;
+    _propsMin = await (sb && sb.restAll ? sb.restAll(q) : restGet(q + '&limit=5000'));
   } catch { _propsMin = []; }
   return _propsMin;
 }

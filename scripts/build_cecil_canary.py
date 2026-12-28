@@ -154,6 +154,17 @@ ESTADISTICAS = ('kpi', 'activos', 'chBoard', 'calcLeads', 'conteo', 'calcFuentes
 SIN_HORA_FICHA = r"      sin_hora: !!fecha && [^\n]*\n"
 
 
+# Real names of everyone linked to a property, the owner first (owner, 2026-12-28).
+FICHA_CONTACTOS = r"let _pdIntLigados = new Set.*?(?=function pdIniciales\()"
+FICHA_CONTACTOS_ANTES = r"let _pdContactosMin = null;.*?(?=function pdIniciales\()"
+
+
+def _snapshot_block(text, pattern):
+    found = re.search(pattern, text, re.S)
+    if not found: raise ValueError('Cecil design changed: ' + pattern[:50])
+    return found.group(0)
+
+
 def with_estadisticas(text):
     name, what = 'estadisticas.html', 'the server-side statistics'
     text = _replace_once(text, 'let contactos = [], props = [], interes = [], actividades = [], tareas = [];\n',
@@ -283,6 +294,7 @@ def with_production_modules(name, text):
             text = _replace_once(text, old, new, 'the Activa filter')
         text = _swap_blocks(name, text, [_js_function('toggleArchivadas')], 'the Activa filter')
     elif name in ('contactos.html', 'clientes.html'):
+        text = _swap_blocks(name, text, [_js_function('cargarPropsMin')], 'every property to link')
         # Contacts load in parallel, show as they arrive and keep a local copy.
         for pattern in (r'async function cargarRemoto\(\) \{.*?\n\}\n', r'\(async function init\(\) \{.*?\n\}\)\(\);\n'):
             block = _production_block(name, pattern, 'the contacts loader')
@@ -329,6 +341,9 @@ def with_production_modules(name, text):
         text = with_home_design(text)
     elif name == 'propiedades-ficha.js':
         text = with_sin_hora(name, text)
+        text = _replace_once(text, _snapshot_block(text, FICHA_CONTACTOS_ANTES), _production_block(name, FICHA_CONTACTOS, 'the linked contacts'), 'the linked contacts')
+    elif name == 'clientes-ficha.js':
+        text = _swap_blocks(name, text, [_js_function('cargarVinculos')], 'the linked properties')
     elif name == 'image-cleaner.html':
         # Whose photos carry the agency's logo, and every way out of the editor.
         marca = r'const WATERMARK_LOGO_SRC = .*?(?=\n</script>)'
@@ -338,6 +353,7 @@ def with_production_modules(name, text):
     elif name == 'contactos-ficha.js':
         text = _replace_once(text, COPIA_LOCAL + ' (_) {}', 'bkContactos.guardar(_contactosMem);', 'the contacts local copy')
         text = with_sin_hora(name, text)
+        text = _swap_blocks(name, text, [_js_function('cargarVinculos')], 'the linked properties')
     elif name == 'app-shell.js':
         # Every long list (tasks, properties, statistics…): pages in parallel.
         text = _replace_once(text, PAGINAS_EN_FILA, PAGINAS_EN_PARALELO, 'the parallel pages')
@@ -571,7 +587,8 @@ def build(output):
         'tests/test_main_easybroker_existing_properties_read_core_refactor.py','scripts/cecil_comisiones.patch'})
     # Agenda without time, server-side statistics, Buzón total, Activa and the colleagues' tab,
     # and WhatsApp chats out of the pipeline until qualified (owner, 2026-12-28).
-    allowed_changes.update({'migracion-agenda-estadisticas.sql','sidebar-unification.css','tareas-calendario.js','tarea-nueva.js','estadisticas-plus.js',
+    allowed_changes.update({'migracion-agenda-estadisticas.sql','sidebar-unification.css','core/eb_contactos.py','clientes-ficha.js','clientes.html','core/eb_migracion_reporte.py',
+        'reparacion-easybroker-nombres-propietarios.sql','tests/test_eb_contactos_mapeo.py','tareas-calendario.js','tarea-nueva.js','estadisticas-plus.js',
         'buzon.js','core/buzon.py','routers/buzon.py','core/whatsapp_calificacion.py','routers/whatsapp_agenda_api.py',
         'routers/whatsapp_appointments.py','routers/whatsapp_contact_settings.py','routers/whatsapp_contact_write.py',
         'routers/whatsapp_conversation_settings.py','routers/whatsapp_conversation_write.py','tests/test_buzon.py',

@@ -31,7 +31,7 @@ import httpx
 from core import database as _database
 from core.eb_migracion_mapeo import (
     Resolver, eb_id_interes, mapear_conversacion, mapear_evento, mapear_interes,
-    mapear_lista, mapear_operacion, mapear_tarea, nombres_por_correo, sin_vacios,
+    mapear_lista, mapear_operacion, mapear_propietario, mapear_tarea, nombres_por_correo, sin_vacios,
 )
 
 PAGINA_PAQUETE = 200
@@ -366,7 +366,19 @@ async def paso_operaciones(ctx: Contexto, cursor: dict) -> tuple[dict, Optional[
     if filas:
         await ctx.db.upsert("cierres", filas, conflict="org_id,eb_id",
                             prefer="resolution=merge-duplicates,return=minimal", timeout=60)
-    return {"leidas": len(filas_p), "guardadas": len(filas),
+    # Varias operaciones del mismo inmueble repiten al dueño; si ya está ligado, se respeta.
+    duenos = {d["eb_id"]: d for f in filas_p if (d := mapear_propietario(f["payload"], r))}
+    if duenos:
+        ya = await ctx.db.get("contactos_propiedades", {
+            "propiedad_id": "in.(" + ",".join(sorted({str(d["propiedad_id"]) for d in duenos.values()})) + ")",
+            "relacion": "eq.propietario", "select": "contacto_id,propiedad_id,eb_id"}, timeout=30)
+        ligados = {(str(x["contacto_id"]), str(x["propiedad_id"])) for x in ya} | {x.get("eb_id") for x in ya}
+        faltan = [d for d in duenos.values() if d["eb_id"] not in ligados
+                  and (str(d["contacto_id"]), str(d["propiedad_id"])) not in ligados]
+        if faltan:
+            await ctx.db.upsert("contactos_propiedades", faltan, conflict="org_id,eb_id",
+                                prefer="resolution=ignore-duplicates,return=minimal", timeout=60)
+    return {"leidas": len(filas_p), "guardadas": len(filas), "propietarios": len(duenos),
             "sin_inmueble": sum(1 for x in filas if not x["propiedad_id"])}, sig
 
 

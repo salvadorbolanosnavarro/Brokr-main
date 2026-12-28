@@ -194,6 +194,27 @@ CAMPOS_RELLENO = ("nombre", "telefono", "email", "wa", "empresa", "notas", "fuen
                   "probabilidad", "calle", "mpio", "cp")
 
 
+def nombre_real(nombre: Any) -> bool:
+    """¿Es el nombre de alguien? No lo es un teléfono, un emoji ni un genérico."""
+    n = _clave(nombre)
+    return (len(re.findall(r"[^\W\d_]", n)) >= 2 and "@" not in n
+            and n not in ("sin nombre", "contacto", "lead whatsapp", "no tenemos su nombre"))
+
+
+def conviene_nombre_eb(existente: dict, nombre_eb: str) -> bool:
+    """El nombre que el equipo escribió en EasyBroker manda sobre el que dejó
+    WhatsApp. Se respeta el de Cecil si alguien lo corrigió, si el contacto ya
+    estaba migrado, o si es el mismo nombre más completo."""
+    actual = existente.get("nombre")
+    if not nombre_real(nombre_eb) or existente.get("name_source") == "manual" or actual == nombre_eb:
+        return False
+    if not nombre_real(actual):
+        return True
+    if existente.get("eb_id") or "WhatsApp 2.0" not in (existente.get("etiquetas") or []):
+        return False
+    return not set(_clave(nombre_eb).split()) <= set(_clave(actual).split())
+
+
 def parche_existente(existente: dict, m: dict, agente_uid: Optional[str], ahora: str) -> dict:
     """Qué cambiar en un contacto que ya estaba en Cecil.
 
@@ -206,6 +227,8 @@ def parche_existente(existente: dict, m: dict, agente_uid: Optional[str], ahora:
     for campo in CAMPOS_RELLENO:
         if not existente.get(campo) and m.get(campo):
             patch[campo] = m[campo]
+    if conviene_nombre_eb(existente, m.get("nombre") or ""):
+        patch["nombre"] = m["nombre"]
     if m.get("etiquetas"):
         prev = existente.get("etiquetas") or []
         union = list(dict.fromkeys([*prev, *m["etiquetas"]]))

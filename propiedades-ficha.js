@@ -505,19 +505,12 @@ async function pdCambiarEstatus(v) {
    Contactos ligados al inmueble
    ══════════════════════════════════════════════════════════════════ */
 const PF_REL = { interes: 'Interesado', propietario: 'Propietario', relacionado: 'Relacionado' };
-let _pdContactosMin = null;
-
-async function pdCargarContactosMin() {
-  if (_pdContactosMin) return _pdContactosMin;
-  try { _pdContactosMin = await sbFetch('contactos?select=id,nombre,telefono,wa&order=updated_at.desc&limit=500'); }
-  catch { _pdContactosMin = []; }
-  return _pdContactosMin;
-}
 
 // Buscador con sugerencias en vivo (bkBuscadorContactos, ficha-comun.js) —
 // perezoso: este <script> corre antes que ficha-comun.js porque no lleva
 // "defer" (ver la misma nota en tareas.html).
-let _pdIntDisponibles = [];
+let _pdIntLigados = new Set();
+let _pdIntTurno = 0;
 let _buscPdIntContacto;
 function _asegurarBuscadorPdInt() {
   if (_buscPdIntContacto) return;
@@ -527,37 +520,47 @@ function _asegurarBuscadorPdInt() {
     _buscPdIntContacto.cerrarSiClickAfuera(ev.target);
   });
 }
-function pdBuscarContactoInput() { _asegurarBuscadorPdInt(); _buscPdIntContacto.onInput(_pdIntDisponibles); }
+// Busca en la base, no en una lista corta: con miles de contactos, el
+// propietario casi nunca está entre los más recientes.
+async function pdBuscarContactoInput() {
+  _asegurarBuscadorPdInt();
+  const turno = ++_pdIntTurno;
+  g('pd-int-contacto').value = '';
+  await new Promise(ok => setTimeout(ok, 250));
+  if (turno !== _pdIntTurno) return;
+  const q = g('pd-int-contacto-buscar').value.trim().replace(/[*"\\(),%]/g, ' ').trim();
+  const patron = encodeURIComponent('"*' + q + '*"');
+  const filtro = q ? '&or=(' + ['nombre', 'telefono', 'email'].map(c => c + '.ilike.' + patron).join(',') + ')' : '';
+  let filas = [];
+  try { filas = await sbFetch('contactos?select=id,nombre,telefono,email' + filtro + '&order=updated_at.desc&limit=20'); } catch {}
+  if (turno === _pdIntTurno) _buscPdIntContacto.onInput(filas.filter(c => !_pdIntLigados.has(String(c.id))));
+}
 function pdBuscarContactoKeydown(ev) { _asegurarBuscadorPdInt(); _buscPdIntContacto.onKeydown(ev); }
 
 async function pdCargarInteresados() {
   const pid = currentDetailId; if (!pid) return;
   const feed = g('pd-int-feed');
   feed.innerHTML = '<div class="bk-cargando">Cargando…</div>';
-  let contactos = [], vinculos = [];
+  let vinculos = [];
   try {
-    [contactos, vinculos] = await Promise.all([
-      pdCargarContactosMin(),
-      sbFetch('contactos_propiedades?select=*&propiedad_id=eq.' + encodeURIComponent(pid) + '&order=created_at.desc'),
-    ]);
-  } catch { contactos = []; vinculos = []; }
+    // Cada vínculo trae a su contacto: el nombre no depende de otra lista.
+    vinculos = await sbFetch('contactos_propiedades?select=*,contactos(nombre,telefono,wa)&propiedad_id=eq.' + encodeURIComponent(pid) + '&order=created_at.desc');
+  } catch {
+    if (currentDetailId === pid) feed.innerHTML = '<div class="bk-vacio"><h3>No se pudieron cargar los contactos</h3><p>Vuelve a abrir la ficha para intentarlo de nuevo.</p></div>';
+    return;
+  }
   if (currentDetailId !== pid) return;
 
-  const yaLigados = new Set(vinculos.map(v => String(v.contacto_id)));
-  const disponibles = contactos.filter(c => !yaLigados.has(String(c.id)));
-  _pdIntDisponibles = disponibles;
-  // Sin nadie a quién ligar, la barra entera sobra: un buscador vacío que
-  // sólo dice "no hay" es un renglón muerto.
-  const buscador = g('pd-int-contacto-buscar');
-  buscador.value = '';
+  _pdIntLigados = new Set(vinculos.map(v => String(v.contacto_id)));
+  // El propietario siempre primero.
+  vinculos.sort((a, b) => (b.relacion === 'propietario') - (a.relacion === 'propietario'));
+  g('pd-int-contacto-buscar').value = '';
   g('pd-int-contacto').value = '';
   g('pd-int-contacto-sug').hidden = true;
-  buscador.closest('.bk-forma').hidden = !disponibles.length;
 
-  const porId = Object.fromEntries(contactos.map(c => [String(c.id), c]));
   feed.innerHTML = vinculos.length
     ? vinculos.map(v => {
-        const c = porId[String(v.contacto_id)] || {};
+        const c = v.contactos || {};
         return `<div class="bk-fila">
           <span class="bk-fila__ico">${esc(pdIniciales(c.nombre || '?'))}</span>
           <a class="bk-fila__cuerpo" href="contactos.html?id=${encodeURIComponent(String(v.contacto_id))}">

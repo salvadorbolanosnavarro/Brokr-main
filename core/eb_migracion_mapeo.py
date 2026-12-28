@@ -257,6 +257,17 @@ def mapear_operacion(t: dict, r: Resolver) -> dict:
     }
 
 
+def mapear_propietario(t: dict, r: Resolver) -> Optional[dict]:
+    """El propietario de una operación → vínculo «propietario» del inmueble. Es
+    el único lugar donde EasyBroker entrega de quién es cada inmueble."""
+    eb_c, eb_p = (t.get("owner") or {}).get("contact_id"), (t.get("property") or {}).get("public_id")
+    contacto, prop = r.contacto(eb_c), r.propiedad(eb_p)
+    if not contacto or not prop:
+        return None
+    return {"org_id": r.org_id, "eb_id": f"propietario:{eb_c}:{eb_p}", "user_id": r.user_id,
+            "contacto_id": contacto, "propiedad_id": prop, "relacion": "propietario"}
+
+
 # ── Intereses ───────────────────────────────────────────────────────────────
 
 ESTATUS_INTERES = {
