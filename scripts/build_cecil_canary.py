@@ -148,7 +148,7 @@ def _js_function(name):
 
 # Statistics computed by the server (owner, 2026-12-28): what reads the totals.
 # The rest of the page keeps the snapshot's design.
-ESTADISTICAS = ('chBoard', 'calcLeads', 'conteo', 'calcFuentes', 'conversionPorFuente', 'calcEmbudoEtapas', 'calcProps',
+ESTADISTICAS = ('kpi', 'chBoard', 'calcLeads', 'conteo', 'calcFuentes', 'conversionPorFuente', 'calcEmbudoEtapas', 'calcProps',
     'interesPorProp', 'actPorProp', 'tareasPorProp', 'visitasPorProp', 'panelLeads', 'panelInmuebles', 'panelMarketing',
     'datosInmueble', 'panelInmueble', 'descargarReporte', 'panelActividad')
 SIN_HORA_FICHA = r"      sin_hora: !!fecha && [^\n]*\n"
@@ -173,11 +173,16 @@ def with_estadisticas(text):
             ("serieDe(actividades.filter(a => String(a.propiedad_id) === x.id), 'created_at', bb)", 'serieInm(x.id, bb)', 1),
             ('nf(D.actsProp.length)', 'nf(D.acts)', 2), ('nf(D.tareasProp.length)', 'nf(D.tareas)', 1),
             ("serieDe(D.actsProp, 'created_at', bb)", 'serieInm(D.id, bb)', 1), ('D.actsProp', 'D.bitacora', 2),
-            ('  if (!body) return;\n  const badge', '  if (!body || !R) return;\n  const badge', 1),
-            ("nf(contactos.length) + ' contactos'", "nf(suma(R.contactos.grupos)) + ' contactos'", 1),
+            ("  if (!body) return;\n  const badge = g('count-badge');\n  const w = W();\n", '  if (!body || !R) return;\n', 1),
             ('  body.innerHTML = html;\n}\n', _production_block(name, r"  body\.innerHTML = html;\n  const det = .*?\n\}\n", what), 1)):
         if text.count(old) != veces: raise ValueError('Cecil design changed: cannot install ' + what + ' (' + old[:60] + ')')
         text = text.replace(old, new)
+    # The header carries no totals; the KPI figures are orange and never cut (owner, 2026-12-28).
+    for pattern, new in ((r"  if \(badge\) \{\n.*?\n  \}\n", ''), (r' <span class="es-hero__count[^\n]*?</span></span>(?=</div>)', ''),
+            (r'\.es-kpi__n\.is-good \{[^\n]*\n\.es-kpi__n\.is-warn [^\n]*\n\.es-kpi__n\.is-bad [^\n]*\n',
+             _production_block(name, r'/\* Las cifras son lo importante.*?es-kpi--larga [^\n]*\n', what))):
+        text, n = re.subn(pattern, lambda _m: new, text, flags=re.S)
+        if n != 1: raise ValueError('Cecil design changed: cannot install the KPI figures (' + pattern[:50] + ')')
     if re.search(r'\b(contactos|actividades|tareas|interes)\.(filter|forEach|length)', text): raise ValueError('Cecil estadisticas.html still reads row by row')
     return text
 
@@ -566,7 +571,7 @@ def build(output):
         'tests/test_main_easybroker_existing_properties_read_core_refactor.py','scripts/cecil_comisiones.patch'})
     # Agenda without time, server-side statistics, Buzón total, Activa and the colleagues' tab,
     # and WhatsApp chats out of the pipeline until qualified (owner, 2026-12-28).
-    allowed_changes.update({'migracion-agenda-estadisticas.sql','tareas-calendario.js','tarea-nueva.js','estadisticas-plus.js',
+    allowed_changes.update({'migracion-agenda-estadisticas.sql','sidebar-unification.css','tareas-calendario.js','tarea-nueva.js','estadisticas-plus.js',
         'buzon.js','core/buzon.py','routers/buzon.py','core/whatsapp_calificacion.py','routers/whatsapp_agenda_api.py',
         'routers/whatsapp_appointments.py','routers/whatsapp_contact_settings.py','routers/whatsapp_contact_write.py',
         'routers/whatsapp_conversation_settings.py','routers/whatsapp_conversation_write.py','tests/test_buzon.py',
