@@ -917,19 +917,21 @@ const TABLA_ANEXO9_VENTA2026 = [
   41725.55, 49157.59, 55418.85, 71706.07, 90356.08, 100614.85, 107833.85, 110684.08, 109294.74, 116651.12,
   143511.58, 153079.01, 153079.01, 161798.71, 174073.09, 163315.76, 144500.58
 ];
-// Devuelve el factor Anexo 9 para una operación (anioC → anioV).
-// idx = año de la tabla − año_adquisición. Para ventas en un año sin tabla se toma
-// la fila del MISMO año de adquisición y se escala por inflación
-// dic (año_tabla − 1) → dic (año_venta − 1). (Antes se indexaba por año_venta − año_adq, lo
-// que para ventas 2026+ tomaba la fila de un año ANTERIOR — en 1987→1988 el factor
-// se triplicaba por la hiperinflación.)
-async function getFactorTablaSAT(anioC, anioV) {
-  if (anioV - anioC <= 0) return 1.00;
+// Devuelve el factor Anexo 9 para una operación.
+// Las filas van por TIEMPO TRANSCURRIDO entre adquisición y venta ("más de 9 hasta
+// 10 años"), no por diferencia de años calendario: dic 2016 → mar 2026 son 9 años y
+// 3 meses, no 10. Como la compra solo trae mes, se asume el mismo día en ambos: N
+// años exactos caen en "hasta N años". Para ventas en un año sin tabla se toma la
+// fila que ese inmueble tenía en el año de la tabla y se escala por inflación
+// dic (año_tabla − 1) → dic (año_venta − 1).
+async function getFactorTablaSAT(mesC, anioC, mesV, anioV) {
+  const meses = (anioV - anioC) * 12 + (mesV - mesC);
+  const fila = Math.ceil(meses / 12) - 1;
+  if (fila <= 0) return 1.00; // hasta 1 año
   const anioTabla = anioV >= 2026 ? 2026 : 2025;
   const tabla = anioTabla === 2026 ? TABLA_ANEXO9_VENTA2026 : TABLA_ANEXO9_VENTA2025;
-  const idx = anioTabla - anioC;
-  if (idx <= 0) return 1.00; // adquirido en el año de la tabla o después: manda el factor INPC
-  if (idx >= tabla.length) return 1.00;
+  const idx = fila - (anioV - anioTabla);
+  if (idx < 0 || idx >= tabla.length) return 1.00; // sin fila: manda el factor INPC
   const factorBase = tabla[idx];
   if (anioV === anioTabla) return factorBase;
   try {
@@ -1183,7 +1185,7 @@ async function calcISR() {
 
   // Factor Anexo 9 (opción art. 121 fr. I LISR). En la práctica notarial,
   // se compara contra el factor INPC y se usa el MAYOR (a favor del contribuyente).
-  const factorTabla=await getFactorTablaSAT(anioC, anioV);
+  const factorTabla=await getFactorTablaSAT(mesC, anioC, mesV, anioV);
   const factor=Math.max(factorINPC,factorTabla);
   const factorUsado=factor===factorTabla&&factorTabla>factorINPC?'tabla':'inpc';
 

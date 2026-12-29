@@ -127,8 +127,9 @@ MODULOS_ACTUALIZADOS = ('tareas-calendario.js', 'tarea-nueva.js', 'estadisticas-
 # Tax calculators: the yearly tables and the calculation always come from production;
 # the page around them keeps the snapshot's design.
 SCRIPT_PAGINA = r"<script>\ndocument\.addEventListener\('DOMContentLoaded'.*?</script>"
-BLOQUES_IMPUESTOS = {'isr.html': r'// Tarifa anual 2025 — art\. 152.*?(?=// AÑOS TRANSCURRIDOS)',
-    'impuestos.html': SCRIPT_PAGINA, 'impuestos-avanzada.html': SCRIPT_PAGINA}
+BLOQUES_IMPUESTOS = {'isr.html': (r'// Tarifa anual 2025 — art\. 152.*?(?=// AÑOS TRANSCURRIDOS)',
+        r'  const factorTabla=await getFactorTablaSAT\([^\n]*\n'),
+    'impuestos.html': (SCRIPT_PAGINA,), 'impuestos-avanzada.html': (SCRIPT_PAGINA,)}
 
 
 def _replace_once(text, old, new, what):
@@ -620,7 +621,7 @@ def build(output):
     # MODULOS_ACTUALIZADOS and BLOQUES_IMPUESTOS.
     allowed_changes.update({'PAISES.md','core/paises.py','isr.html','impuestos.html','impuestos-avanzada.html',
         'impuestos-reglas.js','impuestos-avanzada.js','paises.js','tests/test_paises.py','tests/test_impuestos_avanzada.py',
-        'tests/test_cecil_api_isr.py'})
+        'tests/test_cecil_api_isr.py','tests/check_cecil_isr.cjs'})
     changed=set(git('diff','--name-only',BASE_REF,'HEAD').decode().splitlines())
     # Backend-only API, MCP and Zapier app of Cecil (cecil_api/, zapier/cecil/,
     # their tests, SQL and the api.cecilapp.co Worker): never part of the artifact.
@@ -657,11 +658,12 @@ def build(output):
         for name in MODULOS_ACTUALIZADOS:
             if (source/name).read_bytes() != git('show', BASE_REF+':'+name): raise ValueError('Cecil design now edits '+name+': remove it from MODULOS_ACTUALIZADOS')
             (source/name).write_bytes((ROOT/name).read_bytes())
-        for name, pattern in BLOQUES_IMPUESTOS.items():
+        for name, patterns in BLOQUES_IMPUESTOS.items():
             text=(source/name).read_text(encoding='utf-8')
-            if re.findall(pattern,text,re.S) != re.findall(pattern,git('show',BASE_REF+':'+name).decode('utf-8'),re.S):
+            base=git('show',BASE_REF+':'+name).decode('utf-8')
+            if any(re.findall(p,text,re.S) != re.findall(p,base,re.S) for p in patterns):
                 raise ValueError('Cecil design now edits the calculation in '+name+': integrate it first')
-            (source/name).write_text(_swap_blocks(name,text,[pattern],'the tax calculator'),encoding='utf-8')
+            (source/name).write_text(_swap_blocks(name,text,patterns,'the tax calculator'),encoding='utf-8')
         spec=importlib.util.spec_from_file_location('cecil_brand',source/'scripts/staging_brand.py')
         brand=importlib.util.module_from_spec(spec);spec.loader.exec_module(brand)
         try:

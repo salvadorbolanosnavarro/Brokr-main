@@ -7,7 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const html = fs.readFileSync(path.join(__dirname, '..', 'isr.html'), 'utf8');
+const html = fs.readFileSync(process.argv[2] || path.join(__dirname, '..', 'isr.html'), 'utf8');
 const inicio = html.indexOf('<script>\n/* ═');
 const fin = html.indexOf('</script>', inicio);
 if (inicio < 0 || fin < 0) throw new Error('No encontré el script de la calculadora en isr.html');
