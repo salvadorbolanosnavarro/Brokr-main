@@ -108,7 +108,7 @@ PAISES: Dict[str, dict] = {
         "gl": "ar",
         "id_fiscal": "CUIT",
         "autoridad_fiscal": "ARCA",
-        "impuesto_venta": "impuesto cedular",
+        "impuesto_venta": "impuesto por la venta de inmuebles",
         "portales": {
             "zonaprop.com.ar": "Zonaprop",
             "argenprop.com": "Argenprop",

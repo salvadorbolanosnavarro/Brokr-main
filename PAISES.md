@@ -19,15 +19,19 @@ México, Colombia, Perú, Argentina y Chile.
 |---|---|---|---|---|---|
 | Moneda de inmuebles | MXN, USD | COP, USD | PEN, USD | USD, ARS | CLP, UF, USD |
 | Valor del AVM en | MXN | COP | USD | USD | UF |
-| Impuestos por venta | ISR (`isr.html`) | Ganancia ocasional | Renta 2.ª categoría | Cedular 15% | Mayor valor (8.000 UF) |
+| Impuestos por venta | ISR (`isr.html`) | Ganancia ocasional | Renta 2.ª categoría | Exento desde 2026 (antes, cedular 15%) | Mayor valor (8.000 UF) |
 | Contratos de Broquer | Ley mexicana | Ley 820 / Código Civil | Código Civil (arras, allanamiento) | CCyC (locación, boleto) | Ley 18.101 / Código Civil |
 | Cumplimiento (PLD) | Avisos XML al SAT | Reporte en SIREL (UIAF) | UIF-Perú | SRO (UIF) | UAF |
 | Broquer Max y Empresas se cobran en | MXN | USD | USD | USD | USD |
 
 La calculadora de los cuatro países nuevos es `impuestos.html`, con sus reglas
 en `impuestos-reglas.js`. Los valores anuales (UVT, UIT, UF) se editan en la
-pantalla; los valores por defecto están en `PARAMETROS` y hay que actualizarlos
-cada año.
+pantalla; los valores por defecto están en `PARAMETROS`, uno por año, y se elige el del
+año de la venta. Al publicarse uno nuevo hay que agregarlo en los dos archivos
+(`impuestos-reglas.js` e `impuestos-avanzada.js`) sin borrar los anteriores.
+En México se revisan además la tarifa del ISR (Anexo 8) y el Anexo 9, en
+`isr.html` y `cecil_api/isr.py`; la tarifa también está en
+`impuestos-avanzada.js`.
 
 **Calculadora avanzada** (`impuestos-avanzada.html`, reglas en
 `impuestos-avanzada.js`, para los 5 países): varios titulares, cada uno con su
