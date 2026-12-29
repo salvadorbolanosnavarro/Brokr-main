@@ -888,9 +888,10 @@ async function getINPCEnajenacion(mes, anio) {
 }
 
 // TABLA ANEXO 9 RMF — Factor de actualización opcional (art. 121 fr. I LISR).
-// Fuente: Anexo 9 RMF 2025, DOF 07/abr/2025. Indexada por años transcurridos
-// asumiendo VENTA EN 2025. Para ventas en otros años se escala por la inflación
-// dic 2024 → dic (año_venta−1) — réplica de cómo SAT recalcula el Anexo 9 cada año.
+// Fuentes: Anexo 9 RMF 2025 (DOF 07/abr/2025) y RMF 2026 (DOF 17/jul/2026).
+// Indexadas por años transcurridos al año de cada tabla. Para ventas en años sin
+// tabla propia se escala la más cercana por la inflación de diciembre a diciembre
+// — réplica de cómo SAT recalcula el Anexo 9 cada año.
 // En la práctica notarial, factor usado = MAX(INPC, tabla) a favor del contribuyente.
 const TABLA_ANEXO9_VENTA2025 = [
   1.00, 1.04, 1.09, 1.17, 1.26, 1.30, 1.34, 1.40, 1.48, 1.55,
@@ -904,23 +905,37 @@ const TABLA_ANEXO9_VENTA2025 = [
   47361.95, 53394.50, 69086.78, 87055.54, 96939.58, 103894.88, 106641.00, 105302.41, 112390.07, 138269.37,
   147487.33, 147487.33, 155888.50, 167714.53, 157350.15, 139222.25
 ];
+const TABLA_ANEXO9_VENTA2026 = [
+  1.00, 1.04, 1.08, 1.13, 1.22, 1.30, 1.35, 1.39, 1.45, 1.53,
+  1.61, 1.65, 1.70, 1.78, 1.83, 1.91, 1.98, 2.07, 2.20, 2.28,
+  2.37, 2.46, 2.57, 2.68, 2.82, 2.96, 3.20, 3.55, 4.22, 4.87,
+  6.15, 9.34, 10.29, 11.06, 12.32, 14.53, 18.47, 22.62, 30.43, 84.25,
+  172.15, 285.63, 459.15, 796.14, 1672.24, 2188.34, 2796.68, 3399.54, 4000.50, 4781.98,
+  6157.59, 6898.00, 8134.03, 10079.45, 10746.36, 11218.73, 11771.81, 12383.78, 12658.88, 12830.57,
+  13230.55, 13362.16, 13896.73, 14141.70, 14489.13, 14384.83, 15160.69, 15218.67, 15580.04, 16665.39,
+  16778.90, 18500.43, 21677.19, 22148.91, 21392.37, 24899.10, 29867.17, 32948.31, 36441.92, 39298.74,
+  41725.55, 49157.59, 55418.85, 71706.07, 90356.08, 100614.85, 107833.85, 110684.08, 109294.74, 116651.12,
+  143511.58, 153079.01, 153079.01, 161798.71, 174073.09, 163315.76, 144500.58
+];
 // Devuelve el factor Anexo 9 para una operación (anioC → anioV).
-// La tabla es la del Anexo 9 2025: idx = 2025 − año_adquisición. Para ventas en
-// otro año se toma la fila del MISMO año de adquisición y se escala por inflación
-// dic 2024 → dic (año_venta − 1). (Antes se indexaba por año_venta − año_adq, lo
+// idx = año de la tabla − año_adquisición. Para ventas en un año sin tabla se toma
+// la fila del MISMO año de adquisición y se escala por inflación
+// dic (año_tabla − 1) → dic (año_venta − 1). (Antes se indexaba por año_venta − año_adq, lo
 // que para ventas 2026+ tomaba la fila de un año ANTERIOR — en 1987→1988 el factor
 // se triplicaba por la hiperinflación.)
 async function getFactorTablaSAT(anioC, anioV) {
   if (anioV - anioC <= 0) return 1.00;
-  const idx = 2025 - anioC;
-  if (idx <= 0) return 1.00; // adquisición 2025+: no hay fila; manda el factor INPC
-  if (idx >= TABLA_ANEXO9_VENTA2025.length) return 1.00;
-  const factorBase = TABLA_ANEXO9_VENTA2025[idx];
-  if (anioV === 2025) return factorBase;
+  const anioTabla = anioV >= 2026 ? 2026 : 2025;
+  const tabla = anioTabla === 2026 ? TABLA_ANEXO9_VENTA2026 : TABLA_ANEXO9_VENTA2025;
+  const idx = anioTabla - anioC;
+  if (idx <= 0) return 1.00; // adquirido en el año de la tabla o después: manda el factor INPC
+  if (idx >= tabla.length) return 1.00;
+  const factorBase = tabla[idx];
+  if (anioV === anioTabla) return factorBase;
   try {
-    const inpcBase2024 = await fetchBanxicoINPC(2024, 12);
+    const inpcBase = await fetchBanxicoINPC(anioTabla - 1, 12);
     const inpcRef = await fetchBanxicoINPC(anioV - 1, 12);
-    return factorBase * (inpcRef / inpcBase2024);
+    return factorBase * (inpcRef / inpcBase);
   } catch (e) {
     // Si falla el fetch del escalado, devuelve la tabla base — el factor INPC
     // (calculado con Banxico exacto) probablemente lo cubrirá vía MAX(...).

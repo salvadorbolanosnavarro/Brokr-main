@@ -119,6 +119,26 @@ class OtrosPaisesAvanzadaTests(unittest.TestCase):
                         "titulares": [{"cuota": 100, "casaHabitacion": True, "tramos": [{"fecha": "2020-01-01", "costo": 500_000}]}]})
         self.assertEqual(r["totalVendedores"], 0)
 
+    def test_argentina_residente_exento_desde_2026(self):
+        esc = {"precio": 200_000, "titulares": [{"cuota": 100, "tramos": [{"fecha": "2019-01-01", "costo": 100_000}]}]}
+        self.assertAlmostEqual(calc("AR", {**esc, "fechaVenta": "2025-12-31"})["totalVendedores"], 15_000)
+        for fecha in ("2026-01-01", "2027-02-01"):
+            r = calc("AR", {**esc, "fechaVenta": fecha})
+            self.assertEqual(r["totalVendedores"], 0)
+            self.assertIn("27.802", " ".join(r["titulares"][0]["avisos"]))
+
+    def test_colombia_uvt_del_anio_de_la_venta(self):
+        for fecha, uvt in (("2026-12-31", 52374), ("2027-01-01", 55673)):
+            r = calc("CO", {"precio": 600_000_000, "fechaVenta": fecha,
+                            "titulares": [{"cuota": 100, "casaHabitacion": True, "reinvierte": True,
+                                           "tramos": [{"fecha": "2010-01-01", "costo": 200_000_000}]}]})
+            self.assertAlmostEqual(r["totalVendedores"], (400_000_000 - 5000 * uvt) * 0.15)
+
+    def test_las_dos_calculadoras_usan_los_mismos_valores_anuales(self):
+        r = _node("const a=require('./impuestos-avanzada.js').PARAMETROS,b=require('./impuestos-reglas.js').PARAMETROS;"
+                  "console.log(JSON.stringify([a,b].map(p=>[p.CO.uvtPorAnio,p.PE.uitPorAnio,p.AR.exentoDesde])))")
+        self.assertEqual(r[0], r[1])
+
     def test_argentina_no_residente_toma_la_opcion_menor(self):
         r = calc("AR", {"precio": 200_000, "fechaVenta": "2026-03-01",
                         "titulares": [{"cuota": 100, "residente": False, "tramos": [{"fecha": "2019-01-01", "costo": 10_000}]}]})

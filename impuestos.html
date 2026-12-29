@@ -184,10 +184,19 @@ document.addEventListener('DOMContentLoaded', function () {
     return bkPaisCfg().moneda;
   }
 
+  // UVT y UIT del año de la venta; no toca un valor que haya escrito el usuario.
+  function valoresDelAnio() {
+    var p = BK_IMPUESTOS.PARAMETROS[bkPais()] || {};
+    [['imp-uvt', p.uvtPorAnio], ['imp-uit', p.uitPorAnio]].forEach(function (x) {
+      var el = g(x[0]);
+      if (!x[1] || (el.value && el.value !== el.dataset.auto)) return;
+      el.value = el.dataset.auto = BK_IMPUESTOS.valorAnual(x[1], g('imp-fventa').value).valor.toLocaleString(bkPaisCfg().locale);
+    });
+  }
+
   function preparar() {
     var c = bkPais(), cfg = bkPaisCfg();
     if (c === 'MX') return; // app-shell.js lo manda a isr.html
-    var p = BK_IMPUESTOS.PARAMETROS[c] || {};
     document.querySelectorAll('[data-solo]').forEach(function (el) {
       el.classList.toggle('imp-oculto', el.dataset.solo.split(' ').indexOf(c) === -1);
     });
@@ -200,9 +209,8 @@ document.addEventListener('DOMContentLoaded', function () {
       sel.innerHTML = monedas.map(function (m) { return '<option value="' + m + '">' + m + '</option>'; }).join('');
       sel.dataset.pais = c;
     }
-    if (p.uvt && !g('imp-uvt').value) g('imp-uvt').value = p.uvt.toLocaleString(cfg.locale);
-    if (p.uit && !g('imp-uit').value) g('imp-uit').value = p.uit.toLocaleString(cfg.locale);
     if (!g('imp-fventa').value) g('imp-fventa').value = new Date().toISOString().slice(0, 10);
+    valoresDelAnio();
     // Lo que pidió Broq (mismo canal que isr.html: "llenar_isr").
     try {
       var d = JSON.parse(sessionStorage.getItem('shaark_isr') || 'null');
@@ -250,6 +258,7 @@ document.addEventListener('DOMContentLoaded', function () {
     g('imp-nota').textContent = r.nota || '';
   }
 
+  g('imp-fventa').addEventListener('change', valoresDelAnio);
   g('imp-calc').addEventListener('click', calcular);
   g('imp-copiar').addEventListener('click', function () {
     if (!ultimo) return;

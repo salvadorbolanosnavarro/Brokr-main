@@ -91,7 +91,7 @@ class ImpuestosReglasTests(unittest.TestCase):
         self.assertIsNone(r["impuesto"])
 
     def test_peru_5_por_ciento_y_casa_exenta(self):
-        r = self.calc("PE", {"venta": 800_000, "costo": 500_000, "fechaCompra": "2012-05-01"})
+        r = self.calc("PE", {"venta": 800_000, "costo": 500_000, "fechaCompra": "2012-05-01", "fechaVenta": "2026-05-01"})
         self.assertAlmostEqual(r["impuesto"], 15_000)
         self.assertAlmostEqual(r["alcabala"], (800_000 - 10 * 5500) * 0.03)
         casa = self.calc("PE", {"venta": 800_000, "costo": 500_000, "fechaCompra": "2012-05-01",
@@ -103,10 +103,33 @@ class ImpuestosReglasTests(unittest.TestCase):
         self.assertEqual(r["impuesto"], 0)
 
     def test_argentina_cedular_solo_desde_2018(self):
-        r = self.calc("AR", {"venta": 200_000, "costo": 150_000, "fechaCompra": "2019-02-01"})
+        r = self.calc("AR", {"venta": 200_000, "costo": 150_000, "fechaCompra": "2019-02-01", "fechaVenta": "2025-12-31"})
         self.assertAlmostEqual(r["impuesto"], 7_500)
-        viejo = self.calc("AR", {"venta": 200_000, "costo": 150_000, "fechaCompra": "2010-02-01"})
+        viejo = self.calc("AR", {"venta": 200_000, "costo": 150_000, "fechaCompra": "2010-02-01", "fechaVenta": "2025-12-31"})
         self.assertEqual(viejo["impuesto"], 0)
+
+    def test_argentina_exenta_por_fecha_de_venta_desde_2026(self):
+        for fecha in ("2026-01-01", "2027-03-01"):
+            r = self.calc("AR", {"venta": 200_000, "costo": 150_000, "fechaCompra": "2019-02-01", "fechaVenta": fecha})
+            self.assertEqual(r["impuesto"], 0)
+            self.assertIn("27.802", " ".join(r["avisos"]))
+
+    def test_colombia_uvt_del_anio_de_la_venta(self):
+        base = {"venta": 600_000_000, "costo": 200_000_000, "casaHabitacion": True, "reinvierte": True,
+                "fechaCompra": "2010-01-01"}
+        for fecha, uvt in (("2026-12-31", 52374), ("2027-01-01", 55673)):
+            r = self.calc("CO", {**base, "fechaVenta": fecha})
+            self.assertAlmostEqual(r["impuesto"], (400_000_000 - 5000 * uvt) * 0.15)
+            self.assertIn(fecha[:4], r["nota"])
+        # Un valor escrito por el usuario manda.
+        r = self.calc("CO", {**base, "fechaVenta": "2027-01-01", "uvt": 60000})
+        self.assertAlmostEqual(r["impuesto"], (400_000_000 - 5000 * 60000) * 0.15)
+
+    def test_avisa_si_falta_el_valor_del_anio(self):
+        r = self.calc("PE", {"venta": 800_000, "costo": 500_000, "fechaCompra": "2012-05-01", "fechaVenta": "2099-01-01"})
+        self.assertIn("UIT de 2099", " ".join(r["avisos"]))
+        r = self.calc("PE", {"venta": 800_000, "costo": 500_000, "fechaCompra": "2012-05-01", "fechaVenta": "2026-05-01"})
+        self.assertNotIn("No tenemos cargada", " ".join(r["avisos"]))
 
     def test_chile_tope_8000_uf_y_10_por_ciento(self):
         r = self.calc("CL", {"moneda": "UF", "venta": 15_000, "costo": 5_000,
