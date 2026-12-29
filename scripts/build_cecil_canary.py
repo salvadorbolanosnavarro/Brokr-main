@@ -19,6 +19,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import cecil_design  # noqa: E402  Cecil's menu and small page changes
+import cecil_experiencia  # noqa: E402  Instant boot, sheets in place, search bar
 
 ROOT = Path(__file__).resolve().parents[1]
 # Production polish on branch cecil/produccion-pulido (built on design
@@ -115,7 +116,8 @@ def cecil_landing_video(text):
 # them there changes Broquer and Cecil at once.
 MODULOS_PRODUCCION = ('whatsapp-estados.js', 'whatsapp-adjuntos.js', 'whatsapp-plantillas.js',
     'whatsapp-asignacion.js', 'whatsapp-seguimiento.js', 'whatsapp-ia-propia.js', 'colegas-pendientes.js',
-    'lista-por-partes.js', 'propiedades-comision.js', 'invitacion-registro.js', 'aviso-datos-empresa.js')
+    'lista-por-partes.js', 'propiedades-comision.js', 'invitacion-registro.js', 'aviso-datos-empresa.js',
+    'buscador-global.js', 'buscador-global.css', 'buscador-datos.js', 'ficha-directa.js')
 
 # Modules the design snapshot carries untouched from the production base: the
 # current production file replaces them. If a new snapshot edits one, the build stops.
@@ -603,6 +605,9 @@ def build(output):
         'sql-manual/20261228-invitaciones-solo-cuentas-nuevas.sql','sql-manual/20261228-invitaciones-solo-cuentas-nuevas-REVERSA.sql',
         'tests/sql/empresas_base.sql','tests/test_alcance_datos.py','tests/test_invitaciones_y_eleccion_sql.py',
         'tests/test_organizaciones_invitaciones.py','scripts/e2e/e2e_invitaciones.py'})
+    # Instant boot, sheets in place and the search bar (owner, 2026-12-28).
+    allowed_changes.update({'buscador-global.js','buscador-global.css','buscador-datos.js','ficha-directa.js','lista-por-partes.js',
+        'scripts/cecil_experiencia.py','sql-manual/20261228-busqueda-total.sql','sql-manual/20261228-busqueda-total-REVERSA.sql','tests/test_busqueda_total.py','tests/test_experiencia_cecil.py','tests/check_experiencia.cjs'})
     changed=set(git('diff','--name-only',BASE_REF,'HEAD').decode().splitlines())
     # Backend-only API, MCP and Zapier app of Cecil (cecil_api/, zapier/cecil/,
     # their tests, SQL and the api.cecilapp.co Worker): never part of the artifact.
@@ -675,6 +680,7 @@ def build(output):
                             text=text.replace(old_js,new_js,1)
                         text=text.replace(marker,marker+"\n    const rollout=document.createElement('script');rollout.src='/ui/cecil-rollout.js';rollout.onload=()=>window.bkCecilRollout?.({api:API_BASE,getToken,userId:profile.user.id});document.head.appendChild(rollout);\n    const avisoDatos=document.createElement('script');avisoDatos.src='aviso-datos-empresa.js';avisoDatos.onload=()=>bkAvisoDatosEmpresa({api:API_BASE,getToken,userId:profile.user.id});document.head.appendChild(avisoDatos);",1)
                     text=with_production_modules(str(relative), text)
+                    text=cecil_experiencia.apply(str(relative), text)
                     if relative==Path('legal.html'):
                         text=cecil_legal(text, brand)
                     if relative==Path('landing.html'):

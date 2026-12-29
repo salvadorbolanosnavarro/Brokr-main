@@ -19,3 +19,30 @@
 
 /* El buscador de contactos tapaba el selector de relación en la ficha del inmueble. */
 @media (max-width: 640px) { .bk-forma > .prop-buscador { flex-basis: 100% !important; } }
+
+/* Liga directa a una ficha (ficha-directa.js): se ve la ficha desde el principio, nunca la lista. */
+html.bk-directo body::before { content: ''; position: fixed; inset: 0; z-index: calc(var(--z-modal) - 1); background: var(--ui-surface); }
+html.bk-directo:not(.bk-directo--listo) body::after {
+  content: ''; position: fixed; inset: 0; margin: 0 auto; width: 100%; max-width: 980px; z-index: calc(var(--z-modal) - 1);
+  background:
+    linear-gradient(var(--ui-border), var(--ui-border)) 24px 64px / 56px 56px no-repeat,
+    linear-gradient(var(--ui-border), var(--ui-border)) 96px 72px / 46% 16px no-repeat,
+    linear-gradient(var(--ui-border), var(--ui-border)) 96px 100px / 24% 12px no-repeat,
+    linear-gradient(var(--ui-surface), var(--ui-surface)) 24px 172px / calc(100% - 48px) 300px no-repeat, var(--ui-paper);
+  animation: bk-directo 1.1s ease-in-out infinite alternate;
+}
+@keyframes bk-directo { from { opacity: 1; } to { opacity: .72; } }
+.bk-ficha-ov.is-open > .bk-ficha { animation: bk-ficha-entra .2s cubic-bezier(.2, .8, .2, 1); }
+@keyframes bk-ficha-entra { from { opacity: 0; transform: translateY(10px); } }
+/* De una pantalla a otra: funde en vez de parpadear en blanco. */
+@view-transition { navigation: auto; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .14s; }
+@media (prefers-reduced-motion: reduce) {
+  @view-transition { navigation: none; }
+  .bk-ficha-ov.is-open > .bk-ficha, html.bk-directo body::after { animation: none; }
+}
+/* El contador de chats sin leer tapaba la palabra "Chats" y, en el celular, el ícono. */
+:is(.bk-design-chats, .cp-tabbar) .bk-badge { font: 600 11px/1 var(--ui-font); min-width: 18px; height: 18px; padding: 0 5px; border: 0; border-radius: 9px; background: var(--ui-ink); color: var(--ui-paper); align-items: center; justify-content: center; }
+:is(.bk-design-chats, .cp-tabbar) .bk-badge.is-on { display: inline-flex; }
+.bk-design-chats .bk-badge { position: static; display: none; }
+.cp-tabbar .bk-badge { top: 3px; left: calc(50% + 5px); min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px; }
