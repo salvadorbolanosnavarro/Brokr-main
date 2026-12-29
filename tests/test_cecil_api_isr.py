@@ -63,6 +63,12 @@ ESCENARIOS = [
       "f-pct-terreno": 20, "f-pct-const": 80, "f-forma-adq": "compra", "f-copro": "no"},
      {"tipo": "casa", "precio_venta": 5000000, "costo_adquisicion": 900000, "mes_adquisicion": 5, "anio_adquisicion": 2008,
       "fecha_venta": "2027-03-15", "exencion_casa": "ya_usada"}),
+    # Anexo 9 por tiempo transcurrido: dic 2016 → mar 2026 son 9 años y 3 meses, no 10.
+    ({"f-tipo": "terreno", "f-venta": "5000000", "f-compra": "1000000", "f-mes-c": 12, "f-anio-c": 2016,
+      "f-fecha-v": "2026-03-20", "f-mej": "", "f-com": "", "f-esc": "", "f-exp": "nose", "f-pri": "si",
+      "f-pct-terreno": 100, "f-pct-const": 0, "f-forma-adq": "compra", "f-copro": "no"},
+     {"tipo": "terreno", "precio_venta": 5000000, "costo_adquisicion": 1000000, "mes_adquisicion": 12, "anio_adquisicion": 2016,
+      "fecha_venta": "2026-03-20"}),
     # Pérdida: el piso del 10% y sin ISR.
     ({"f-tipo": "casa", "f-venta": "1000000", "f-compra": "1500000", "f-mes-c": 5, "f-anio-c": 2024,
       "f-fecha-v": "2026-03-20", "f-mej": "", "f-com": "", "f-esc": "", "f-exp": "si", "f-pri": "si",
@@ -116,13 +122,18 @@ class Anexo9Tests(unittest.TestCase):
         async def inpc(anio, mes):
             return {"valor": {2025: 100.0, 2026: 104.0}[anio]}
 
-        def f(c, v):
-            return asyncio.run(isr.factor_tabla_sat(c, v, inpc))
-        self.assertEqual(f(2016, 2025), 1.55)
-        self.assertEqual(f(2016, 2026), 1.61)   # DOF 17/jul/2026: más de 10 hasta 11 años
-        self.assertEqual(f(2025, 2026), 1.04)
-        self.assertAlmostEqual(f(2016, 2027), 1.61 * 1.04)
-        self.assertEqual(f(2026, 2027), 1.00)
+        def f(mes_c, anio_c, mes_v, anio_v):
+            return asyncio.run(isr.factor_tabla_sat(mes_c, anio_c, mes_v, anio_v, inpc))
+        self.assertEqual(f(3, 2016, 6, 2025), 1.55)   # más de 9 hasta 10 años
+        self.assertEqual(f(3, 2016, 6, 2026), 1.61)   # más de 10 hasta 11
+        self.assertEqual(f(12, 2016, 3, 2026), 1.53)  # 9 años 3 meses, no 10
+        self.assertEqual(f(3, 2016, 3, 2026), 1.53)   # 10 años exactos: "hasta 10"
+        self.assertEqual(f(12, 2025, 3, 2026), 1.00)
+        self.assertEqual(f(1, 1990, 1, 1990), 1.00)
+        # Venta 2027: la fila del año anterior escalada por inflación.
+        self.assertAlmostEqual(f(3, 2016, 6, 2027), 1.61 * 1.04)
+        self.assertAlmostEqual(f(12, 2016, 3, 2027), 1.53 * 1.04)
+        self.assertAlmostEqual(f(1, 2026, 6, 2027), 1.00 * 1.04)
 
 
 class IsrValidacionTests(unittest.TestCase):
