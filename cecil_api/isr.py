@@ -48,6 +48,20 @@ TABLA_ANEXO9_VENTA2025 = [
     147487.33, 147487.33, 155888.50, 167714.53, 157350.15, 139222.25,
 ]
 
+# Anexo 9 RMF 2026 (DOF 17/jul/2026), indexada por 2026 − año de adquisición.
+TABLA_ANEXO9_VENTA2026 = [
+    1.00, 1.04, 1.08, 1.13, 1.22, 1.30, 1.35, 1.39, 1.45, 1.53,
+    1.61, 1.65, 1.70, 1.78, 1.83, 1.91, 1.98, 2.07, 2.20, 2.28,
+    2.37, 2.46, 2.57, 2.68, 2.82, 2.96, 3.20, 3.55, 4.22, 4.87,
+    6.15, 9.34, 10.29, 11.06, 12.32, 14.53, 18.47, 22.62, 30.43, 84.25,
+    172.15, 285.63, 459.15, 796.14, 1672.24, 2188.34, 2796.68, 3399.54, 4000.50, 4781.98,
+    6157.59, 6898.00, 8134.03, 10079.45, 10746.36, 11218.73, 11771.81, 12383.78, 12658.88, 12830.57,
+    13230.55, 13362.16, 13896.73, 14141.70, 14489.13, 14384.83, 15160.69, 15218.67, 15580.04, 16665.39,
+    16778.90, 18500.43, 21677.19, 22148.91, 21392.37, 24899.10, 29867.17, 32948.31, 36441.92, 39298.74,
+    41725.55, 49157.59, 55418.85, 71706.07, 90356.08, 100614.85, 107833.85, 110684.08, 109294.74, 116651.12,
+    143511.58, 153079.01, 153079.01, 161798.71, 174073.09, 163315.76, 144500.58,
+]
+
 FuenteINPC = Callable[[int, int], Awaitable[dict]]   # (anio, mes) → {valor, anio, mes, fallback}
 FuenteUDIS = Callable[[str], Awaitable[float]]       # fecha ISO → valor
 
@@ -99,16 +113,18 @@ def anios_transcurridos(mes_c: int, anio_c: int, mes_v: int, anio_v: int) -> int
 async def factor_tabla_sat(anio_c: int, anio_v: int, inpc: FuenteINPC) -> float:
     if anio_v - anio_c <= 0:
         return 1.00
-    idx = 2025 - anio_c
-    if idx <= 0 or idx >= len(TABLA_ANEXO9_VENTA2025):
+    anio_tabla = 2026 if anio_v >= 2026 else 2025
+    tabla = TABLA_ANEXO9_VENTA2026 if anio_tabla == 2026 else TABLA_ANEXO9_VENTA2025
+    idx = anio_tabla - anio_c
+    if idx <= 0 or idx >= len(tabla):
         return 1.00
-    base = TABLA_ANEXO9_VENTA2025[idx]
-    if anio_v == 2025:
+    base = tabla[idx]
+    if anio_v == anio_tabla:
         return base
     try:
-        base_2024 = (await inpc(2024, 12))["valor"]
+        inpc_base = (await inpc(anio_tabla - 1, 12))["valor"]
         ref = (await inpc(anio_v - 1, 12))["valor"]
-        return base * (ref / base_2024)
+        return base * (ref / inpc_base)
     except Exception:
         return base
 

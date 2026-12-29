@@ -7,7 +7,9 @@
    contador. México NO vive aquí: tiene su calculadora propia (isr.html).
 
    Los valores que cambian cada año (UVT, UIT, UF) son editables en la
-   pantalla; aquí solo está el valor por defecto con su fecha.
+   pantalla; aquí está el valor por defecto de cada año, que se elige con la
+   fecha de venta. Al salir uno nuevo se agrega a la tabla (aquí y en
+   impuestos-avanzada.js), sin borrar los anteriores.
 
    Lo usan impuestos.html y tests/test_impuestos_reglas.py (con node).
    ══════════════════════════════════════════════════════════════════ */
@@ -15,9 +17,9 @@
   'use strict';
 
   var PARAMETROS = {
-    CO: { uvt: 52374, uvtAnio: 2026, tarifa: 0.15, exentasUvt: 5000, retencion: 0.01 },
-    PE: { uit: 5500, uitAnio: 2026, tasa: 0.05, alcabala: 0.03, alcabalaUitExentas: 10 },
-    AR: { tasa: 0.15, desde: '2018-01-01' },
+    CO: { uvtPorAnio: { 2025: 49799, 2026: 52374, 2027: 55673 }, tarifa: 0.15, exentasUvt: 5000, retencion: 0.01 },
+    PE: { uitPorAnio: { 2025: 5350, 2026: 5500 }, tasa: 0.05, alcabala: 0.03, alcabalaUitExentas: 10 },
+    AR: { tasa: 0.15, desde: '2018-01-01', exentoDesde: '2026-01-01' },
     CL: { exentoUf: 8000, tasaUnica: 0.10, desde: '2004-01-01' },
   };
 
@@ -30,6 +32,28 @@
   }
   function antesDe(fecha, limite) { return !!fecha && String(fecha) < limite; }
 
+  /* UVT o UIT que corresponde al año de la venta (sin fecha, el de hoy). Si ese
+     año no está en la tabla regresa el más cercano y exacto = false. */
+  function valorAnual(tabla, fechaVenta) {
+    var pedido = Number(String(fechaVenta || '').slice(0, 4)) || new Date().getFullYear();
+    var lista = Object.keys(tabla).map(Number).sort();
+    var anio = Math.max(lista[0], Math.min(lista[lista.length - 1], pedido));
+    return { valor: tabla[anio], anio: anio, pedido: pedido, exacto: anio === pedido };
+  }
+  // Etiqueta del valor usado: no le pone año a uno que escribió el usuario.
+  function notaAnual(nombre, a, usado, moneda, locale) {
+    return nombre + (usado === a.valor ? ' ' + a.anio : ' capturada') + ': ' + moneda + usado.toLocaleString(locale);
+  }
+  function avisoAnual(nombre, a, usado) {
+    return a.exacto || usado !== a.valor ? [] :
+      ['No tenemos cargada la ' + nombre + ' de ' + a.pedido + ': se usó la de ' + a.anio + '. Si ya se publicó, escríbela en la pantalla.'];
+  }
+  // Argentina: la exención de la Ley 27.802 depende de la fecha de VENTA.
+  function arExenta(fechaVenta) {
+    return String(fechaVenta || new Date().toISOString().slice(0, 10)) >= PARAMETROS.AR.exentoDesde;
+  }
+  var AVISO_AR_EXENTA = 'Venta desde el 1 de enero de 2026: la persona que vende de forma ocasional está exenta del impuesto cedular (Ley 27.802, art. 192). Si compra y vende inmuebles de forma habitual, paga Ganancias (5% a 35%). Confirma con la escribanía qué documentos pide ARCA.';
+
   /* Cada regla recibe:
        venta, costo, mejoras   montos en la misma moneda
        fechaCompra, fechaVenta 'AAAA-MM-DD'
@@ -40,7 +64,7 @@
 
     /* Colombia — ganancia ocasional (ET arts. 299-311-1, Ley 2277 de 2022). */
     CO: function (d) {
-      var p = PARAMETROS.CO, uvt = n(d.uvt) || p.uvt;
+      var p = PARAMETROS.CO, anual = valorAnual(p.uvtPorAnio, d.fechaVenta), uvt = n(d.uvt) || anual.valor;
       // Art. 90 ET: el valor de enajenación no puede ser menor al avalúo catastral.
       var porAvaluo = n(d.avaluo) > n(d.venta);
       var venta = porAvaluo ? n(d.avaluo) : n(d.venta), costo = n(d.costo) + n(d.mejoras);
@@ -65,18 +89,19 @@
       else if (d.casaHabitacion) avisos.push('Las primeras 5.000 UVT de la utilidad de tu casa o apartamento de habitación quedan exentas solo si el dinero de la venta se deposita en una cuenta AFC/AVC o se usa para pagar el crédito hipotecario de ese inmueble.');
       var base = utilidad - exenta;
       var impuesto = base * p.tarifa;
+      if (exenta) avisos = avisos.concat(avisoAnual('UVT', anual, uvt));
       if (exenta) lineas.push({ l: 'Exenta: primeras 5.000 UVT (casa de habitación)', v: -exenta });
       lineas.push({ l: 'Ganancia ocasional gravada', v: base, tipo: 'sub' });
       lineas.push({ l: 'Impuesto de ganancia ocasional (15%)', v: impuesto, tipo: 'tot' });
       lineas.push({ l: 'Retención en la fuente en notaría (1% del precio, anticipo que se descuenta)', v: retencion });
       avisos.push('El costo fiscal puede ser mayor si se reajusta (arts. 70 y 73 del Estatuto Tributario) o si se toma el avalúo catastral. Revísalo con tu contador.');
       return { impuesto: impuesto, base: base, lineas: lineas, avisos: avisos, retencion: retencion,
-               nota: 'UVT ' + p.uvtAnio + ': $' + uvt.toLocaleString('es-CO') };
+               nota: notaAnual('UVT', anual, uvt, '$', 'es-CO') };
     },
 
     /* Perú — renta de segunda categoría (LIR art. 2 y 36; 5% efectivo). */
     PE: function (d) {
-      var p = PARAMETROS.PE, uit = n(d.uit) || p.uit;
+      var p = PARAMETROS.PE, anual = valorAnual(p.uitPorAnio, d.fechaVenta), uit = n(d.uit) || anual.valor;
       var t = anios(d.fechaCompra, d.fechaVenta);
       var venta = n(d.venta);
       var icm = n(d.icm) || 1;
@@ -105,11 +130,13 @@
       lineas.push({ l: 'Impuesto a la renta (5% de la ganancia)', v: impuesto, tipo: 'tot' });
       lineas.push({ l: 'Alcabala que paga el comprador (3% sobre lo que exceda 10 UIT)', v: alcabala });
       if (impuesto) avisos.push('Se paga con el Formulario Virtual 1665 antes de firmar la escritura pública; el notario pide la constancia.');
+      avisos = avisos.concat(avisoAnual('UIT', anual, uit));
       return { impuesto: impuesto, base: ganancia, lineas: lineas, avisos: avisos, alcabala: alcabala,
-               nota: 'UIT ' + p.uitAnio + ': S/ ' + uit.toLocaleString('es-PE') };
+               nota: notaAnual('UIT', anual, uit, 'S/ ', 'es-PE') };
     },
 
-    /* Argentina — impuesto cedular (Ley 27.430) e ITI derogado (Ley 27.743). */
+    /* Argentina — impuesto cedular (Ley 27.430), exento para ventas ocasionales
+       desde 2026 (Ley 27.802, art. 192); ITI derogado (Ley 27.743). */
     AR: function (d) {
       var p = PARAMETROS.AR;
       var venta = n(d.venta), costo = n(d.costo) + n(d.mejoras);
@@ -124,6 +151,9 @@
       if (antesDe(d.fechaCompra, p.desde)) {
         impuesto = 0;
         avisos.push('Comprado antes del 1 de enero de 2018: no paga impuesto cedular, y el Impuesto a la Transferencia de Inmuebles (ITI, 1,5%) quedó derogado por la Ley 27.743 desde julio de 2024.');
+      } else if (arExenta(d.fechaVenta)) {
+        impuesto = 0;
+        avisos.push(AVISO_AR_EXENTA);
       } else if (d.casaHabitacion) {
         impuesto = 0;
         avisos.push('La venta de tu casa habitación está exenta del impuesto cedular.');
@@ -131,7 +161,7 @@
         impuesto = ganancia * p.tasa;
         avisos.push('El costo se actualiza por inflación (IPC) desde la compra; si la operación es en dólares, la ganancia se mide en pesos al tipo de cambio de cada fecha. Confírmalo con tu contador.');
       }
-      lineas.push({ l: 'Impuesto cedular (15% de la ganancia)', v: impuesto, tipo: 'tot' });
+      lineas.push({ l: impuesto ? 'Impuesto cedular (15% de la ganancia)' : 'Impuesto nacional por la venta', v: impuesto, tipo: 'tot' });
       avisos.push('No incluye el impuesto de sellos de tu provincia ni honorarios de escribanía.');
       return { impuesto: impuesto, base: ganancia, lineas: lineas, avisos: avisos };
     },
@@ -189,7 +219,7 @@
     return r(datos || {});
   }
 
-  var api = { PARAMETROS: PARAMETROS, calcular: calcular, paises: Object.keys(REGLAS) };
+  var api = { PARAMETROS: PARAMETROS, valorAnual: valorAnual, calcular: calcular, paises: Object.keys(REGLAS) };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else raiz.BK_IMPUESTOS = api;
 })(this);

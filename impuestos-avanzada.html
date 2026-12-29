@@ -536,8 +536,18 @@ document.addEventListener('DOMContentLoaded', function () {
     g('av-res').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
+  // UVT y UIT del año de la venta; no toca un valor que haya escrito el usuario.
+  function valoresDelAnio() {
+    var p = BK_IMP_AVANZADA.PARAMETROS[bkPais()] || {};
+    [['av-uvt', p.uvtPorAnio], ['av-uit', p.uitPorAnio]].forEach(function (x) {
+      var el = g(x[0]);
+      if (!x[1] || (el.value && el.value !== el.dataset.auto)) return;
+      el.value = el.dataset.auto = BK_IMP_AVANZADA.valorAnual(x[1], g('av-fventa').value).valor.toLocaleString(bkPaisCfg().locale);
+    });
+  }
+
   function preparar() {
-    var c = pais(), p = (window.BK_IMP_AVANZADA && BK_IMP_AVANZADA.PARAMETROS[c]) || {};
+    var c = pais();
     document.querySelectorAll('[data-solo]').forEach(function (el) {
       el.classList.toggle('av-oculto', el.dataset.solo.split(' ').indexOf(c) === -1);
     });
@@ -551,9 +561,8 @@ document.addEventListener('DOMContentLoaded', function () {
       sel.innerHTML = monedas.map(function (m) { return '<option value="' + m + '">' + m + '</option>'; }).join('');
       sel.dataset.pais = c;
     }
-    if (p.uvt && !g('av-uvt').value) g('av-uvt').value = p.uvt.toLocaleString(cfg().locale);
-    if (p.uit && !g('av-uit').value) g('av-uit').value = p.uit.toLocaleString(cfg().locale);
     if (!g('av-fventa').value) g('av-fventa').value = new Date().toISOString().slice(0, 10);
+    valoresDelAnio();
     if (!titulares.length) {
       try {
         var b = JSON.parse(localStorage.getItem(CLAVE) || 'null');
@@ -597,6 +606,7 @@ document.addEventListener('DOMContentLoaded', function () {
     g(id).addEventListener('change', actualizarUsufructo);
   });
   g('av-fventa').addEventListener('change', function () { g('av-udi').value = ''; titulares.forEach(function (t) { t.tramos.forEach(function (k) { delete k.factorAuto; }); }); });
+  g('av-fventa').addEventListener('change', valoresDelAnio);
   g('av-calc').addEventListener('click', calcular);
   g('av-limpiar').addEventListener('click', function () {
     titulares = PRESETS.uno();

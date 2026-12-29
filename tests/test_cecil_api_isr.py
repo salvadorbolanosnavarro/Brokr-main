@@ -15,7 +15,7 @@ RAIZ = Path(__file__).resolve().parents[1]
 def inpc_ficticio():
     """INPC creciente y determinista de 1982 a 2026; nov-2026 'aún no publicado'."""
     tabla, valor = {}, 0.05
-    for anio in range(1982, 2027):
+    for anio in range(1982, 2028):
         for mes in range(1, 13):
             valor *= 1.0047 if anio > 1995 else 1.03
             tabla[f"{anio}-{mes}"] = {"valor": round(valor, 6), "anio": anio, "mes": mes, "fallback": False}
@@ -24,7 +24,7 @@ def inpc_ficticio():
 
 
 INPC = inpc_ficticio()
-UDIS = {"2026-03-20": 8.61, "2026-12-15": 8.71, "2025-07-01": 8.45}
+UDIS = {"2026-03-20": 8.61, "2026-12-15": 8.71, "2025-07-01": 8.45, "2027-03-15": 8.9}
 
 # (formulario de isr.html, argumentos de la API)
 ESCENARIOS = [
@@ -57,6 +57,12 @@ ESCENARIOS = [
       "f-pct-terreno": 30, "f-pct-const": 70, "f-forma-adq": "compra", "f-copro": "no", "f-viejos-pesos": True},
      {"tipo": "comercial", "precio_venta": 6000000, "costo_adquisicion": 150000000, "mes_adquisicion": 4, "anio_adquisicion": 1989,
       "fecha_venta": "2026-03-20", "pct_terreno": 30, "viejos_pesos": True}),
+    # Venta en 2027: Anexo 9 de 2026 escalado por inflación.
+    ({"f-tipo": "casa", "f-venta": "5000000", "f-compra": "900000", "f-mes-c": 5, "f-anio-c": 2008,
+      "f-fecha-v": "2027-03-15", "f-mej": "", "f-com": "", "f-esc": "", "f-exp": "si", "f-pri": "si",
+      "f-pct-terreno": 20, "f-pct-const": 80, "f-forma-adq": "compra", "f-copro": "no"},
+     {"tipo": "casa", "precio_venta": 5000000, "costo_adquisicion": 900000, "mes_adquisicion": 5, "anio_adquisicion": 2008,
+      "fecha_venta": "2027-03-15", "exencion_casa": "ya_usada"}),
     # Pérdida: el piso del 10% y sin ISR.
     ({"f-tipo": "casa", "f-venta": "1000000", "f-compra": "1500000", "f-mes-c": 5, "f-anio-c": 2024,
       "f-fecha-v": "2026-03-20", "f-mej": "", "f-com": "", "f-esc": "", "f-exp": "si", "f-pri": "si",
@@ -103,6 +109,20 @@ class IsrParidadTests(unittest.TestCase):
         self.assertTrue(any(e["ivaMonto"] > 0 for e in esperados))
         self.assertTrue(any(e["reconversion"] for e in esperados))
         self.assertTrue(any(e["inpcVentaFallback"] for e in esperados))
+
+
+class Anexo9Tests(unittest.TestCase):
+    def test_tablas_oficiales_y_escalado(self):
+        async def inpc(anio, mes):
+            return {"valor": {2025: 100.0, 2026: 104.0}[anio]}
+
+        def f(c, v):
+            return asyncio.run(isr.factor_tabla_sat(c, v, inpc))
+        self.assertEqual(f(2016, 2025), 1.55)
+        self.assertEqual(f(2016, 2026), 1.61)   # DOF 17/jul/2026: más de 10 hasta 11 años
+        self.assertEqual(f(2025, 2026), 1.04)
+        self.assertAlmostEqual(f(2016, 2027), 1.61 * 1.04)
+        self.assertEqual(f(2026, 2027), 1.00)
 
 
 class IsrValidacionTests(unittest.TestCase):
