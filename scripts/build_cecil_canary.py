@@ -121,7 +121,14 @@ MODULOS_PRODUCCION = ('whatsapp-estados.js', 'whatsapp-adjuntos.js', 'whatsapp-p
 
 # Modules the design snapshot carries untouched from the production base: the
 # current production file replaces them. If a new snapshot edits one, the build stops.
-MODULOS_ACTUALIZADOS = ('tareas-calendario.js', 'tarea-nueva.js', 'estadisticas-plus.js')
+MODULOS_ACTUALIZADOS = ('tareas-calendario.js', 'tarea-nueva.js', 'estadisticas-plus.js',
+    'impuestos-reglas.js', 'impuestos-avanzada.js', 'paises.js')
+
+# Tax calculators: the yearly tables and the calculation always come from production;
+# the page around them keeps the snapshot's design.
+SCRIPT_PAGINA = r"<script>\ndocument\.addEventListener\('DOMContentLoaded'.*?</script>"
+BLOQUES_IMPUESTOS = {'isr.html': r'// Tarifa anual 2025 — art\. 152.*?(?=// AÑOS TRANSCURRIDOS)',
+    'impuestos.html': SCRIPT_PAGINA, 'impuestos-avanzada.html': SCRIPT_PAGINA}
 
 
 def _replace_once(text, old, new, what):
@@ -609,6 +616,11 @@ def build(output):
     # Instant boot, sheets in place and the search bar (owner, 2026-12-28).
     allowed_changes.update({'buscador-global.js','buscador-global.css','buscador-datos.js','ficha-directa.js','lista-por-partes.js',
         'scripts/cecil_experiencia.py','sql-manual/20261228-busqueda-total.sql','sql-manual/20261228-busqueda-total-REVERSA.sql','tests/test_busqueda_total.py','tests/test_experiencia_cecil.py','tests/check_experiencia.cjs'})
+    # Yearly tax values and rules (owner, 2026-12-29). They reach Cecil through
+    # MODULOS_ACTUALIZADOS and BLOQUES_IMPUESTOS.
+    allowed_changes.update({'PAISES.md','core/paises.py','isr.html','impuestos.html','impuestos-avanzada.html',
+        'impuestos-reglas.js','impuestos-avanzada.js','paises.js','tests/test_paises.py','tests/test_impuestos_avanzada.py',
+        'tests/test_cecil_api_isr.py'})
     changed=set(git('diff','--name-only',BASE_REF,'HEAD').decode().splitlines())
     # Backend-only API, MCP and Zapier app of Cecil (cecil_api/, zapier/cecil/,
     # their tests, SQL and the api.cecilapp.co Worker): never part of the artifact.
@@ -645,6 +657,11 @@ def build(output):
         for name in MODULOS_ACTUALIZADOS:
             if (source/name).read_bytes() != git('show', BASE_REF+':'+name): raise ValueError('Cecil design now edits '+name+': remove it from MODULOS_ACTUALIZADOS')
             (source/name).write_bytes((ROOT/name).read_bytes())
+        for name, pattern in BLOQUES_IMPUESTOS.items():
+            text=(source/name).read_text(encoding='utf-8')
+            if re.findall(pattern,text,re.S) != re.findall(pattern,git('show',BASE_REF+':'+name).decode('utf-8'),re.S):
+                raise ValueError('Cecil design now edits the calculation in '+name+': integrate it first')
+            (source/name).write_text(_swap_blocks(name,text,[pattern],'the tax calculator'),encoding='utf-8')
         spec=importlib.util.spec_from_file_location('cecil_brand',source/'scripts/staging_brand.py')
         brand=importlib.util.module_from_spec(spec);spec.loader.exec_module(brand)
         try:

@@ -150,6 +150,14 @@ class PilotTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             output=Path(d)/'cecil';build(output)
             self.assertFalse((output/'demo-runtime.js').exists())
+            # The tax calculators carry production's yearly values and rules.
+            for name in ('impuestos-reglas.js','impuestos-avanzada.js'):
+                self.assertIn('2027: 55673',(output/name).read_text())
+                self.assertIn("exentoDesde: '2026-01-01'",(output/name).read_text())
+            for name in ('impuestos.html','impuestos-avanzada.html'):
+                self.assertIn('valoresDelAnio()',(output/name).read_text())
+            self.assertIn('TABLA_ANEXO9_VENTA2026',(output/'isr.html').read_text())
+            self.assertNotIn('Impuesto cedular',(output/'paises.js').read_text())
             self.assertFalse(list(output.rglob('*.py')))
             self.assertFalse(list(output.rglob('*.sql')))
             for page in output.glob('*.html'):
