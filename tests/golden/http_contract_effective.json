@@ -1,5 +1,5 @@
 {
-  "count": 392,
+  "count": 393,
   "operations": [
     {
       "body": false,
@@ -2510,6 +2510,18 @@
         "path:folio!"
       ],
       "path": "/firmas/verificar/{folio}",
+      "responses": [
+        "200",
+        "422"
+      ]
+    },
+    {
+      "body": false,
+      "method": "GET",
+      "params": [
+        "path:nombre!"
+      ],
+      "path": "/fotos/mini/{nombre}",
       "responses": [
         "200",
         "422"

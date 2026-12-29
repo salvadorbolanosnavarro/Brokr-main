@@ -117,7 +117,7 @@ def cecil_landing_video(text):
 MODULOS_PRODUCCION = ('whatsapp-estados.js', 'whatsapp-adjuntos.js', 'whatsapp-plantillas.js',
     'whatsapp-asignacion.js', 'whatsapp-seguimiento.js', 'whatsapp-ia-propia.js', 'colegas-pendientes.js',
     'lista-por-partes.js', 'propiedades-comision.js', 'invitacion-registro.js', 'aviso-datos-empresa.js',
-    'buscador-global.js', 'buscador-global.css', 'buscador-datos.js', 'ficha-directa.js')
+    'buscador-global.js', 'buscador-global.css', 'buscador-datos.js', 'ficha-directa.js', 'fotos-ligeras.js')
 
 # Modules the design snapshot carries untouched from the production base: the
 # current production file replaces them. If a new snapshot edits one, the build stops.
@@ -560,6 +560,7 @@ def build(output):
     # conector oficial, importador, deduplicación y su SQL. Es backend, scripts
     # y pruebas: nada de esto viaja en el artefacto de Cecil.
     allowed_changes.update({'core/eb_arranque.py','core/eb_extractor.py','core/eb_mcp_cliente.py',
+        'core/fotos_ligeras.py','tests/test_file_validation.py','tests/test_ios_cecil.py','routers/fotos_ligeras.py','routers/bulk_delete.py','core/storage.py','fotos-ligeras.js','cecil_api/marca/asistente.webp','tests/test_fotos_ligeras.py','tests/golden/http_contract_effective.json','ios-app/capacitor.config.json','codemagic.yaml',
         'core/fotos_nube.py','migracion-fotos-copia.sql','tests/test_fotos_nube.py','routers/easybroker_photo_status.py','core/eb_nube.py','routers/eb_extraccion.py','routers/reminders.py','migracion-easybroker-extraccion.sql','tests/test_eb_nube.py','tests/test_main_reminder_tasks_read_core_refactor.py',
         'core/eb_contactos.py','core/eb_migracion_job.py','core/eb_migracion_mapeo.py',
         'core/eb_migracion_reporte.py','core/easybroker_mapping.py','core/contactos_dedupe.py',
@@ -632,7 +633,7 @@ def build(output):
             env={**os.environ,'GIT_CEILING_DIRECTORIES':str(source.parent)})
         # The fin icon is defined once (ios-app/gen-master-assets.py → cecil_api/marca):
         # tab/logo monogram and touch/manifest icon replace the design snapshot's.
-        # Assistant lockup (owner, 2026-12-21): one word "Cecilia", "Cecil" orange + "ia" black.
+        # Assistant lockup (owner, 2026-12-21): one word "Cecilia"; all orange, "ia" a bit smaller (owner, 2026-12-29).
         for name, src in (('cecil-icon.png','touch-icon.png'),('cecil-monogram.png','monograma.png'),('cecil-monogram.svg','monograma.svg'),
                           ('cecil-assistant.webp','asistente.webp'),
                           ('cecil-recorrido.mp4','recorrido.mp4'),('cecil-recorrido.webp','recorrido-portada.webp')):
@@ -718,7 +719,7 @@ def build(output):
                     text=re.sub(r'(?<![\w-])(?:Cecil IA|CecilIA|CeciliA|CECILia)(?![\w-])','Cecilia',text)
                     text=re.sub(r'(?<![\w-])CECIL IA(?![\w-])','CECILIA',text)
                     if relative==Path('app-shell.js'):
-                        # The chat header shows the assistant lockup ("Cecil" orange + "ia" black).
+                        # The chat header shows the assistant lockup.
                         text,n=re.subn(r'<div class="bk-shk-name">Cecilia</div>',
                             '<div class="bk-shk-name"><img class="cecil-assistant-logo" src="/cecil/brand/cecil-assistant.webp" alt="Cecilia"></div>',text)
                         if n!=1:raise ValueError('Cecil app-shell.js lost the chat header name')

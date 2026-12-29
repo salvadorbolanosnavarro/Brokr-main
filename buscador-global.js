@@ -120,7 +120,7 @@
     /* ── Estado y pintado ── */
     var abierto = false, turno = 0, seccion = '', filas = [], sel = 0, tocado = false, datos = null, sugeridas = null, antesFoco = null, tEspera = null;
     function filaHtml(r, i) {
-      var cara = r.foto ? '<img class="bkb-f__foto" src="' + esc(r.foto) + '" alt="" loading="lazy" decoding="async">'
+      var cara = r.foto ? '<img class="bkb-f__foto" src="' + esc(window.bkFoto ? bkFoto(r.foto) : r.foto) + '" alt="" loading="lazy" decoding="async">'
         : r.ini ? '<span class="bkb-f__ini">' + esc((r.t.replace(/[^\p{L} ]/gu, '').trim().split(/\s+/).slice(0, 2).map(function (p) { return p[0]; }).join('') || '#').toUpperCase()) + '</span>'
         : '<span class="bkb-f__ico">' + ico(r.ico || 'search', 18, 1.7) + '</span>';
       return '<div class="bkb-f' + (i === sel ? ' es-sel' : '') + '" id="bkb-f' + i + '" role="option" aria-selected="' + (i === sel) + '" data-i="' + i + '">' + cara +
@@ -154,7 +154,7 @@
       if (!con) { vista.innerHTML = ''; vistaDe = ''; return; }
       var llave = r.clase + r.id + JSON.stringify(r.d).length; if (vistaDe === llave) return; vistaDe = llave;
       var d = r.d, h = '', num = String(d.telefono || d.wa_id || '').replace(/\D/g, '');
-      if (r.foto) h += '<img class="bkb-v__foto" src="' + esc(r.foto) + '" alt="">';
+      if (r.foto) h += '<img class="bkb-v__foto" src="' + esc(window.bkFoto ? bkFoto(r.foto) : r.foto) + '" alt="">';
       if (r.clase === 'contacto') h += '<span class="bkb-f__ini bkb-v__ini">' + esc((r.t.trim()[0] || '#').toUpperCase()) + '</span>';
       if (r.clase === 'inmueble') h += '<p class="bkb-v__precio">' + pesos(d.precio, d.moneda) + (d.operacion === 'renta' ? '<small> al mes</small>' : '') + '</p>';
       h += '<h3>' + esc(r.clase === 'nota' ? (d.contacto || d.inmueble || 'Nota') : r.t) + '</h3>';

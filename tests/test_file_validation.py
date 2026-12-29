@@ -262,7 +262,8 @@ class StorageTests(unittest.TestCase):
         self.assertIn("no-store", _Http.llamadas[-1]["headers"]["cache-control"])
         # Las fotos públicas conservan el caché por defecto de Supabase.
         asyncio.run(storage.upload_object("fotos-propiedades", "a.jpg", JPG, content_type="image/jpeg"))
-        self.assertNotIn("cache-control", _Http.llamadas[-1]["headers"])
+        # Fotos públicas con nombre único: el navegador las guarda un año.
+        self.assertIn("public, max-age=31536000", _Http.llamadas[-1]["headers"]["cache-control"])
 
     def test_ligas_firmadas_caducan(self):
         _Http.respuesta = _Resp(200, {"signedURL": "/object/sign/firmas/u/a.pdf?token=t"})

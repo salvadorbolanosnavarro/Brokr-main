@@ -447,6 +447,10 @@ app.include_router(easybroker_contact_import_router)
 from routers.easybroker_photo_status import (_migrar_fotos_org, router as easybroker_photo_status_router)
 app.include_router(easybroker_photo_status_router)
 
+# Versión ligera de las fotos de inmuebles para listas.
+from routers.fotos_ligeras import router as fotos_ligeras_router
+app.include_router(fotos_ligeras_router)
+
 # Diagnóstico de la API de EasyBroker (solo lectura).
 from routers.easybroker_diagnostics import router as easybroker_diagnostics_router
 app.include_router(easybroker_diagnostics_router)

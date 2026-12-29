@@ -28,5 +28,18 @@ class ExperienciaCecilTests(unittest.TestCase):
         self.assertEqual(cecil_experiencia.apply('isr.html', 'igual'), 'igual')
 
 
+    def test_la_foto_ligera_usa_el_mismo_nombre_en_web_y_servidor(self):
+        from core.fotos_ligeras import NOMBRE, ruta_ligera
+        js = (ROOT / 'fotos-ligeras.js').read_text(encoding='utf-8')
+        self.assertIn(NOMBRE.pattern, js)
+        self.assertEqual(ruta_ligera('prop_1.jpg'), 'mini/prop_1.jpg.webp')
+        self.assertIn("m[1] + 'mini/' + m[2] + '.webp'", js)
+
+    def test_un_cambio_en_las_fotos_o_la_agenda_no_pasa_en_silencio(self):
+        for archivo in ('propiedades-ficha.js', 'tareas.html', 'home-design.js', 'landing.html', 'index.html'):
+            with self.assertRaises(ValueError, msg=archivo):
+                cecil_experiencia.apply(archivo, 'otra cosa')
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -46,3 +46,58 @@ html.bk-directo:not(.bk-directo--listo) body::after {
 :is(.bk-design-chats, .cp-tabbar) .bk-badge.is-on { display: inline-flex; }
 .bk-design-chats .bk-badge { position: static; display: none; }
 .cp-tabbar .bk-badge { top: 3px; left: calc(50% + 5px); min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px; }
+
+/* ── Cecilia: al abrir el chat, la aleta sale del agua, nada y se queda en su ícono ── */
+.bk-shk-avatar { position: relative; }
+.bk-shk-olas { position: absolute; left: 0; bottom: 0; width: 200%; height: 5px; opacity: 0; fill: none; stroke: var(--ui-action); stroke-width: 1.6; pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .bk-shaark-popup.is-open .bk-shk-mark { display: block; animation: cecilia-nada 1.9s cubic-bezier(.45,.05,.3,1) both; }
+  .bk-shaark-popup.is-open .bk-shk-olas { animation: cecilia-olas 1.9s linear both; }
+  .bk-shaark-popup.is-open .cecil-assistant-logo { animation: cecilia-estela .7s cubic-bezier(.2,.7,.2,1) .95s both; }
+  .bk-shaark-popup.is-open .bk-shk-status { animation: cecilia-llega .4s ease 1.45s both; }
+  .bk-shaark-popup.is-open #bk-welcome-msg:last-child { animation: cecilia-llega .45s cubic-bezier(.2,.7,.2,1) 1.15s both; }
+}
+@keyframes cecilia-nada {
+  0% { transform: translate(-22px, 26px) rotate(-16deg); }
+  26% { transform: translate(-9px, 7px) rotate(5deg); }
+  44% { transform: translate(3px, 9px) rotate(-7deg); }
+  62% { transform: translate(-3px, 5px) rotate(5deg); }
+  80% { transform: translate(1px, -2px) rotate(-2deg); }
+  100% { transform: none; }
+}
+@keyframes cecilia-olas { 0% { opacity: 0; transform: none; } 12%, 66% { opacity: .75; } 90%, 100% { opacity: 0; transform: translateX(-50%); } }
+@keyframes cecilia-estela { from { clip-path: inset(0 100% 0 0); transform: translateX(-6px); } to { clip-path: inset(0 0 0 0); transform: none; } }
+@keyframes cecilia-llega { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* ── iPhone: nada queda bajo la cámara ni la hora ──
+   La app ocupa toda la pantalla (ios-app: contentInset "never") y cada barra o
+   ventana pegada arriba deja su espacio. En navegadores normales vale 0. */
+:root { --arriba: env(safe-area-inset-top, 0px); }
+.bk-design-header { padding-top: var(--arriba); }
+body[data-app]::before { box-sizing: content-box; padding-top: var(--arriba); }
+/* Franja fija detrás de la hora: lo que se desplaza no se ve debajo de la cámara. */
+html::before { content: ''; position: fixed; inset: 0 0 auto; height: var(--arriba); background: var(--ui-paper, #fff); z-index: 61; pointer-events: none; }
+:is(.ln-nav, .em-nav, .bk-profile-drawer, .bk-ficha-ov, .bk-file-overlay, .adm-panel) { padding-top: var(--arriba); }
+.bk-ficha-ov > .bk-ficha { max-height: calc(var(--vvh, 100dvh) - var(--arriba)); }
+:is(.lightbox-close, .w2-lightbox button) { margin-top: var(--arriba); }
+:is(.picker-banner, .mach-bar, .top-header) { top: var(--arriba); }
+@media (max-width: 720px) {
+  html:root body :is(.bk-overlay, .prop-modal-overlay, .ac-ov, .pick-overlay, .eb-import-overlay, .bk-ficha-ov, .overlay) { padding-top: var(--arriba) !important; }
+  html:root body :is(.bk-overlay, .prop-modal-overlay, .ac-ov, .pick-overlay, .eb-import-overlay, .bk-ficha-ov, .overlay) > :is(.bk-modal, [data-ui-modal], .ac-modal, .pick-sheet, .eb-import-modal, .sheet, .bk-ficha, .wac-dialog) { max-height: calc(var(--vvh, 100dvh) - var(--arriba) - 12px) !important; }
+}
+body[data-app] .bk-page { min-height: calc(100dvh - var(--cp-header) - var(--arriba)); }
+.ex-marca { margin-top: var(--arriba); }
+/* La casilla de la Agenda es un círculo, no un óvalo. */
+html body[data-app] .tk-check[data-ui-icon][data-ui-size] { min-width: 20px; }
+.bk-ficha__nav-pos { flex: 0 0 auto; white-space: nowrap; font-size: var(--fs-xs); margin: 0 4px; }
+/* Portada en celular: arriba caben el logotipo y los dos botones; la demo va bajo la barra de Cecilia. */
+html body .ln-demo-cel { display: none !important; }
+@media (max-width: 600px) {
+  html body .ln-nav__cta > button[onclick^="lnAbrirDemo"] { display: none !important; }
+  html body .ln-demo-cel { display: inline-flex !important; margin-top: 16px; }
+  .ln-nav__in { padding: 0 16px; }
+  .ln-nav__logo { flex: 0 0 auto; }
+  .ln-nav__logo img { height: 30px; }
+}
+/* Pestañas que no caben: se deslizan en su renglón, ninguna se corta. */
+@media (max-width: 720px) { html body :is(.bk-tabs, .bk-seg) { max-width: 100%; overflow-x: auto; scrollbar-width: none; } html body :is(.bk-tab, .bk-seg__btn) { flex-shrink: 0; } }
