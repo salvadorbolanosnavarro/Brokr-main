@@ -10,6 +10,11 @@ Every replacement must match exactly once: if the design changes, the build stop
 * Property and contact sheets open in place (ficha-directa.js).
 * Search bar on every page (buscador-global.js), replacing the old ⌘K palette.
 * Links load on hover, and pages cross-fade instead of flashing white.
+* Lists use the light version of each photo (fotos-ligeras.js).
+* Agenda and the home page open with each person's own tasks (owner, 2026-12-29);
+  the filter still shows everyone's.
+* Cecilia's fin swims into its icon when the chat opens (cecil_mobile_fields.css);
+  her card is gone from the home page.
 """
 import re
 
@@ -146,7 +151,40 @@ PRECARGA = """
 """
 
 
+OLAS = '<svg class="bk-shk-olas" viewBox="0 0 64 6" preserveAspectRatio="none" aria-hidden="true"><path d="M0 4q4-3 8 0t8 0 8 0 8 0 8 0 8 0 8 0 8 0"/></svg>'
+
+# (file, old, new): every list photo goes through bkFoto; the sheet's big photo and the viewer keep the original.
+FOTOS = (
+    ('propiedades.html', '`<img src="${p.fotos[0]}" loading="lazy"', '`<img src="${bkFoto(p.fotos[0])}" loading="lazy"'),
+    ('propiedades-ficha.js', '`<img src="${esc(fotos[0])}" alt="" loading="lazy" decoding="async"/>`', '`<img src="${esc(bkFoto(fotos[0]))}" alt="" decoding="async"/>`'),
+    ('propiedades-ficha.js', '<img src="${esc(fotos[0])}" loading="lazy" decoding="async" alt=""/>', '<img src="${esc(fotos[0])}" decoding="async" fetchpriority="high" alt="" style="background:center/cover url(&quot;${esc(bkFoto(fotos[0]))}&quot;)"/>'),
+    ('propiedades-ficha.js', '<img src="${esc(f)}" loading="lazy" decoding="async" alt=""/>', '<img src="${esc(bkFoto(f))}" loading="lazy" decoding="async" alt=""/>'),
+    ('propiedades-editor.js', "'Content-Type':v.mime }, body:blob }", "'Content-Type':v.mime, 'cache-control':'max-age=31536000' }, body:blob }"),
+    ('propiedades-plus.js', """'<img src="' + esc(p.fotos[0]) + '" alt=""/>'""", """'<img src="' + esc(bkFoto(p.fotos[0])) + '" alt=""/>'"""),
+    ('ficha-requerimiento.js', """'<img src="' + esc(p.foto) + '" alt="" loading="lazy"/>'""", """'<img src="' + esc(bkFoto(p.foto)) + '" alt="" loading="lazy"/>'"""),
+    ('bolsa.html', """'<img loading="lazy" src="' + esc(foto) + '" alt=""/>'""", """'<img loading="lazy" src="' + esc(bkFoto(foto)) + '" alt=""/>'"""),
+    ('bolsa.html', """src="' + esc(p.fotos[0]) + '" alt=""/>'""", """src="' + esc(bkFoto(p.fotos[0])) + '" alt=""/>'"""),
+    ('video.html', """'<img class="vid-op__img" src="' + esc(f) + '\"""", """'<img class="vid-op__img" src="' + esc(bkFoto(f)) + '\""""),
+)
+
+MIAS = "asignado_a === _uid || (!t.asignado_a && t.user_id === _uid)"
+
+
+def tareas(text):
+    text = _once(text, """'<option value="">Asignado: todos</option><option value="yo">Mis tareas</option>' +""",
+                 """'<option value="yo">Mis tareas</option><option value="">De todo el equipo</option>' +""", 'the own-tasks filter')
+    text = _once(text, "  selFiltro.hidden = !mostrar;\n  if (mostrar) {\n", "  const elegido = selFiltro.options.length > 1 ? selFiltro.value : 'yo';\n  selFiltro.hidden = !mostrar;\n  if (mostrar) {\n", 'the own-tasks default')
+    text = _once(text, "  const opts = '<option value=\"\">Sin asignar</option>' +", "  if (mostrar) selFiltro.value = elegido;\n  const opts = '<option value=\"\">Sin asignar</option>' +", 'the own-tasks default')
+    text = _once(text, "if (asignado === 'yo' && t.asignado_a !== _uid) return false;", "if (asignado === 'yo' && !tkEsMia(t)) return false;", 'the own-tasks filter')
+    text = _once(text, "function tareasFiltradas() {\n", "const tkEsMia = t => t." + MIAS + ";\nconst tkSoloMias = () => !g('tk-filtro-asignado').hidden && g('tk-filtro-asignado').value === 'yo';\nfunction tareasFiltradas() {\n", 'the own-tasks filter')
+    text = _once(text, "  const pendientes = tareas.filter(t => !t.completada).length;", "  const delFiltro = tkSoloMias() ? tareas.filter(tkEsMia) : tareas;\n  const pendientes = delFiltro.filter(t => !t.completada).length;", 'the own-tasks count')
+    text = _once(text, "  const vencidas = tareas.filter(", "  const vencidas = delFiltro.filter(", 'the own-tasks count')
+    return text
+
+
 def shell(text):
+    text, n = re.subn(r'(<div class="bk-shk-avatar">.*?</span>)(</div>)', lambda m: m[1] + OLAS + m[2], text)
+    if n != 1: raise ValueError("Cecil design changed: cannot install Cecilia's fin")
     text = _once(text, "  function doLogout() {\n", MEMORIA + "  function doLogout() {\n", 'the boot memory')
     text = _once(text, ".filter(k => k.startsWith('brokr_contactos_cache') || k.startsWith('brokr_clientes_cache'))",
                  ".filter(k => k.startsWith('brokr_contactos_cache') || k.startsWith('brokr_clientes_cache') || k.startsWith('bk_arranque') || k.startsWith('bk_busca'))", 'the logout cleaning')
@@ -166,6 +204,19 @@ DIRECTO = "<script>if(/[?&](id|propiedad|contacto)=[^&]/.test(location.search))d
 
 
 def apply(name, text):
+    for archivo, viejo, nuevo in FOTOS:
+        if name == archivo: text = _once(text, viejo, nuevo, 'the light photos in ' + name)
+    if name.endswith('.html') and '<script src="app-shell.js"' in text:
+        text = text.replace('</head>', '<script src="fotos-ligeras.js"></script>\n</head>', 1)
+    if name == 'index.html':
+        text, n = re.subn(r'<button class="design-assistant".*?</button>\n?', '', text, flags=re.S)
+        if n != 1: raise ValueError('Cecil design changed: cannot remove the assistant card')
+    if name == 'landing.html':  # On phones the demo button does not fit in the menu: it goes under Cecilia's bar.
+        text = _once(text, '    <div class="ln-hero__media">', '    <button class="b2-btn b2-btn--ghost b2-btn--sm ln-demo-cel" type="button" onclick="lnAbrirDemo()">Agendar demo</button>\n    <div class="ln-hero__media">', 'the phone demo button')
+    if name == 'home-design.js':
+        text = _once(text, "  document.getElementById('design-assistant').onclick = () => document.querySelector('.bk-shaark-fab')?.click();\n", '', 'the home without the assistant card')
+        text = _once(text, "rest('tareas?select=id,", "rest('tareas?' + mias + 'select=id,", 'the own next task')
+        text = _once(text, "      // Pending = not completed", "      // Only this person's tasks, as the Agenda opens.\n      const yo = JSON.parse(localStorage.getItem('sb_user') || sessionStorage.getItem('sb_user') || 'null')?.id;\n      const mias = yo ? `or=(asignado_a.eq.${yo},and(asignado_a.is.null,user_id.eq.${yo}))&` : '';\n      // Pending = not completed", 'the own next task')
     if name == 'app-shell.js':
         return shell(text)
     if name in FICHAS:
@@ -176,6 +227,7 @@ def apply(name, text):
         text, n = re.subn(r"// Cada inmueble se abre en su propia pestaña.*?\nfunction abrirPropiedadEnPestana", lambda _m: '// La ficha se abre aquí mismo (ficha-directa.js reemplaza esta función).\nfunction abrirPropiedadEnPestana', text, flags=re.S)
         if n != 1: raise ValueError('Cecil design changed: cannot open the property in place')
     if name == 'tareas.html':
+        text = tareas(text)
         text = _once(text, "  const id = new URLSearchParams(location.search).get('id');\n",
                      "  const id = new URLSearchParams(location.search).get('id');\n  if (new URLSearchParams(location.search).get('nuevo')) { history.replaceState(null, '', 'tareas.html'); tknAbrir(); }\n", 'the new task link')
     return text

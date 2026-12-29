@@ -4,13 +4,13 @@
   "webDir": "www",
   "ios": {
     "scheme": "Cecil",
-    "contentInset": "always",
+    "contentInset": "never",
     "limitsNavigationsToAppBoundDomains": false,
     "backgroundColor": "#FFFFFF"
   },
   "plugins": {
     "SplashScreen": {
-      "launchShowDuration": 1200,
+      "launchShowDuration": 300,
       "launchAutoHide": true,
       "backgroundColor": "#FFFFFF",
       "iosSpinnerStyle": "small",

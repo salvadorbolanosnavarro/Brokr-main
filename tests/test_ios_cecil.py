@@ -28,9 +28,17 @@ class IOSCecilIdentityTests(unittest.TestCase):
         self.assertEqual(cfg["appName"], "Cecil")
         self.assertEqual(cfg["ios"]["scheme"], "Cecil")
         self.assertEqual(cfg["webDir"], "www")
-        # "automatic" turns the safe-area margin on and off when a page is about as
-        # tall as the screen: Clientes, Estadísticas... jumped up and down forever.
-        self.assertEqual(cfg["ios"]["contentInset"], "always")
+        # "automatic" made pages as tall as the screen jump forever, and "always" let
+        # headers and open windows slide under the camera. With "never" the web page
+        # fills the screen and leaves the room itself (env(safe-area-inset-top)).
+        self.assertEqual(cfg["ios"]["contentInset"], "never")
+        self.assertLessEqual(cfg["plugins"]["SplashScreen"]["launchShowDuration"], 300)
+
+    def test_the_page_leaves_room_for_the_camera(self):
+        css = (IOS.parent / "scripts" / "cecil_mobile_fields.css").read_text(encoding="utf-8")
+        self.assertIn("--arriba: env(safe-area-inset-top, 0px)", css)
+        for ventana in (".bk-design-header", ".bk-profile-drawer", ".bk-ficha-ov", ".prop-modal-overlay", ".overlay", ".lightbox-close"):
+            self.assertIn(ventana, css)
 
     def test_xcode_bundle_unchanged(self):
         pbx = (IOS / "ios" / "App" / "App.xcodeproj" / "project.pbxproj").read_text(encoding="utf-8")

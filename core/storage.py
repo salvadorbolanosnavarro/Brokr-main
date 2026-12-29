@@ -25,6 +25,9 @@ PRIVATE_BUCKETS = frozenset({
     "adjuntos-historial", "wa-media", "avm-modelos",
 })
 CACHE_PRIVADO = "private, no-store, max-age=0"
+# Las fotos de inmuebles llevan nombre único: una vez bajadas no vuelven a cambiar.
+BUCKET_FOTOS = "fotos-propiedades"
+CACHE_FOTOS = "public, max-age=31536000, immutable"
 
 
 def _require_bucket(bucket: str) -> str:
@@ -66,7 +69,9 @@ def _service_headers(*, content_type: str | None = None, upsert: bool = False,
 
 
 def cache_control_for(bucket: str) -> str | None:
-    """Private buckets never get public caching; public ones keep Supabase's default."""
+    """Private buckets never get public caching; other public ones keep Supabase's default."""
+    if bucket == BUCKET_FOTOS:
+        return CACHE_FOTOS
     return CACHE_PRIVADO if bucket in PRIVATE_BUCKETS else None
 
 

@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException, Request
 from core.auth import get_user_id_from_token
 from core.config import settings
 from core.database import delete_rows, get_rows
+from core.fotos_ligeras import ruta_ligera
 from core.property_photos import FOTOS_BUCKET as _FOTOS_BUCKET
 from routers.organizaciones import get_org_context
 
@@ -63,7 +64,7 @@ async def _borrar_fotos_storage(nombres: list):
                         "DELETE",
                         f"{SUPABASE_URL}/storage/v1/object/{_FOTOS_BUCKET}",
                         headers=sb_headers,
-                        json={"prefixes": lote},
+                        json={"prefixes": lote + [m for m in map(ruta_ligera, lote) if m]},
                     )
                     if r.status_code in (200, 204):
                         borradas += len(lote)
