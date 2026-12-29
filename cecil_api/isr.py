@@ -34,7 +34,7 @@ TABLA_ISR_2026 = [
     (5107703.93, INF, 1601862.46, 0.3500),
 ]
 
-# Anexo 9 RMF 2025, indexada por 2025 − año de adquisición.
+# Anexo 9 RMF 2025: fila i = más de i hasta i + 1 años transcurridos.
 TABLA_ANEXO9_VENTA2025 = [
     1.00, 1.04, 1.09, 1.17, 1.26, 1.30, 1.34, 1.40, 1.48, 1.55,
     1.59, 1.64, 1.71, 1.77, 1.84, 1.91, 1.99, 2.12, 2.20, 2.28,
@@ -48,7 +48,7 @@ TABLA_ANEXO9_VENTA2025 = [
     147487.33, 147487.33, 155888.50, 167714.53, 157350.15, 139222.25,
 ]
 
-# Anexo 9 RMF 2026 (DOF 17/jul/2026), indexada por 2026 − año de adquisición.
+# Anexo 9 RMF 2026 (DOF 17/jul/2026), mismas filas.
 TABLA_ANEXO9_VENTA2026 = [
     1.00, 1.04, 1.08, 1.13, 1.22, 1.30, 1.35, 1.39, 1.45, 1.53,
     1.61, 1.65, 1.70, 1.78, 1.83, 1.91, 1.98, 2.07, 2.20, 2.28,
@@ -110,13 +110,15 @@ def anios_transcurridos(mes_c: int, anio_c: int, mes_v: int, anio_v: int) -> int
     return max(1, min(20, math.floor(meses / 12)))
 
 
-async def factor_tabla_sat(anio_c: int, anio_v: int, inpc: FuenteINPC) -> float:
-    if anio_v - anio_c <= 0:
+async def factor_tabla_sat(mes_c: int, anio_c: int, mes_v: int, anio_v: int, inpc: FuenteINPC) -> float:
+    """Anexo 9 por tiempo transcurrido (N años exactos caen en "hasta N años")."""
+    fila = math.ceil(((anio_v - anio_c) * 12 + (mes_v - mes_c)) / 12) - 1
+    if fila <= 0:
         return 1.00
     anio_tabla = 2026 if anio_v >= 2026 else 2025
     tabla = TABLA_ANEXO9_VENTA2026 if anio_tabla == 2026 else TABLA_ANEXO9_VENTA2025
-    idx = anio_tabla - anio_c
-    if idx <= 0 or idx >= len(tabla):
+    idx = fila - (anio_v - anio_tabla)
+    if idx < 0 or idx >= len(tabla):
         return 1.00
     base = tabla[idx]
     if anio_v == anio_tabla:
@@ -171,7 +173,7 @@ async def calcular(d: dict, inpc: FuenteINPC, udis: FuenteUDIS) -> dict[str, Any
 
     factor_inpc = math.floor((inpc_venta / inpc_adq) * 10000) / 10000
     anios = anios_transcurridos(mes_c, anio_c, mes_v, anio_v)
-    factor_tabla = await factor_tabla_sat(anio_c, anio_v, inpc)
+    factor_tabla = await factor_tabla_sat(mes_c, anio_c, mes_v, anio_v, inpc)
     factor = max(factor_inpc, factor_tabla)
     factor_usado = "tabla" if factor == factor_tabla and factor_tabla > factor_inpc else "inpc"
 

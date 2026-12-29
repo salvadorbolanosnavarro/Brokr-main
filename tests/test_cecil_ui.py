@@ -156,7 +156,9 @@ class PilotTests(unittest.TestCase):
                 self.assertIn("exentoDesde: '2026-01-01'",(output/name).read_text())
             for name in ('impuestos.html','impuestos-avanzada.html'):
                 self.assertIn('valoresDelAnio()',(output/name).read_text())
-            self.assertIn('TABLA_ANEXO9_VENTA2026',(output/'isr.html').read_text())
+            isr=(output/'isr.html').read_text()
+            self.assertIn('TABLA_ANEXO9_VENTA2026',isr)
+            self.assertIn('getFactorTablaSAT(mesC, anioC, mesV, anioV);',isr)
             self.assertNotIn('Impuesto cedular',(output/'paises.js').read_text())
             self.assertFalse(list(output.rglob('*.py')))
             self.assertFalse(list(output.rglob('*.sql')))
