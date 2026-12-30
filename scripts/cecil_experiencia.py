@@ -227,8 +227,8 @@ function w2MarcarBaja(id, si){
 
 async function w2DesconectarNumero(id, nombre){
 """, 'the WhatsApp disconnection')
-    text = _once(text, "Dejará de recibir y responder mensajes por WhatsApp hasta que lo vuelvas a conectar desde cero.`)) return;\n  try{\n",
-        "Se borrarán de Cecil TODAS las conversaciones y campañas de este número, y no se pueden recuperar desde aquí. Tu WhatsApp del celular no cambia.\\n\\nPara volver a usarlo habrá que conectarlo desde cero.`)) return;\n"
+    text = _once(text, "¿Desconectar ${nombre} de Cecil?\\n\\nDejará de recibir y responder mensajes por WhatsApp hasta que lo vuelvas a conectar desde cero.`)) return;\n  try{\n",
+        "¿Estás seguro(a)? Tus chats se eliminarán de Cecil (seguirás viéndolos en WhatsApp)`)) return;\n"
         "  w2MarcarBaja(id, true);\n  W2_NUMEROS = W2_NUMEROS.filter(n => n.id !== id);\n  if(W2_NUMERO_ACTUAL === id) W2_NUMERO_ACTUAL = 'todos';\n"
         "  w2PintarSelectFiltro(); w2PintarSelectEntrenamiento(); w2PintarPanelNumeros();\n  toast('Desconectando ' + nombre + '…');\n  try{\n", 'the WhatsApp disconnection')
     text = _once(text, "    if(!r.ok){ toast('No se pudo desconectar. Intenta de nuevo.'); return; }\n    toast('Número desconectado.');",
