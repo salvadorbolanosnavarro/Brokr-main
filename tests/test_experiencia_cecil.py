@@ -40,6 +40,11 @@ class ExperienciaCecilTests(unittest.TestCase):
         self.assertIn('tk-persona">\' + esc(persona)', js)
         self.assertIn("esc(t.titulo + quien)", js)
 
+    @unittest.skipUnless(shutil.which('node'), 'sin node')
+    def test_buscar_por_palabras_y_ventanas_en_iphone(self):
+        r = subprocess.run(['node', str(ROOT / 'tests/check_cecil_base.cjs')], capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+
     def test_un_cambio_en_las_fotos_o_la_agenda_no_pasa_en_silencio(self):
         for archivo in ('propiedades-ficha.js', 'tareas.html', 'home-design.js', 'landing.html', 'index.html'):
             with self.assertRaises(ValueError, msg=archivo):

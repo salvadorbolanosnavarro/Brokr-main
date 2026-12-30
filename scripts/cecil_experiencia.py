@@ -167,6 +167,23 @@ FOTOS = (
     ('video.html', """'<img class="vid-op__img" src="' + esc(f) + '\"""", """'<img class="vid-op__img" src="' + esc(bkFoto(f)) + '\""""),
 )
 
+# (file, old, new): every search box looks for words, not for the exact phrase (owner, 2026-12-30).
+_PROP = "((p.titulo||'') + ' ' + (p.colonia||'') + ' ' + (p.ciudad||'') + ' ' + (p.tipo||'')).toLowerCase().includes(q)"
+_PROP_N = "bkCoincide(q, [p.titulo, p.colonia, p.ciudad, p.tipo, p.clave_interna])"
+_CONT = "[c.nombre, c.telefono, c.email, c.empresa].some(v => (v||'').toLowerCase().includes(q))"
+_CONT_N = "bkCoincide(q, [c.nombre, c.telefono, c.email, c.empresa])"
+BUSQUEDAS = (
+    ('propiedades.html', "if (q && !(p.titulo+p.colonia+p.ciudad+p.descripcion+'').toLowerCase().includes(q)) return false;",
+     "if (q && !bkCoincide(q, [p.titulo, p.colonia, p.ciudad, p.descripcion, p.tipo, p.subtipo, p.calle, p.clave_interna, p.precio])) return false;"),
+    ('contactos.html', _CONT, _CONT_N), ('contactos.html', _PROP, _PROP_N),
+    ('clientes.html', _CONT, _CONT_N), ('clientes.html', _PROP, _PROP_N),
+    ('ficha-comun.js', _PROP, _PROP_N),
+    ('ficha-comun.js', "((c.nombre||'') + ' ' + (c.telefono||'') + ' ' + (c.email||'')).toLowerCase().includes(q)", "bkCoincide(q, [c.nombre, c.telefono, c.email])"),
+    ('buscador.html', "(c.nombre || '').toLowerCase().includes(q)", "bkCoincide(q, [c.nombre])"),
+    ('whatsapp.html', "[ct.nombre, ct.wa_id, c.preview_texto, ct.resumen].some(v => (v || '').toLowerCase().includes(q))", "bkCoincide(q, [ct.nombre, ct.wa_id, c.preview_texto, ct.resumen])"),
+    ('tareas.html', "!(t.titulo || '').toLowerCase().includes(q) && !textoVinculos(t).includes(q)", "!bkCoincide(q, [t.titulo, textoVinculos(t)])"),
+)
+
 MIAS = "asignado_a === _uid || (!t.asignado_a && t.user_id === _uid)"
 
 
@@ -190,6 +207,35 @@ def calendario(text):
     """The contact in blue over the task (week and day); in the month, where it does not fit, on hover."""
     text = _once(text, "    return '<div class=\"tkc-ev' +", "    var persona = (typeof VINCULOS !== 'undefined' && VINCULOS.contactos[t.id] || []).map(function (id) { return (contactoIdx[String(id)] || {}).nombre || ''; }).filter(Boolean).join(', ');\n    if (persona) quien = ' · ' + persona + quien;\n    return '<div class=\"tkc-ev' +", 'the blue contact')
     return _once(text, "\"tkc-ev__t\">' + esc(t.titulo) + '</span></div>'", "\"tkc-ev__t\">' + esc(t.titulo) + '</span>' + (conHora && persona ? '<span class=\"tkc-ev__p tk-persona\">' + esc(persona) + '</span>' : '') + '</div>'", 'the blue contact')
+
+
+def whatsapp(text):
+    """Disconnecting takes seconds: the number leaves the list at once, also after a reload,
+    and the question says that its conversations are erased (owner, 2026-12-30)."""
+    text = _once(text, "async function w2DesconectarNumero(id, nombre){\n", """// Números que se están desconectando: el servidor tarda unos segundos en borrar
+// sus conversaciones y, al recargar en medio, el número volvía a aparecer.
+const W2_BAJAS = 'bk_wa_bajas';
+function w2Bajas(){
+  try{ const b = JSON.parse(localStorage.getItem(W2_BAJAS) || '{}');
+    for(const k in b) if(Date.now() - b[k] > 120000) delete b[k];
+    return b; }catch(_){ return {}; }
+}
+function w2MarcarBaja(id, si){
+  const b = w2Bajas(); if(si) b[id] = Date.now(); else delete b[id];
+  try{ localStorage.setItem(W2_BAJAS, JSON.stringify(b)); }catch(_){}
+}
+
+async function w2DesconectarNumero(id, nombre){
+""", 'the WhatsApp disconnection')
+    text = _once(text, "Dejará de recibir y responder mensajes por WhatsApp hasta que lo vuelvas a conectar desde cero.`)) return;\n  try{\n",
+        "Se borrarán de Cecil TODAS las conversaciones y campañas de este número, y no se pueden recuperar desde aquí. Tu WhatsApp del celular no cambia.\\n\\nPara volver a usarlo habrá que conectarlo desde cero.`)) return;\n"
+        "  w2MarcarBaja(id, true);\n  W2_NUMEROS = W2_NUMEROS.filter(n => n.id !== id);\n  if(W2_NUMERO_ACTUAL === id) W2_NUMERO_ACTUAL = 'todos';\n"
+        "  w2PintarSelectFiltro(); w2PintarSelectEntrenamiento(); w2PintarPanelNumeros();\n  toast('Desconectando ' + nombre + '…');\n  try{\n", 'the WhatsApp disconnection')
+    text = _once(text, "    if(!r.ok){ toast('No se pudo desconectar. Intenta de nuevo.'); return; }\n    toast('Número desconectado.');",
+        "    if(!r.ok && r.status !== 404){ w2MarcarBaja(id, false); await w2CargarNumeros(); toast('No se pudo desconectar. Intenta de nuevo.'); return; }\n    toast('Número desconectado.');", 'the WhatsApp disconnection')
+    text = _once(text, "  }catch(e){ toast('No se pudo desconectar. Intenta de nuevo.'); }\n}\n\nasync function w2BroqPersonal", "  }catch(e){ w2MarcarBaja(id, false); await w2CargarNumeros(); toast('No se pudo desconectar. Intenta de nuevo.'); }\n}\n\nasync function w2BroqPersonal", 'the WhatsApp disconnection')
+    text = _once(text, "    W2_NUMEROS = d.numeros || [];", "    const bajas = w2Bajas();\n    W2_NUMEROS = (d.numeros || []).filter(n => !bajas[n.id]);", 'the WhatsApp disconnection')
+    return _once(text, "__dot ${n.ia_enabled!==false?'is-on':''}", "__dot ${n.ia_enabled!==false&&n.token_valido!==false?'is-on':''}", 'the WhatsApp status dot')
 
 
 def shell(text):
@@ -216,8 +262,13 @@ DIRECTO = "<script>if(/[?&](id|propiedad|contacto)=[^&]/.test(location.search))d
 def apply(name, text):
     for archivo, viejo, nuevo in FOTOS:
         if name == archivo: text = _once(text, viejo, nuevo, 'the light photos in ' + name)
+    for archivo, viejo, nuevo in BUSQUEDAS:
+        if name == archivo: text = _once(text, viejo, nuevo, 'the word search in ' + name)
+    if name == 'whatsapp.html': text = whatsapp(text)
     if name.endswith('.html') and '<script src="app-shell.js"' in text:
         text = text.replace('</head>', '<script src="fotos-ligeras.js"></script>\n</head>', 1)
+    if name.endswith('.html') and ('<script src="app-shell.js"' in text or name in ('login.html', 'registro.html')):
+        text = text.replace('</head>', '<script src="cecil-base.js"></script>\n</head>', 1)
     if name == 'index.html':
         text, n = re.subn(r'<button class="design-assistant".*?</button>\n?', '', text, flags=re.S)
         if n != 1: raise ValueError('Cecil design changed: cannot remove the assistant card')
