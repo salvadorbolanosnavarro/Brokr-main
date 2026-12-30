@@ -175,11 +175,21 @@ def tareas(text):
                  """'<option value="yo">Mis tareas</option><option value="">De todo el equipo</option>' +""", 'the own-tasks filter')
     text = _once(text, "  selFiltro.hidden = !mostrar;\n  if (mostrar) {\n", "  const elegido = selFiltro.options.length > 1 ? selFiltro.value : 'yo';\n  selFiltro.hidden = !mostrar;\n  if (mostrar) {\n", 'the own-tasks default')
     text = _once(text, "  const opts = '<option value=\"\">Sin asignar</option>' +", "  if (mostrar) selFiltro.value = elegido;\n  const opts = '<option value=\"\">Sin asignar</option>' +", 'the own-tasks default')
+    text = _once(text, 'if (c) return ` · ${esc(c.nombre)}`;', 'if (c) return ` · <b class="tk-persona">${esc(c.nombre)}</b>`;', 'the blue contact')
+    # The related contact stands out, blue and bold, first in the line (owner, 2026-12-30).
+    text = _once(text, '<span class="tk-link" title="Cliente de otro asesor del equipo">', '<span class="tk-link tk-persona" title="Cliente de otro asesor del equipo">', 'the blue contact')
+    text = _once(text, '<a class="tk-link" href="contactos.html?id=', '<a class="tk-link${c ? \' tk-persona\' : \'\'}" href="contactos.html?id=', 'the blue contact')
     text = _once(text, "if (asignado === 'yo' && t.asignado_a !== _uid) return false;", "if (asignado === 'yo' && !tkEsMia(t)) return false;", 'the own-tasks filter')
     text = _once(text, "function tareasFiltradas() {\n", "const tkEsMia = t => t." + MIAS + ";\nconst tkSoloMias = () => !g('tk-filtro-asignado').hidden && g('tk-filtro-asignado').value === 'yo';\nfunction tareasFiltradas() {\n", 'the own-tasks filter')
     text = _once(text, "  const pendientes = tareas.filter(t => !t.completada).length;", "  const delFiltro = tkSoloMias() ? tareas.filter(tkEsMia) : tareas;\n  const pendientes = delFiltro.filter(t => !t.completada).length;", 'the own-tasks count')
     text = _once(text, "  const vencidas = tareas.filter(", "  const vencidas = delFiltro.filter(", 'the own-tasks count')
     return text
+
+
+def calendario(text):
+    """The contact in blue over the task (week and day); in the month, where it does not fit, on hover."""
+    text = _once(text, "    return '<div class=\"tkc-ev' +", "    var persona = (typeof VINCULOS !== 'undefined' && VINCULOS.contactos[t.id] || []).map(function (id) { return (contactoIdx[String(id)] || {}).nombre || ''; }).filter(Boolean).join(', ');\n    if (persona) quien = ' · ' + persona + quien;\n    return '<div class=\"tkc-ev' +", 'the blue contact')
+    return _once(text, "\"tkc-ev__t\">' + esc(t.titulo) + '</span></div>'", "\"tkc-ev__t\">' + esc(t.titulo) + '</span>' + (conHora && persona ? '<span class=\"tkc-ev__p tk-persona\">' + esc(persona) + '</span>' : '') + '</div>'", 'the blue contact')
 
 
 def shell(text):
@@ -226,6 +236,8 @@ def apply(name, text):
     if name == 'propiedades.html':
         text, n = re.subn(r"// Cada inmueble se abre en su propia pestaña.*?\nfunction abrirPropiedadEnPestana", lambda _m: '// La ficha se abre aquí mismo (ficha-directa.js reemplaza esta función).\nfunction abrirPropiedadEnPestana', text, flags=re.S)
         if n != 1: raise ValueError('Cecil design changed: cannot open the property in place')
+    if name == 'tareas-calendario.js':
+        text = calendario(text)
     if name == 'tareas.html':
         text = tareas(text)
         text = _once(text, "  const id = new URLSearchParams(location.search).get('id');\n",

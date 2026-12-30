@@ -35,6 +35,11 @@ class ExperienciaCecilTests(unittest.TestCase):
         self.assertEqual(ruta_ligera('prop_1.jpg'), 'mini/prop_1.jpg.webp')
         self.assertIn("m[1] + 'mini/' + m[2] + '.webp'", js)
 
+    def test_el_contacto_de_la_tarea_se_escapa_en_el_calendario(self):
+        js = cecil_experiencia.apply('tareas-calendario.js', (ROOT / 'tareas-calendario.js').read_text(encoding='utf-8'))
+        self.assertIn('tk-persona">\' + esc(persona)', js)
+        self.assertIn("esc(t.titulo + quien)", js)
+
     def test_un_cambio_en_las_fotos_o_la_agenda_no_pasa_en_silencio(self):
         for archivo in ('propiedades-ficha.js', 'tareas.html', 'home-design.js', 'landing.html', 'index.html'):
             with self.assertRaises(ValueError, msg=archivo):
