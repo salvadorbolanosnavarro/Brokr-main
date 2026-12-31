@@ -34,6 +34,9 @@ trap 'rm -rf "$TMP"' EXIT
 python3 "$BUILDER" --output "$TMP/cecil"
 BUILD="$TMP/cecil"
 
+# La landing es para la web: la app abre en el inicio de sesión y no carga sus videos.
+rm -rf "$BUILD/landing"
+
 rm -rf "$DEST"
 mkdir -p "$DEST/cecil" "$DEST/ui"
 cp -R "$BUILD/." "$DEST/"

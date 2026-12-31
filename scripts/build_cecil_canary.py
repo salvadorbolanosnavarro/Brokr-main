@@ -89,7 +89,9 @@ def cecil_production_css(text):
     return (text + '\nhtml body .w2-search[data-ui-search=true] svg{position:static;transform:none;flex:none}\n'
             # Assigning a chat adds a button: on phones the actions wrap instead of being cut off.
             '@media (max-width:720px){html body .w2-thread__acts{flex-wrap:wrap}}\n'
-            'html body .w2-asig__op{justify-content:flex-start!important}\n')
+            'html body .w2-asig__op{justify-content:flex-start!important}\n'
+            # Contract amounts: ui/fields.css removed the room for the "$" and it sat on the first digit.
+            'html body[data-app] .money-wrap>input[data-ui-field]{padding-left:32px!important}\n')
 
 
 RECORRIDO = ('<div class="ln-frame" id="mv-frame">'
@@ -626,7 +628,7 @@ def build(output):
     # Backend-only API, MCP and Zapier app of Cecil (cecil_api/, zapier/cecil/,
     # their tests, SQL and the api.cecilapp.co Worker): never part of the artifact.
     # The iOS app's generated icon and splash PNGs (ios-app/gen-master-assets.py) never ship in it either.
-    changed={c for c in changed if not c.startswith(('cecil_api/','zapier/cecil/','ios-app/ios/App/App/Assets.xcassets/'))}
+    changed={c for c in changed if not c.startswith(('landing-cecil/','cecil_api/','zapier/cecil/','ios-app/ios/App/App/Assets.xcassets/'))}
     if changed - allowed_changes:
         raise ValueError('Production advanced: integrate it into the design snapshot and update the pinned base before building.')
     llegada = llegada_script()
@@ -713,6 +715,9 @@ def build(output):
                         if not prod_cfg:raise ValueError('Production whatsapp.html lost WA_CONFIG_ID')
                         text,n=re.subn(r"const WA_CONFIG_ID = '\d+';", "const WA_CONFIG_ID = '"+prod_cfg.group(1)+"';", text, count=1)
                         if n!=1:raise ValueError('Cecil whatsapp.html lost WA_CONFIG_ID')
+                    if relative==Path('whatsapp.html'):
+                        # On phones "Escribe un mensaje" did not fit in the composer and was cut.
+                        text=_replace_once(text,'placeholder="Escribe un mensaje"','placeholder="Mensaje"','the short composer hint')
                     if relative==Path('propiedades.html'):
                         # Approved modal footer is outside the form in this design.
                         text=text.replace("const btn = form.querySelector('.pf-save-btn');", "const btn = e.submitter || form.querySelector('.pf-save-btn') || document.querySelector('.pf-save-btn[form=\"prop-form\"]');")
@@ -753,6 +758,14 @@ def build(output):
             (output/'convenios').mkdir(exist_ok=True)
             for asset in (ROOT/'convenios').iterdir():
                 if asset.is_file():(output/'convenios'/asset.name).write_bytes(asset.read_bytes())
+            # Landing (owner, 2026-12-30): written by hand in landing-cecil/ and copied as is.
+            # It replaces the design snapshot's page; its media goes to /cecil/landing/.
+            portada=(ROOT/'landing-cecil/landing.html').read_text(encoding='utf-8')
+            portada=portada.replace('</head>', '<link rel="stylesheet" href="/cecil/mobile-fields.css"/>\n</head>', 1)
+            (output/'landing.html').write_text(with_llegada(portada, llegada), encoding='utf-8')
+            (output/'landing').mkdir()
+            for asset in (ROOT/'landing-cecil/media').iterdir():
+                if asset.is_file():(output/'landing'/asset.name).write_bytes(asset.read_bytes())
             (output/'release.json').write_text(json.dumps({'production_base':git('rev-parse',BASE_REF).decode().strip(),'design':git('rev-parse',DESIGN_REF).decode().strip(),'mode':'real-services','pages':pages},indent=2))
         except Exception:
             import shutil

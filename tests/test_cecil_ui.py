@@ -167,8 +167,17 @@ class PilotTests(unittest.TestCase):
                 self.assertEqual(text.count('<script data-cecil-llegada>'),1,page.name)
                 self.assertLess(text.index('<script data-cecil-llegada>'),text.lower().index('</head>'),page.name)
             landing=(output/'landing.html').read_text()
-            self.assertIn('src="https://broquer.app/cecil/brand/cecil-recorrido.mp4"',landing)
+            self.assertIn('Cecilia se encarga de tu oficina',landing)
+            self.assertIn('href="registro.html"',landing)
             self.assertNotIn('data-yt=',landing)
+            # Every file the landing asks for travels in the build; the clips come straight
+            # from GitHub Pages because the cecilapp.co Worker does not forward Range requests.
+            medios=set(re.findall(r'(?:https://broquer\.app)?/cecil/landing/([\w-]+\.\w+)',landing))
+            self.assertGreater(len(medios),20)
+            for name in medios:self.assertTrue((output/'landing'/name).is_file(),name)
+            self.assertNotRegex(landing,r'src="/cecil/landing/[\w-]+\.mp4"')
+            self.assertIn('.money-wrap>input[data-ui-field]',(output/'ui/cecil-production.css').read_text())
+            self.assertIn('placeholder="Mensaje"',(output/'whatsapp.html').read_text())
             self.assertTrue((output/'brand/cecil-recorrido.mp4').is_file())
             self.assertTrue((output/'brand/cecil-recorrido.webp').is_file())
             shell=(output/'app-shell.js').read_text()
