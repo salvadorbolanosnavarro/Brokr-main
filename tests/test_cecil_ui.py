@@ -170,6 +170,9 @@ class PilotTests(unittest.TestCase):
             self.assertIn('Cecilia se encarga de tu oficina',landing)
             self.assertIn('href="registro.html"',landing)
             self.assertNotIn('data-yt=',landing)
+            # Without a session, registro.html goes to the sign-up form, not to the sign-in one.
+            self.assertIn("datos.set('crear', '1')",(output/'registro.html').read_text())
+            self.assertIn("get('crear')==='1'){setTab('signup')",(output/'login.html').read_text())
             # Every file the landing asks for travels in the build; the clips come straight
             # from GitHub Pages because the cecilapp.co Worker does not forward Range requests.
             medios=set(re.findall(r'(?:https://broquer\.app)?/cecil/landing/([\w-]+\.\w+)',landing))

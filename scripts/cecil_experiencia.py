@@ -265,6 +265,14 @@ def apply(name, text):
     for archivo, viejo, nuevo in BUSQUEDAS:
         if name == archivo: text = _once(text, viejo, nuevo, 'the word search in ' + name)
     if name == 'whatsapp.html': text = whatsapp(text)
+    # "Crear cuenta gratis" opens the sign-up form, not the sign-in one (owner, 2026-12-30).
+    # replace(): the browser's Back button returns to the landing instead of bouncing here.
+    if name == 'registro.html':
+        text = _once(text, "localStorage.getItem('sb_token'))){\n  window.location.href = 'login.html';\n}",
+            "localStorage.getItem('sb_token'))){\n  const datos = new URLSearchParams(location.search); datos.set('crear', '1');\n  window.location.replace('login.html?' + datos);\n}", 'the sign-up button')
+    if name == 'login.html':
+        text = _once(text, "if(PROMO_TOKEN==='ampi'&&!INV_TOKEN){setTab('signup');}",
+            "if((PROMO_TOKEN==='ampi'&&!INV_TOKEN)||new URLSearchParams(location.search).get('crear')==='1'){setTab('signup');}", 'the sign-up button')
     if name.endswith('.html') and '<script src="app-shell.js"' in text:
         text = text.replace('</head>', '<script src="fotos-ligeras.js"></script>\n</head>', 1)
     if name.endswith('.html') and ('<script src="app-shell.js"' in text or name in ('login.html', 'registro.html')):
