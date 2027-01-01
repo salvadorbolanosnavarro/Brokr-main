@@ -225,7 +225,7 @@ def _whatsapp(text):
                  '${grupo ? \'w2-row--grupo\' : \'\'}" style="--autor:${autor?.color || "#dceaff"}">', 'message color')
     text = _once(text, "${firma ? w2Esc(firma) + ' ·' : ''} ", '', 'inline signature')
     text = _once(text, '${fallo} ${borrar}</div></div>',
-                 """${fallo} ${borrar}</div></div>${firma ? `<div class="cecil-author">${firma}</div>` : ''}""", 'signature below message')
+                 """${fallo} ${borrar}</div></div>${firma ? `<div class="cecil-author" data-author="${w2Esc(m.autor_id || '')}">${firma}</div>` : ''}""", 'signature below message')
 
     lines = _production('whatsapp.html', r"^        \$\{n\.token_valido===false\?.*?\n        \$\{n\.coexistencia===true\?[^\n]*\n", 'the Meta connection warnings')
     after = re.search(r"^        \$\{n\.numero_personal \? `[^\n]*\n", text, re.M)

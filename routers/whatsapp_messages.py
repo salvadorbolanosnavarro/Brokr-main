@@ -25,6 +25,7 @@ async def guardar_mensaje(
     body: str,
     media_url: str | None = None,
     media_path: str | None = None,
+    *, autor_id: str | None = None,
 ) -> None:
     fila = {
         "user_id": user_id,
@@ -37,6 +38,8 @@ async def guardar_mensaje(
         "media_path": media_path,
         "created_at": _now(),
     }
+    if autor_id and direction == "out" and sender == "agente":
+        fila["autor_id"] = autor_id
     if wamid:
         fila["wa_message_id"] = wamid
     fila.update(campos_de_envio(direction, sender, wamid))

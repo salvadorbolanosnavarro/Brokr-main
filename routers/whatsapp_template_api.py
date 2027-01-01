@@ -156,5 +156,5 @@ async def wa2_enviar_plantilla_core(req, request, *, _require_user, _ids_visible
     msgs = d.get("messages") or []
     wamid = msgs[0].get("id") if msgs else None
     resumen = f"[Plantilla: {req.nombre}]" + (" " + " · ".join(req.variables) if req.variables else "")
-    await _guardar_mensaje(conv["user_id"], conv["contacto_id"], conv["id"], wamid, "out", "agente", resumen)
+    await _guardar_mensaje(conv["user_id"], conv["contacto_id"], conv["id"], wamid, "out", "agente", resumen, autor_id=user_id)
     return {"ok": True}
