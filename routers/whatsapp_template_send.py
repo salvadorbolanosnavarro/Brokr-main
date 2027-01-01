@@ -62,6 +62,6 @@ async def wa2_enviar_plantilla(req: PlantillaEnviarReq, request: Request):
         " " + " · ".join(req.variables) if req.variables else ""
     )
     await _guardar_mensaje(
-        conv["user_id"], conv["contacto_id"], conv["id"], wamid, "out", "agente", resumen
+        conv["user_id"], conv["contacto_id"], conv["id"], wamid, "out", "agente", resumen, autor_id=user_id
     )
     return {"ok": True}
