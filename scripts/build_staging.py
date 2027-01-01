@@ -1,6 +1,5 @@
 """Build only tracked public assets for the existing broquer-staging Pages project."""
 import base64
-import cecil_day
 import json
 import os
 from pathlib import Path
@@ -61,7 +60,7 @@ def build(env=os.environ):
             text = source.read_text()
             for old,new in [('https://api.broquer.app',api),(PROD_DB,db),(PROD_KEY,key)]: text = text.replace(old,new)
             text = text.replace('api.broquer.app',urlsplit(api).hostname).replace('urtgysmtnvoqaljuhntz.supabase.co',urlsplit(db).hostname)
-            if p.suffix == '.html' and p.name not in ('ui-components.html','revision.html'):
+            if p.suffix == '.html' and p.name != 'ui-components.html':
                 prefix = '../' * (len(p.parts)-1)
                 bootstrap = f'<script src="{prefix}demo-runtime.js" data-mode="demo"></script>\n' if demo else ''
                 text = text.replace('<head>',f'<head>\n{bootstrap}<script src="{prefix}staging-auth-guard.js"></script>',1)
@@ -77,12 +76,10 @@ def build(env=os.environ):
                 for icon in manifest.get('icons', []):
                     icon.update(src=MONOGRAM, sizes='any', type='image/svg+xml')
                 text = json.dumps(manifest, ensure_ascii=False, indent=2) + '\n'
-            target.write_text(cecil_day.integrate(name,text,staging=True))
+            target.write_text(text)
         else: shutil.copyfile(source,target)
         count += 1
     write_brand_artwork(ROOT, output)
-    if (output / 'app-shell.js').exists():
-        cecil_day.assets(output)
     (output / 'staging-auth-guard.js').write_text('// Staging: Supabase Auth uses its built-in mailer, limited to members of the Supabase organization.\n')
     # connect-src applies even to old inline code: no production DB/API writes.
     connections = "'self'" if demo else f"'self' {api} {db} wss://{urlsplit(db).hostname}"
