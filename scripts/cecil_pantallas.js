@@ -346,8 +346,7 @@
 
   /* ══ Clientes: directorio alfabético con letras ══ */
   const orden = typeof Intl !== 'undefined' ? new Intl.Collator('es', { sensitivity: 'base', numeric: true }) : null;
-  // Nombres que empiezan con número, signo o emoji van juntos al final.
-  const letra = n => { const c = llano(n).trim()[0] || ''; return /[a-z]/.test(c) ? c.toUpperCase() : '#'; };
+  const letra = n => { const c = llano(n).trim().replace(/^[^a-z0-9]+/, '')[0] || ''; return /[a-z]/.test(c) ? c.toUpperCase() : '#'; };
   function directorio(filas, buscando) {
     filas.forEach(c => { delete c._cxLetra; });
     if (buscando) return filas;

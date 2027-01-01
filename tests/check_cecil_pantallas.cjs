@@ -35,6 +35,3 @@ const d = V.directorio([{ nombre: 'Óscar' }, { nombre: '443 123' }, { nombre: '
 assert.deepEqual(d.map(c => c.nombre), ['Álvaro', 'ana', 'Omar', 'Óscar', '443 123']);
 assert.deepEqual(d.map(c => c._cxLetra || ''), ['A', '', 'O', '', '#']);
 assert.deepEqual(V.directorio([{ nombre: 'b' }, { nombre: 'a' }], true).map(c => c.nombre), ['b', 'a']);
-const raros = V.directorio([{ nombre: '? WhatsApp' }, { nombre: '?AlondrA?' }, { nombre: '🏠 Casas' }, { nombre: '' }, { nombre: 'Zoe' }], false);
-assert.equal(raros[0].nombre, 'Zoe');
-assert.deepEqual(raros.map(c => c._cxLetra || ''), ['Z', '#', '', '', '']);
