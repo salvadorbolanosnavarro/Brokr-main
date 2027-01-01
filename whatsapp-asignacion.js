@@ -61,6 +61,21 @@
     return CARGANDO[clave];
   }
 
+  // La asignación de la conversación no identifica al autor de un mensaje.
+  window.w2AutorMensaje = function (mensaje, numeroId) {
+    var personas = EQUIPOS[numeroId || '_'];
+    var id = mensaje._pendiente ? YO : mensaje.autor_id;
+    if (!personas || !personas.length) return null;
+    var ids = personas.map(function (p) { return p.user_id; }).sort();
+    var i = ids.indexOf(id);
+    if (i < 0) return { nombre: personas.length === 1 ? 'Asesor' : 'Equipo' };
+    var colores = ['#dceaff', '#eae2ff', '#f9e0ed', '#d7effb', '#e0e3ff'];
+    return {
+      nombre: miembro(numeroId, id).nombre || 'Asesor',
+      color: colores[i] || 'hsl(' + (190 + (i * 53) % 145) + ', 70%, 91%)'
+    };
+  };
+
   function miembro(numeroId, userId) {
     return (EQUIPOS[numeroId || '_'] || EQUIPOS._ || []).find(function (x) { return x.user_id === userId; });
   }
