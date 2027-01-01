@@ -18,6 +18,7 @@ import tempfile
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import cecil_day
 import cecil_design  # noqa: E402  Cecil's menu and small page changes
 import cecil_experiencia  # noqa: E402  Instant boot, sheets in place, search bar
 
@@ -624,6 +625,8 @@ def build(output):
     allowed_changes.update({'PAISES.md','core/paises.py','isr.html','impuestos.html','impuestos-avanzada.html',
         'impuestos-reglas.js','impuestos-avanzada.js','paises.js','tests/test_paises.py','tests/test_impuestos_avanzada.py',
         'tests/test_cecil_api_isr.py','tests/check_cecil_isr.cjs'})
+    allowed_changes.update({'scripts/cecil_day.js','scripts/cecil_day.css','scripts/cecil_day.py',
+                            'tests/test_cecil_day.py','tests/check_cecil_day.cjs'})
     changed=set(git('diff','--name-only',BASE_REF,'HEAD').decode().splitlines())
     # Backend-only API, MCP and Zapier app of Cecil (cecil_api/, zapier/cecil/,
     # their tests, SQL and the api.cecilapp.co Worker): never part of the artifact.
@@ -747,9 +750,10 @@ def build(output):
                         text,n=re.subn(r'<div class="bk-shk-name">Cecilia</div>',
                             '<div class="bk-shk-name"><img class="cecil-assistant-logo" src="/cecil/brand/cecil-assistant.webp" alt="Cecilia"></div>',text)
                         if n!=1:raise ValueError('Cecil app-shell.js lost the chat header name')
-                    target.write_text(text)
+                    target.write_text(cecil_day.integrate(str(relative),text))
                 else:target.write_bytes(path.read_bytes())
             brand.write_brand_artwork(source,output)
+            cecil_day.assets(output)
             (output/'mobile-fields.css').write_bytes((ROOT/'scripts/cecil_mobile_fields.css').read_bytes())
             # Partner sign-up pages (convenios): production files, already Cecil-branded.
             convenio=(ROOT/'ampi-morelia.html').read_text(encoding='utf-8')
