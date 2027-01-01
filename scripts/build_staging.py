@@ -81,7 +81,8 @@ def build(env=os.environ):
         else: shutil.copyfile(source,target)
         count += 1
     write_brand_artwork(ROOT, output)
-    cecil_day.assets(output)
+    if (output / 'app-shell.js').exists():
+        cecil_day.assets(output)
     (output / 'staging-auth-guard.js').write_text('// Staging: Supabase Auth uses its built-in mailer, limited to members of the Supabase organization.\n')
     # connect-src applies even to old inline code: no production DB/API writes.
     connections = "'self'" if demo else f"'self' {api} {db} wss://{urlsplit(db).hostname}"

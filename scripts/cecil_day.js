@@ -311,6 +311,35 @@
     account.before(more);
     nav(active,off,n);
   }
+  function watchSlot() {
+    const day=q('#w2-cita-fecha'),hour=q('#w2-cita-hora'),modal=q('#w2-modal-cita');
+    if (!day || !hour || !modal || disabled.has('tareas')) return;
+    let status=q('.dy-slot',modal);
+    if (status) {status.textContent='';return;}
+    status=el('p','dy-slot');
+    status.setAttribute('role','status');
+    (hour.closest('.bk-field')?.parentElement || hour).after(status);
+    let sequence=0;
+    async function check() {
+      const stamp=++sequence, chosen=day.value+'T'+hour.value;
+      status.textContent='';
+      if (!day.value || !hour.value) return;
+      const d=new Date(chosen);
+      if (!Number.isFinite(d.getTime())) return;
+      status.dataset.state='';
+      try {
+        const id=JSON.parse(localStorage.getItem('sb_user')||sessionStorage.getItem('sb_user')||'null')?.id;
+        if (!valid(id)) return;
+        const when=x=>encodeURIComponent(new Date(d.getTime()+x*60000).toISOString());
+        const rows=await rest('tareas?select=id&or=(asignado_a.eq.'+id+',and(asignado_a.is.null,user_id.eq.'+id+'))&completada=not.is.true&fecha_entrega=gte.'+when(-29)+'&fecha_entrega=lt.'+when(30)+'&limit=1');
+        if (stamp!==sequence || chosen!==day.value+'T'+hour.value || !Array.isArray(rows)) return;
+        status.dataset.state=rows.length?'near':'ok';
+        status.textContent=rows.length?'Otra tarea empieza a menos de 30 minutos de esta hora. Puedes cambiar el horario.':'Sin otras tareas que empiecen a menos de 30 minutos.';
+      } catch { if (stamp===sequence && chosen===day.value+'T'+hour.value) status.textContent='No se pudo revisar tu agenda.'; }
+    }
+    day.addEventListener('change',check);
+    hour.addEventListener('change',check);
+  }
   async function loadHome(box,off) {
     try {
       const uid=JSON.parse(localStorage.getItem('sb_user') || sessionStorage.getItem('sb_user') || 'null')?.id;
@@ -327,5 +356,5 @@
   window.addEventListener('brokr-shell-ready',e=>{
     disabled=new Set(e.detail?.profile?.profile?.modulos_desactivados||[]);
   });
-  window.CecilDay={loadHome,home,today,timeline,agenda,shell,nav,property,conversation,schedule,word,safe};
+  window.CecilDay={watchSlot,loadHome,home,today,timeline,agenda,shell,nav,property,conversation,schedule,word,safe};
 })();

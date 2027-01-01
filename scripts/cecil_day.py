@@ -45,6 +45,8 @@ def integrate(name, text, staging=False):
 """+marker)
         text = once(text, 'onclick="w2GuardarCitaManual()">Guardar</button>',
                     'onclick="w2GuardarCitaManual()">Confirmar y agendar</button>')
+        marker = "document.getElementById('w2-cita-notas').value = '';"
+        text = once(text, marker, marker+"\n  window.CecilDay?.watchSlot();")
         marker = 'async function w2GuardarCitaManual(){'
         text = once(text, marker, """async function w2GuardarCitaManual(){
   const save = document.querySelector('#w2-modal-cita [onclick="w2GuardarCitaManual()"]');

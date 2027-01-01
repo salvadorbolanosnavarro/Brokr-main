@@ -186,3 +186,29 @@
     .dy-staging .dy-nav {z-index:70}
   }
 }
+
+@layer cecil-day {
+  body[data-app] .dy-slot {font-size:14px;font-weight:500;line-height:1.35;padding:10px 12px;background:#fff3e9;border-radius:10px;color:#853806}
+  body[data-app] .dy-slot:empty {display:none}
+  body[data-app] .dy-slot[data-state="ok"] {background:#edf4ff;color:#204b87}
+  body[data-app] .contact-card:not(.is-selected) {border-radius:0!important;box-shadow:none!important;border-bottom:1px solid var(--dy-line)!important;padding-block:12px!important}
+  body[data-app] .kb-card {border-radius:12px!important;padding:13px!important;box-shadow:none!important;border:1px solid var(--dy-line)!important}
+  body[data-app] .kb-card__av {border-radius:50%!important}
+  body[data-app] .kb-card__name {font-size:15px!important;font-weight:650!important;letter-spacing:-.02em!important}
+  body[data-app] .kb-card__meta {font-size:13px!important}
+  body[data-app] .prop-card-title {font-size:16px!important;letter-spacing:-.025em!important}
+  body[data-app] .prop-card-price {font-size:18px!important;font-weight:650!important;font-variant-numeric:tabular-nums}
+  @media(max-width:720px) {
+    body[data-app] .props-grid:not(.is-list) {grid-template-columns:minmax(0,1fr)!important;gap:0!important}
+    body[data-app] .prop-card:not(.is-selected) {border:0!important;border-bottom:1px solid var(--dy-line)!important}
+    body[data-app] .prop-card {display:grid!important;grid-template-columns:minmax(90px,32%) minmax(0,1fr)!important;align-items:start!important;gap:8px 13px!important;padding:14px 0!important;box-shadow:none!important;border-radius:0!important}
+    body[data-app] .prop-card .prop-card-img {height:112px!important;border-radius:11px!important;overflow:hidden!important}
+    body[data-app] .prop-card .prop-card-body {min-width:0!important;padding:0!important;gap:3px!important;overflow-wrap:anywhere}
+    body[data-app] .prop-card .prop-card-title {order:-2;font-size:15px!important}
+    body[data-app] .prop-card .prop-card-price-row {order:-1;margin-top:0!important}
+    body[data-app] .prop-card .prop-card-price {font-size:16px!important}
+    body[data-app] .prop-card .prop-card-actions {grid-column:1/-1;overflow-x:auto;border:0!important;padding:0!important;gap:4px!important}
+    body[data-app] .prop-card .prop-act-btn {min-height:42px!important}
+    body[data-app] .prop-card .img-badge-wrap {flex-wrap:wrap!important}
+  }
+}
