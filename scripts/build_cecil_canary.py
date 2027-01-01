@@ -20,7 +20,6 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import cecil_design  # noqa: E402  Cecil's menu and small page changes
 import cecil_experiencia  # noqa: E402  Instant boot, sheets in place, search bar
-import cecil_pantallas  # noqa: E402  Approved screens (Inicio, Chats, Agenda, Inmuebles, Clientes)
 
 ROOT = Path(__file__).resolve().parents[1]
 # Production polish on branch cecil/produccion-pulido (built on design
@@ -625,9 +624,6 @@ def build(output):
     allowed_changes.update({'PAISES.md','core/paises.py','isr.html','impuestos.html','impuestos-avanzada.html',
         'impuestos-reglas.js','impuestos-avanzada.js','paises.js','tests/test_paises.py','tests/test_impuestos_avanzada.py',
         'tests/test_cecil_api_isr.py','tests/check_cecil_isr.cjs'})
-    # Approved screens (owner, 2027-01-01): used by this builder.
-    allowed_changes.update({'scripts/cecil_pantallas.py','scripts/cecil_pantallas.js','scripts/cecil_pantallas.css',
-        'tests/test_cecil_pantallas.py','tests/check_cecil_pantallas.cjs'})
     changed=set(git('diff','--name-only',BASE_REF,'HEAD').decode().splitlines())
     # Backend-only API, MCP and Zapier app of Cecil (cecil_api/, zapier/cecil/,
     # their tests, SQL and the api.cecilapp.co Worker): never part of the artifact.
@@ -707,7 +703,6 @@ def build(output):
                         text=text.replace(marker,marker+"\n    const rollout=document.createElement('script');rollout.src='/ui/cecil-rollout.js';rollout.onload=()=>window.bkCecilRollout?.({api:API_BASE,getToken,userId:profile.user.id});document.head.appendChild(rollout);\n    const avisoDatos=document.createElement('script');avisoDatos.src='aviso-datos-empresa.js';avisoDatos.onload=()=>bkAvisoDatosEmpresa({api:API_BASE,getToken,userId:profile.user.id});document.head.appendChild(avisoDatos);",1)
                     text=with_production_modules(str(relative), text)
                     text=cecil_experiencia.apply(str(relative), text)
-                    text=cecil_pantallas.apply(str(relative), text)
                     if relative==Path('legal.html'):
                         text=cecil_legal(text, brand)
                     if relative==Path('landing.html'):
@@ -755,7 +750,6 @@ def build(output):
                     target.write_text(text)
                 else:target.write_bytes(path.read_bytes())
             brand.write_brand_artwork(source,output)
-            cecil_pantallas.assets(output)
             (output/'mobile-fields.css').write_bytes((ROOT/'scripts/cecil_mobile_fields.css').read_bytes())
             # Partner sign-up pages (convenios): production files, already Cecil-branded.
             convenio=(ROOT/'ampi-morelia.html').read_text(encoding='utf-8')
