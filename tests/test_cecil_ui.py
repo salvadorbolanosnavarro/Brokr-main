@@ -102,7 +102,10 @@ class PilotTests(unittest.TestCase):
         self.assertIn('value="activa" checked',read('propiedades.html'))
         self.assertIn('cuandoVence(t)',read('tareas.html'))
         self.assertIn('pintarTotal()',read('buzon.js'))
-        self.assertIn('t.sin_hora ? today : now',read('home-design.js'))
+        # Inicio: the rule that a task without time is not late today lives in
+        # cecil_pantallas.js and is exercised by tests/check_cecil_pantallas.cjs.
+        self.assertIn("CecilVistas?.inicio(document.getElementById('cx-hoy'), disabled)",read('home-design.js'))
+        self.assertIn('fecha(t) < hoy',read('cecil-pantallas.js'))
         for name in ('propiedades.html','estadisticas.html'):
             self.assertIn('src="propiedades-comision.js"',read(name),name)
         self.assertTrue((output/'propiedades-comision.js').exists())
