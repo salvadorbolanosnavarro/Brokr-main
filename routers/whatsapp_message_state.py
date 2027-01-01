@@ -6,10 +6,12 @@ from routers.whatsapp_send_errors import campos_de_envio
 
 async def _guardar_mensaje_core(user_id: str, contacto_id: str, conversacion_id: str, wamid: str | None,
                                 direction: str, sender: str, body: str, media_url: str | None = None,
-                                media_path: str | None = None, *, _now, sb_post, sb_get, log, sb_patch) -> None:
+                                media_path: str | None = None, *, autor_id: str | None = None, _now, sb_post, sb_get, log, sb_patch) -> None:
     fila = {"user_id": user_id, "contacto_id": contacto_id, "conversacion_id": conversacion_id,
             "direction": direction, "sender": sender, "body": body, "media_url": media_url,
             "media_path": media_path, "created_at": _now()}
+    if autor_id and direction == "out" and sender == "agente":
+        fila["autor_id"] = autor_id
     if wamid:
         fila["wa_message_id"] = wamid
     # Sin id de Meta, un mensaje de Recepción o del asesor NO salió: se guarda

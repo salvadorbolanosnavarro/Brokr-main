@@ -94,6 +94,10 @@ MENU_JS = """  // Un solo menú, sin categorías y en orden de importancia. "crm
 
 
 def _app_shell(text):
+    for size in (18, 22):
+        text = _once(text, "${svg('sparkAi',%s)}<span>Broq</span>" % size,
+                     '<span class="cecil-word">Cecil<small>ia</small></span>', 'assistant wordmark')
+
     # Menu -----------------------------------------------------------------
     text = _sub(text, r"^  // Herramientas menu: grouped columns\..*?^  \];\n", MENU_JS, 'the menu order')
     text = _sub(text, r'^        <a href="facebook-ads\.html" [^\n]*>Campañas</a>\n', '', 'the menu without Campañas')
@@ -205,7 +209,24 @@ body[data-app=home] .design-tool--crm{cursor:default}
 """
 
 
+FIN = '<img class="cecil-fin" src="brand/cecil-monogram.png" alt="Cecilia" width="14" height="14">'
+
+
+def _bandeja(text):
+    return _once(text, "'<b>Recepción</b>' : (m.sender === 'agent' ? '<b>Tú</b>'",
+                 f"'{FIN}' : (m.sender === 'agent' ? '<span>Asesor</span>'", 'inbox signatures')
+
+
 def _whatsapp(text):
+    text = _once(text, "const firma = out ? (m.sender === 'ia' ? 'IA' : 'Tú') : '';",
+        """const autor = out && m.sender !== 'ia' && window.w2AutorMensaje?.(m, W2_CONV_ACTUAL?.numero_id);
+    const firma = !out ? '' : m.sender === 'ia' ? '""" + FIN + """' : w2Esc(autor?.nombre || 'Equipo');""", 'message author')
+    text = _once(text, '${grupo ? \'w2-row--grupo\' : \'\'}">',
+                 '${grupo ? \'w2-row--grupo\' : \'\'}" style="--autor:${autor?.color || "#dceaff"}">', 'message color')
+    text = _once(text, "${firma ? w2Esc(firma) + ' ·' : ''} ", '', 'inline signature')
+    text = _once(text, '${fallo} ${borrar}</div></div>',
+                 """${fallo} ${borrar}</div></div>${firma ? `<div class="cecil-author" data-author="${w2Esc(m.autor_id || '')}">${firma}</div>` : ''}""", 'signature below message')
+
     lines = _production('whatsapp.html', r"^        \$\{n\.token_valido===false\?.*?\n        \$\{n\.coexistencia===true\?[^\n]*\n", 'the Meta connection warnings')
     after = re.search(r"^        \$\{n\.numero_personal \? `[^\n]*\n", text, re.M)
     if not after:
@@ -299,6 +320,7 @@ def _legal(text):
 
 
 PAGES = {
+    'bandeja.html': _bandeja,
     'unirse.html': _unirse, 'login.html': _login, 'equipo.html': _equipo, 'soporte.html': _soporte, 'legal.html': _legal,
     'app-shell.js': _app_shell, 'index.html': _index, 'home-design.js': _home_design, 'whatsapp.html': _whatsapp,
     'image-cleaner.html': _image_cleaner, 'contratos.html': _contratos, 'guia-agente.html': _guia, 'mi-sitio.html': _mi_sitio,

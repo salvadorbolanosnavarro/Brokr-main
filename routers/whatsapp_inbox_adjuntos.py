@@ -241,7 +241,7 @@ async def _conversacion(conversacion_id, request, *, _require_user, _ids_visible
     numero_rows = await sb_get("wa2_numeros", {"id": f"eq.{conv['numero_id']}", "select": "*", "limit": "1"})
     if not numero_rows:
         raise HTTPException(status_code=404, detail="Número no encontrado")
-    return conv, (contacto_rows[0] if contacto_rows else {}), numero_rows[0]
+    return user_id, conv, (contacto_rows[0] if contacto_rows else {}), numero_rows[0]
 
 
 def _error_http(error: dict, HTTPException):
@@ -257,7 +257,7 @@ async def wa2_enviar_adjunto_core(conversacion_id: str, contenido: bytes, nombre
                                   texto: str, voz: bool, request, *, _require_user, _ids_visibles, sb_get,
                                   _in_filter, HTTPException, httpx, GRAPH_API, _guardar_mensaje,
                                   _guardar_archivo, _pausar_por_respuesta_manual, revisar_token=None):
-    conv, contacto, numero = await _conversacion(
+    autor_id, conv, contacto, numero = await _conversacion(
         conversacion_id, request, _require_user=_require_user, _ids_visibles=_ids_visibles, sb_get=sb_get,
         _in_filter=_in_filter, HTTPException=HTTPException)
     texto = (texto or "").strip()[:1024]
@@ -278,9 +278,9 @@ async def wa2_enviar_adjunto_core(conversacion_id: str, contenido: bytes, nombre
     media_url, media_path = await _guardar_archivo(conv["user_id"], conv["id"], envio.contenido,
                                                    envio.mime, f"enviado.{envio.extension}")
     await _guardar_mensaje(conv["user_id"], conv["contacto_id"], conv["id"], wamid, "out", "agente",
-                           cuerpo_para_bandeja(envio, "" if wamid_texto else texto), media_url, media_path)
+                           cuerpo_para_bandeja(envio, "" if wamid_texto else texto), media_url, media_path, autor_id=autor_id)
     if wamid_texto:
-        await _guardar_mensaje(conv["user_id"], conv["contacto_id"], conv["id"], wamid_texto, "out", "agente", texto)
+        await _guardar_mensaje(conv["user_id"], conv["contacto_id"], conv["id"], wamid_texto, "out", "agente", texto, autor_id=autor_id)
     pausa = await _pausar_por_respuesta_manual(conv, numero)
     return {"ok": True, "tipo": "voz" if envio.voz else envio.tipo, **pausa}
 
@@ -288,7 +288,7 @@ async def wa2_enviar_adjunto_core(conversacion_id: str, contenido: bytes, nombre
 async def wa2_enviar_botones_core(req, request, *, _require_user, _ids_visibles, sb_get, _in_filter,
                                   HTTPException, httpx, GRAPH_API, _guardar_mensaje,
                                   _pausar_por_respuesta_manual, revisar_token=None):
-    conv, contacto, numero = await _conversacion(
+    autor_id, conv, contacto, numero = await _conversacion(
         req.conversacion_id, request, _require_user=_require_user, _ids_visibles=_ids_visibles, sb_get=sb_get,
         _in_filter=_in_filter, HTTPException=HTTPException)
     try:
@@ -300,7 +300,7 @@ async def wa2_enviar_botones_core(req, request, *, _require_user, _ids_visibles,
     if error:
         raise _error_http(error, HTTPException)
     await _guardar_mensaje(conv["user_id"], conv["contacto_id"], conv["id"], wamid, "out", "agente",
-                           cuerpo_de_botones(interactivo))
+                           cuerpo_de_botones(interactivo), autor_id=autor_id)
     pausa = await _pausar_por_respuesta_manual(conv, numero)
     return {"ok": True, **pausa}
 
