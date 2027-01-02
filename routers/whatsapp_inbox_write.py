@@ -38,7 +38,7 @@ async def wa2_enviar_manual_core(req, request, *, _require_user, _ids_visibles,
                            "WhatsApp ya no deja mandar texto libre — usa una plantilla para reabrir la conversación.",
             })
         raise HTTPException(status_code=502, detail=_explicar_error(error))
-    await _guardar_mensaje(conv["user_id"], conv["contacto_id"], conv["id"], wamid, "out", "agente", texto, autor_id=user_id)
+    await _guardar_mensaje(conv["user_id"], conv["contacto_id"], conv["id"], wamid, "out", "agente", texto)
 
     # En cuanto el asesor escribe con sus propias manos, la IA se hace a un
     # lado en ESA conversación (para siempre o por el rato que él configuró

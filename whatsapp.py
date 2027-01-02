@@ -741,9 +741,9 @@ from routers.whatsapp_message_state import (
 
 async def _guardar_mensaje(user_id: str, contacto_id: str, conversacion_id: str, wamid: str | None,
                           direction: str, sender: str, body: str, media_url: str | None = None,
-                          media_path: str | None = None, *, autor_id: str | None = None) -> None:
+                          media_path: str | None = None) -> None:
     return await _guardar_mensaje_core(
-        user_id, contacto_id, conversacion_id, wamid, direction, sender, body, media_url, media_path, autor_id=autor_id,
+        user_id, contacto_id, conversacion_id, wamid, direction, sender, body, media_url, media_path,
         _now=_now, sb_post=sb_post, sb_get=sb_get, log=log, sb_patch=sb_patch,
     )
 

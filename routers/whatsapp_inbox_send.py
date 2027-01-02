@@ -67,7 +67,7 @@ async def wa2_enviar_manual(req: EnviarManualReq, request: Request):
             )
         raise HTTPException(status_code=502, detail=_explicar_error(error))
     await _guardar_mensaje(
-        conv["user_id"], conv["contacto_id"], conv["id"], wamid, "out", "agente", texto, autor_id=user_id
+        conv["user_id"], conv["contacto_id"], conv["id"], wamid, "out", "agente", texto
     )
 
     pausa = await _pausar_por_respuesta_manual(conv, numero)
