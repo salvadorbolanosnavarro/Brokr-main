@@ -117,30 +117,3 @@ html body[data-app] .tkc-ev:has(.tkc-ev__p) { flex-wrap: wrap; }
   html body[data-app] .tk-meta .tk-link.tk-persona { font-size: 14px; }
   html body[data-app] .tk-meta .tk-link.tk-persona::after { content: none; }
 }
-
-/* Switch state is independent of the orange action color. The design
-   snapshot also sets some tracks with !important, so use a named layer. */
-@layer cecil-switches {
-  body[data-app] {
-    --cecil-switch-off: #c7c7cc;
-    --cecil-switch-on: #34c759;
-  }
-
-  body[data-app] :is(.bk-switch, .bx-switch, .switch, .toggle, .ms-switch, .msw-switch)
-    input[type="checkbox"] + :is(.bk-switch__track, .bx-switch__track, span, .slider, .track),
-  body[data-app] .adm-switch {
-    background-color: var(--cecil-switch-off) !important;
-    border-color: var(--cecil-switch-off) !important;
-  }
-
-  body[data-app] :is(.bk-switch, .bx-switch, .switch, .toggle, .ms-switch, .msw-switch)
-    input[type="checkbox"]:checked + :is(.bk-switch__track, .bx-switch__track, span, .slider, .track),
-  body[data-app] .adm-switch.is-on {
-    background-color: var(--cecil-switch-on) !important;
-    border-color: var(--cecil-switch-on) !important;
-  }
-
-  body[data-app] input[type="checkbox"][role="switch"]:checked {
-    accent-color: var(--cecil-switch-on) !important;
-  }
-}
